@@ -3,10 +3,10 @@ using System.IO;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
 
-namespace VisionPlatform.Editor.Wpf.AI;
+namespace VisionPlatform.Editor.Wpf.Imaging;
 
 /// <summary>Thumbnails are small, owned decoded bitmaps. A gallery never retains a file handle on business images.</summary>
-public sealed class AiBitmapPathConverter : IValueConverter
+public sealed class ThumbnailFileConverter : IValueConverter
 {
     public object? Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
@@ -19,6 +19,7 @@ public sealed class AiBitmapPathConverter : IValueConverter
         }
         catch (IOException) { return null; }
         catch (NotSupportedException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
     }
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }

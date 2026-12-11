@@ -10,7 +10,7 @@ foreach ($directory in @('src','tests','third_party','tools','build','resources'
         $relative = [System.IO.Path]::GetRelativePath($root, $_.FullName).Replace('\','/')
         $segments = $relative.Split('/')
         # Optional vendor SDK is not a compiler input or a redistributable source resource.
-        if ($relative.StartsWith('third_party/boq/sdk/', [StringComparison]::OrdinalIgnoreCase)) { return }
+        if ($relative.StartsWith('third_party/boq/', [StringComparison]::OrdinalIgnoreCase)) { return }
         if (($segments | Where-Object { $_ -in $excluded -or $_ -like 'python-service-tmp*' }).Count -gt 0) { return }
         if ($relative -in @('build/BuildIdentity.props','build/source-manifest.json') -or $_.Extension -in @('.pt','.onnx','.db','.sqlite','.sqlite3','.pyc','.exe','.dll') -or $_.Name -like '.env*') { return }
         $files.Add([ordered]@{path=$relative;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()})

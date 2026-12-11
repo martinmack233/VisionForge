@@ -2,13 +2,16 @@
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using VisionPlatform.Contracts.Acquisition;
 using VisionPlatform.Contracts.Images;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Editor.Core.Session;
 using VisionPlatform.Editor.Wpf.Devices;
+using VisionPlatform.Editor.Wpf.Localization;
 using VisionPlatform.Imaging;
 using VisionPlatform.Plugins.Builtin;
 using Xunit;
@@ -223,6 +226,93 @@ public sealed class Phase4CDevicesTests
     }
 
     [Fact]
+    public void CameraLanguageRefreshesFrozenFrameCapabilitiesAndErrorsWithoutAcquiringAgain()
+    {
+        RunSta(async _ =>
+        {
+            using var files = new Fixtures(checkerboard: true);
+            using var session = new EditorSession();
+            using var vm = new DevicesViewModel(session, (_, _) => { }) { FolderPath = files.Root };
+            var page = new DevicesPage { DataContext = vm };
+            var window = new Window { Content = page, Width = 1200, Height = 800 };
+            window.Resources.MergedDictionaries.Add(new() { Source = new Uri("pack://application:,,,/VisionStudio;component/Themes/LightBlue.xaml") });
+            try
+            {
+                UiText.Current.SetLanguage("zh-CN");
+                window.Show();
+                await vm.RefreshAsync();
+                UiText.Current.SetLanguage("en-US");
+                window.UpdateLayout();
+                Assert.Contains("Virtual folder camera", Labels());
+                Assert.Contains("Auto", Labels());
+                Assert.Equal("virtual-folder", vm.SelectedProviderId);
+                Assert.Equal("folder", vm.SelectedDevice?.DeviceId);
+                Assert.Equal("自动识别", vm.PixelFormatChoice);
+                Assert.StartsWith("Found", Read("DeviceStatus"));
+                Assert.Equal("No image", Read("CameraFrameState"));
+                Assert.Equal("Disconnected", Read("CameraState"));
+
+                await vm.OpenAsync();
+                await vm.CaptureAsync();
+                await page.PreviewViewport.WaitForDisplayAsync();
+                var frame = Assert.IsType<CameraFrameInfo>(vm.FrameInfo);
+                page.PreviewViewport.ShowPixel(new(0, 0));
+                var saved = Path.Combine(files.Root, "exports", "frame.png");
+                page.ChooseFrameDestination = (_, _) => (saved, false);
+                await page.ExportAsync(toCalibration: false);
+                Assert.True(File.Exists(saved));
+                Assert.Equal($"Saved {saved}", Read("CameraFrameSaveStatus"));
+                var failedRate = vm.Parameters.Single(row => row.Name == "FrameRate");
+                failedRate.ValueText = "invalid";
+                await vm.ApplyParameterAsync(failedRate);
+                Assert.Equal("Target frame rate requires a finite number.", vm.Error);
+                Assert.Contains("Camera operation failed", Read("DeviceStatus"));
+
+                UiText.Current.SetLanguage("zh-CN");
+                window.UpdateLayout();
+                Assert.Equal("已连接", Read("CameraState"));
+                Assert.Equal("冻结帧（非实时）", Read("CameraFrameState"));
+                Assert.Contains("序号 1", Read("CameraFrameInfo"));
+                Assert.Contains("灰度=20", Read("ImagePixelReadout"));
+                Assert.Contains("目标帧率", Labels());
+                Assert.Contains("有限数值", vm.Error);
+                Assert.Equal($"已保存 {saved}", Read("CameraFrameSaveStatus"));
+
+                UiText.Current.SetLanguage("en-US");
+                window.UpdateLayout();
+                Assert.Equal("Connected", Read("CameraState"));
+                Assert.Equal("Frozen frame", Read("CameraFrameState"));
+                Assert.Contains("Sequence 1", Read("CameraFrameInfo"));
+                Assert.Contains(frame.FrameId.ToString(), Read("CameraFrameInfo"));
+                Assert.Contains("Capture: Unknown", Read("CameraStatistics"));
+                Assert.Contains("Gray=20", Read("ImagePixelReadout"));
+                Assert.Contains("Target frame rate", Labels());
+                Assert.Contains("Writable when stopped", Labels());
+                Assert.Contains("Applied to device", vm.ConfigurationState);
+                Assert.DoesNotMatch(@"\p{IsCJKUnifiedIdeographs}", string.Join(" ", Labels()));
+                Assert.Same(failedRate, vm.Parameters.Single(row => row.Name == "FrameRate"));
+                Assert.Equal("invalid", failedRate.ValueText);
+                Assert.Equal(frame.FrameId, page.PreviewViewport.PresentedFrameId);
+                Assert.Equal(1, vm.FramesReceived);
+
+                if (Environment.GetEnvironmentVariable("VISIONFORGE_CAMERA_LANGUAGE_EVIDENCE") is { Length: > 0 } evidence)
+                    Ros2RobotWindowTests.Capture(window, evidence);
+            }
+            finally
+            {
+                await vm.StopAsync();
+                await page.CloseAsync();
+                await session.CloseAsync();
+                window.Close();
+                UiText.Current.SetLanguage("zh-CN");
+            }
+
+            string Read(string id) => Descendants(page).OfType<TextBlock>().Single(item => AutomationProperties.GetAutomationId(item) == id).Text;
+            string[] Labels() => Descendants(page).OfType<TextBlock>().Where(item => item.IsVisible).Select(item => item.Text).ToArray();
+        });
+    }
+
+    [Fact]
     public void ParameterEditorsKeepIntegerNumberBooleanEnumTypesAndReadonlyCapability()
     {
         var i = new CameraParameterEditor(new("I", "整数", CameraParameterKind.Integer, true, true), JsonDefaults.Element(2)); i.ValueText = "42";
@@ -243,6 +333,12 @@ public sealed class Phase4CDevicesTests
     {
         using var lease = image.Lease(); var result = new byte[image.Width * image.Height * image.PixelFormat.BytesPerPixel()];
         for (var y = 0; y < image.Height; y++) lease.GetRowSpan(y).CopyTo(result.AsSpan(y * lease.RowBytes, lease.RowBytes)); return result;
+    }
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        yield return parent;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            foreach (var child in Descendants(VisualTreeHelper.GetChild(parent, i))) yield return child;
     }
     private static async Task Until(Func<bool> condition)
     {
@@ -267,12 +363,18 @@ public sealed class Phase4CDevicesTests
     private sealed class Fixtures : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "VisionStudio-Devices-Test-" + Guid.NewGuid().ToString("N"));
-        public Fixtures(PixelFormat format = PixelFormat.Mono8)
+        public Fixtures(PixelFormat format = PixelFormat.Mono8, bool checkerboard = false)
         {
             Directory.CreateDirectory(Root);
             foreach (var (name, value) in new[] { ("a.bmp", (byte)20), ("b.bmp", (byte)200) })
             {
                 using var builder = new ImageFrameBuilder(48, 32, format);
+                if (checkerboard)
+                    for (var y = 0; y < 32; y++)
+                    {
+                        var row = builder.GetRowSpan(y);
+                        for (var x = 0; x < 48; x++) row[x] = ((x / 4 + y / 4) & 1) == 0 ? value : (byte)230;
+                    }
                 builder.GetRowSpan(0)[0] = value;
                 using var image = builder.Build(); ImageFile.Save(image, Path.Combine(Root, name));
             }

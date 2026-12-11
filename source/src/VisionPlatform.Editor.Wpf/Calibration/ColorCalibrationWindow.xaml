@@ -1,0 +1,74 @@
+<Window x:Class="VisionPlatform.Editor.Wpf.Calibration.ColorCalibrationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="颜色校准 · CCM" Width="1220" Height="790" MinWidth="690" MinHeight="510"
+        WindowStartupLocation="CenterOwner" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
+        Background="{DynamicResource StudioBackground}" Foreground="{DynamicResource StudioForeground}">
+  <Grid Margin="15">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="1.2*"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <StackPanel x:Name="Tools">
+      <WrapPanel>
+        <Button Content="打开色卡原图" Click="OpenImage_Click"/>
+        <Button Content="导入 24 色参考表" Click="OpenReference_Click"/>
+        <Button Content="自动候选" Click="Detect_Click"/>
+        <Button Content="手动选取四角" Click="Manual_Click"/>
+        <Button Content="撤销" Click="Undo_Click"/>
+        <Button Content="移动所选采样框" Click="Adjust_Click"/>
+        <Button Content="读取采样" Click="Sample_Click"/>
+        <Button Content="计算 CCM 和对比图" Click="Solve_Click" Style="{DynamicResource StudioPrimaryButton}"/>
+        <Button x:Name="SaveButton" Content="保存 CCM" Click="Save_Click" IsEnabled="False"/>
+      </WrapPanel>
+      <WrapPanel Margin="0,5,0,5">
+        <TextBlock Text="采样框边长（px）" VerticalAlignment="Center"/>
+        <TextBox x:Name="SampleSize" Text="24" Width="48" Margin="6,0,10,0" ToolTip="4–512 原图像素"/>
+        <TextBlock Text="饱和上限（%）" VerticalAlignment="Center"/>
+        <TextBox x:Name="Saturation" Text="2" Width="48" Margin="6,0,10,0" ToolTip="任一 RGB 通道为 0 或 255 的像素比例"/>
+        <CheckBox x:Name="Neutral" Content="保留白平衡" Margin="0,0,12,0" VerticalAlignment="Center"
+                  ToolTip="将线性 RGB 列向量矩阵每行除以本行系数和，使中性 R=G=B 保持中性。"/>
+        <CheckBox x:Name="EstimateConfirmation" Content="确认估算网格采样范围" IsEnabled="False" VerticalAlignment="Center"/>
+      </WrapPanel>
+    </StackPanel>
+    <StackPanel Grid.Row="1" Margin="0,4,0,8">
+      <TextBlock Text="手动顺序：左上 → 右上 → 右下 → 左下。编号 1–24，从左到右、从上到下；显示缩放不参与计算。" TextWrapping="Wrap"/>
+      <TextBlock x:Name="ReferenceText" Text="请导入具有来源及再分发说明的 Lab D65 或 sRGB 参考表。" TextWrapping="Wrap"/>
+    </StackPanel>
+    <Grid Grid.Row="2" Margin="0,0,0,8">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="原图及采样范围" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <Grid x:Name="SourceViewport" Background="#1A2635" ClipToBounds="True" MouseLeftButtonDown="SourceViewport_Click">
+          <Image x:Name="Before" Stretch="Uniform"/>
+          <Canvas x:Name="Patches" IsHitTestVisible="False"/>
+        </Grid>
+      </DockPanel>
+      <DockPanel Grid.Column="2">
+        <TextBlock DockPanel.Dock="Top" Text="应用 CCM 后的图像" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <Border Background="#1A2635"><Image x:Name="After" Stretch="Uniform"/></Border>
+      </DockPanel>
+    </Grid>
+    <DataGrid Grid.Row="3" Name="PatchTable" AutoGenerateColumns="False" IsReadOnly="True"
+              CanUserAddRows="False" EnableRowVirtualization="True" SelectionMode="Single">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="44"/>
+        <DataGridTextColumn Header="测得 RGB" Binding="{Binding Measured}" Width="*"/>
+        <DataGridTextColumn Header="参考 sRGB / Lab D65" Binding="{Binding Reference}" Width="1.45*"/>
+        <DataGridTextColumn Header="校正 RGB" Binding="{Binding Corrected}" Width="*"/>
+        <DataGridTextColumn Header="校正前 ΔE94" Binding="{Binding Before,StringFormat=F3}" Width="102"/>
+        <DataGridTextColumn Header="校正后 ΔE94" Binding="{Binding After,StringFormat=F3}" Width="102"/>
+        <DataGridTextColumn Header="饱和率" Binding="{Binding Saturation,StringFormat=P2}" Width="78"/>
+        <DataGridTextColumn Header="有效性" Binding="{Binding Status}" Width="1.2*"/>
+      </DataGrid.Columns>
+    </DataGrid>
+    <DockPanel Grid.Row="4" Margin="0,8,0,0">
+      <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="取消任务" Click="Cancel_Click" IsEnabled="False"/>
+      <ProgressBar x:Name="Progress" DockPanel.Dock="Right" Width="75" Height="6" Margin="8,0"/>
+      <TextBlock x:Name="Status" Text="请选择一张 8 位 RGB 色卡原图。" TextWrapping="Wrap" VerticalAlignment="Center"/>
+    </DockPanel>
+  </Grid>
+</Window>

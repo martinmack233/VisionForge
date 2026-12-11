@@ -1,0 +1,75 @@
+{
+  "SchemaVersion": 3,
+  "ProjectId": "4bcbf351-2434-4655-83de-d8328435d025",
+  "ProjectName": "图像管理 · 彩色棋盘格往返",
+  "Nodes": [
+    {
+      "NodeId": "generate",
+      "NodeTypeId": "GenerateImage",
+      "Name": "GenerateImage",
+      "Parameters": {
+        "Width": 320,
+        "Height": 192,
+        "Format": "RGB8",
+        "Pattern": "Checkerboard",
+        "FirstColor": "#D8562A",
+        "SecondColor": "#2398DF",
+        "CellSize": 32
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "display",
+      "NodeTypeId": "ImageDisplay",
+      "Name": "ImageDisplay",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "save",
+      "NodeTypeId": "SaveImage",
+      "Name": "SaveImage",
+      "Parameters": {
+        "FileName": "彩色棋盘"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "read",
+      "NodeTypeId": "ImageInput",
+      "Name": "ImageInput",
+      "Parameters": {
+        "PixelFormat": "RGB8"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "generate",
+      "SourcePort": "Image",
+      "TargetNodeId": "display",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "display",
+      "SourcePort": "Image",
+      "TargetNodeId": "save",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "save",
+      "SourcePort": "Path",
+      "TargetNodeId": "read",
+      "TargetPort": "FilePath"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {},
+  "AiProject": null
+}

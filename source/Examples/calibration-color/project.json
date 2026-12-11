@@ -1,0 +1,64 @@
+{
+  "SchemaVersion": 1,
+  "ProjectId": "78e4057f-d3f6-4670-a0ab-0456df55b6b3",
+  "ProjectName": "24 色校准与线性 sRGB CCM",
+  "Nodes": [
+    {
+      "NodeId": "input",
+      "NodeTypeId": "ImageInput",
+      "Name": "ImageInput",
+      "Parameters": {
+        "Path": "chart.png",
+        "PixelFormat": "BGR8"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "ccm",
+      "NodeTypeId": "LoadColorCalibration",
+      "Name": "LoadColorCalibration",
+      "Parameters": {
+        "Path": "calibration.ccm.json",
+        "ExpectedSha256": "97beb7351350ffc90c95245537c75751b84816b5b35d4379b49f05e937094249"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "apply",
+      "NodeTypeId": "ColorCorrection",
+      "Name": "ColorCorrection",
+      "Parameters": {},
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "display",
+      "NodeTypeId": "ImageDisplay",
+      "Name": "ImageDisplay",
+      "Parameters": {},
+      "PluginVersion": "1.0.0"
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "input",
+      "SourcePort": "Image",
+      "TargetNodeId": "apply",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "ccm",
+      "SourcePort": "Calibration",
+      "TargetNodeId": "apply",
+      "TargetPort": "Calibration"
+    },
+    {
+      "SourceNodeId": "apply",
+      "SourcePort": "CorrectedImage",
+      "TargetNodeId": "display",
+      "TargetPort": "Image"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {}
+}

@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "parent_frame": "base",
+  "child_frame": "camera_optical",
+  "translation_unit": "m",
+  "validation_passed": true,
+  "base_T_camera": [
+    [
+      0.9198909091078529,
+      -0.35924290607903797,
+      -0.15730622928738103,
+      0.32003507541247694
+    ],
+    [
+      0.3415281269669655,
+      0.9309862666422727,
+      -0.12893063954668782,
+      -0.19008582788117673
+    ],
+    [
+      0.19276735675721282,
+      0.06487762137570402,
+      0.9790973600278305,
+      0.5199867766486106
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ],
+  "image_width": 960,
+  "image_height": 720,
+  "camera_matrix": [
+    [
+      1110,
+      0,
+      478
+    ],
+    [
+      0,
+      1095,
+      361
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "distortion": [
+    -0.064,
+    0.013,
+    0.0008,
+    -0.0004,
+    0
+  ],
+  "evidence": {
+    "PoseConvention": {
+      "Direction": "BaseFromEnd",
+      "Unit": "Metres",
+      "BaseFrame": "base",
+      "EndKind": "Flange",
+      "EndFrame": "end"
+    },
+    "Board": {
+      "Kind": "Chessboard",
+      "Columns": 11,
+      "Rows": 8,
+      "SquareSize": 10,
+      "PitchSource": "measured"
+    },
+    "IntrinsicsFingerprint": "706C1B183C5DDE6D16D0B917272B0B0D2C9263C4E132F474AFEB1DA33162CC8F",
+    "Conditions": {
+      "Camera": "Synthetic pinhole",
+      "Lens": "Synthetic lens",
+      "CaptureNotes": "960x720, original geometry, mild synthetic radial and tangential distortion"
+    },
+    "CaptureConfirmation": "Synthetic 960\u00D7720 dataset; original geometry",
+    "Limits": {
+      "ReprojectionPixels": 1,
+      "TranslationMillimetres": 2,
+      "RotationDegrees": 0.8
+    },
+    "Fit": {
+      "Count": 8,
+      "TranslationRmsMm": 0.16234352513949724,
+      "MaximumTranslationMm": 0.25771315375839815,
+      "RotationRmsDegrees": 0.037733913246439425,
+      "MaximumRotationDegrees": 0.0688306649770683
+    },
+    "Validation": {
+      "Count": 4,
+      "TranslationRmsMm": 0.1113079100266134,
+      "MaximumTranslationMm": 0.18111666009515492,
+      "RotationRmsDegrees": 0.0777535733247445,
+      "MaximumRotationDegrees": 0.12621967615459095
+    },
+    "Views": [
+      {
+        "Image": "view-01.png",
+        "Group": "Fit",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.10506486078880363,
+        "TranslationErrorMm": 0.10894708063818276,
+        "RotationErrorDegrees": 0.02231822455730805
+      },
+      {
+        "Image": "view-02.png",
+        "Group": "Fit",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.22153550935019062,
+        "TranslationErrorMm": 0.15277956798489106,
+        "RotationErrorDegrees": 0.0688306649770683
+      },
+      {
+        "Image": "view-03.png",
+        "Group": "Validation",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.3674335932614937,
+        "TranslationErrorMm": 0.055599921031999004,
+        "RotationErrorDegrees": 0.12621967615459095
+      },
+      {
+        "Image": "view-04.png",
+        "Group": "Fit",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.10500099383971259,
+        "TranslationErrorMm": 0.2128735613168066,
+        "RotationErrorDegrees": 0.015984037419409385
+      },
+      {
+        "Image": "view-05.png",
+        "Group": "Fit",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.07986997846050642,
+        "TranslationErrorMm": 0.10120937829070417,
+        "RotationErrorDegrees": 0.015124453938957741
+      },
+      {
+        "Image": "view-06.png",
+        "Group": "Fit",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.07326870409371466,
+        "TranslationErrorMm": 0.05624793514218556,
+        "RotationErrorDegrees": 0.013507818472706436
+      },
+      {
+        "Image": "view-07.png",
+        "Group": "Fit",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.11455311836386886,
+        "TranslationErrorMm": 0.1033617300011879,
+        "RotationErrorDegrees": 0.02728554321548866
+      },
+      {
+        "Image": "view-08.png",
+        "Group": "Validation",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.08309310289897062,
+        "TranslationErrorMm": 0.10380511563740821,
+        "RotationErrorDegrees": 0.024398939786802187
+      },
+      {
+        "Image": "view-09.png",
+        "Group": "Fit",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.25896615505931075,
+        "TranslationErrorMm": 0.25771315375839815,
+        "RotationErrorDegrees": 0.06230325475999944
+      },
+      {
+        "Image": "view-10.png",
+        "Group": "Fit",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.0731554400528463,
+        "TranslationErrorMm": 0.19952508625766105,
+        "RotationErrorDegrees": 0.02936198122097131
+      },
+      {
+        "Image": "view-11.png",
+        "Group": "Validation",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.06663739479120398,
+        "TranslationErrorMm": 0.053737375472631396,
+        "RotationErrorDegrees": 0.08245326529906231
+      },
+      {
+        "Image": "view-12.png",
+        "Group": "Validation",
+        "Orientation": "Detected",
+        "ReprojectionRmsPixels": 0.06050279471274265,
+        "TranslationErrorMm": 0.18111666009515492,
+        "RotationErrorDegrees": 0.029278264793158662
+      }
+    ],
+    "EndFromBoard": [
+      [
+        0.9660817856372764,
+        -0.15793628587095934,
+        -0.20430886682955354,
+        0.04195645835131679
+      ],
+      [
+        0.11850234212961164,
+        0.974085445867779,
+        -0.19265185973243318,
+        0.01195855968353432
+      ],
+      [
+        0.22944101283267995,
+        0.16190637341950156,
+        0.9597620266901883,
+        0.08886397449757026
+      ],
+      [
+        0,
+        0,
+        0,
+        1
+      ]
+    ],
+    "Exclusions": []
+  }
+}

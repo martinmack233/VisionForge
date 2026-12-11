@@ -4,6 +4,7 @@ using VisionPlatform.Contracts.Geometry;
 namespace VisionPlatform.Contracts.Images;
 
 public enum PixelFormat { Mono8, BayerRG8, BayerGB8, RGB8, BGR8 }
+public sealed record ImageSourceInfo(string Kind, string? Path, Guid FrameId, int Width, int Height, PixelFormat PixelFormat);
 
 public static class PixelFormatExtensions
 {

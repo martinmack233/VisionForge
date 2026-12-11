@@ -1,0 +1,38 @@
+{
+  "SchemaVersion": 1,
+  "Id": "calibration-color",
+  "Name": "24 色校准与线性 sRGB CCM",
+  "Category": "校准",
+  "Description": "用自制的 24 色图与已知矩阵检查颜色校正和引用搬移。",
+  "Difficulty": "基础",
+  "Tags": [
+    "CCM",
+    "颜色校正"
+  ],
+  "Project": "project.json",
+  "Preview": "chart.png",
+  "Instructions": "复制后直接运行已知 CCM。也可在颜色校准页打开 chart.png 和 reference-fit.json，按顺时针标定四角并查看 24 个采样结果。",
+  "Verification": "CorrectedImage 为 600×400 BGR8，坐标不变。",
+  "ExternalDependencies": [],
+  "RequiresExplicitCommunication": false,
+  "Expected": [
+    {
+      "NodeId": "apply",
+      "Port": "CorrectedImage",
+      "Property": "Width",
+      "Expected": 600,
+      "Tolerance": 0
+    }
+  ],
+  "CommunicationExpected": [],
+  "Cases": [],
+  "Files": {
+    "calibration.ccm.json": "97BEB7351350FFC90C95245537C75751B84816B5B35D4379B49F05E937094249",
+    "chart-independent.png": "68F5B475BF81BE79814F23D3E63ED0F64CA9B928CFEE705486E716B59F808140",
+    "chart.png": "252279785BDBF25FE80F1F6BBB42806475641D65D499C7B91FA37C12A0726762",
+    "project.json": "77CB750A44BBE8198FB3D47124A3FE0383B6695D45C224FB652FFC23D5212BA0",
+    "README.md": "D16D6A921976B6E2CE3144E3F13B27328B83EB0D845235605278E12A1EB798B1",
+    "reference-fit.json": "DA0F9F426033ED544D5CBDBB95E03381874CF4561F45EC39FEF3FE1FDEB440BD",
+    "reference-independent.json": "AF70F7B668776F7FA3A4EC086B0418B1C6FE640D580FEB3BC55A983495A9B7C1"
+  }
+}

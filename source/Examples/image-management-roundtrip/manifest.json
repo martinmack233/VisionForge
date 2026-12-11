@@ -1,0 +1,64 @@
+{
+  "SchemaVersion": 1,
+  "Id": "image-management-roundtrip",
+  "Name": "图像管理 · 彩色棋盘格往返",
+  "Category": "传统视觉检测",
+  "Description": "生成 RGB8 棋盘格并显示，保存 PNG 后用实际输出路径重新读取。打开生成图和回读结果，在坐标 (0,0) 与 (32,0) 查看 RGB 通道。再次运行会保留原文件。",
+  "Instructions": "生成 RGB8 棋盘格并显示，保存 PNG 后用实际输出路径重新读取。打开生成图和回读结果，在坐标 (0,0) 与 (32,0) 查看 RGB 通道。再次运行会保留原文件。",
+  "Difficulty": "基础",
+  "Tags": [
+    "离线",
+    "0.6.5"
+  ],
+  "Project": "project.json",
+  "Preview": "preview.png",
+  "Expected": [
+    {
+      "NodeId": "save",
+      "Port": "Saved",
+      "Expected": true,
+      "Property": ""
+    },
+    {
+      "NodeId": "read",
+      "Port": "Width",
+      "Expected": 320,
+      "Property": ""
+    },
+    {
+      "NodeId": "read",
+      "Port": "Height",
+      "Expected": 192,
+      "Property": ""
+    },
+    {
+      "NodeId": "read",
+      "Port": "Image",
+      "Expected": 216,
+      "Property": "Pixel[0,0,0]"
+    },
+    {
+      "NodeId": "read",
+      "Port": "Image",
+      "Expected": 42,
+      "Property": "Pixel[0,0,2]"
+    },
+    {
+      "NodeId": "read",
+      "Port": "Image",
+      "Expected": 35,
+      "Property": "Pixel[32,0,0]"
+    },
+    {
+      "NodeId": "read",
+      "Port": "Image",
+      "Expected": 223,
+      "Property": "Pixel[32,0,2]"
+    }
+  ],
+  "Files": {
+    "preview.png": "fb5d6d225021bf79fb3f9b16f99b818949dfba6d7551980cdac184f52b666d98",
+    "project.json": "91f3ecbc183a4aa09d2532058c01f0c370fcbedcbfe41eda3d33610756b5b104",
+    "README.md": "e879e23f65a2f621d354e8962d97e3446b0b4aa27eb715e06798e1ef4d5e064b"
+  }
+}

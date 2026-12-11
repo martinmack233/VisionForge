@@ -5,6 +5,7 @@ using VisionPlatform.Contracts.Images;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Editor.Core.Session;
 using VisionPlatform.Editor.Wpf.Devices;
+using VisionPlatform.Editor.Wpf.Localization;
 using VisionPlatform.Imaging;
 using VisionPlatform.Plugins.Builtin;
 using Xunit;
@@ -23,6 +24,14 @@ public sealed class Phase5DevicesTests
         await vm.FreezePreviewAsync(); Assert.True(vm.IsFrozen); Assert.NotNull(vm.PreviewImage);
         await vm.DetectFrozenAsync(); Assert.Equal("", vm.Error);
         Assert.Equal(frozen.FrameId, vm.LastDetectionFrameId);
+        try
+        {
+            UiText.Current.SetLanguage("en-US");
+            Assert.Contains("Inspected frozen frame", vm.Status);
+            Assert.Contains("Run complete", vm.Status);
+            Assert.DoesNotMatch(@"\p{IsCJKUnifiedIdeographs}", vm.Status);
+        }
+        finally { UiText.Current.SetLanguage("zh-CN"); }
         var captureId = session.Nodes.Single(n => n.TypeId == "VirtualCamera").NodeId;
         Assert.Equal(frozen.FrameId, ((ImageFrame)session.CurrentOutputs[captureId]["Image"]).FrameId);
         await vm.RunProjectAsync(); Assert.Equal("", vm.Error);
@@ -54,6 +63,13 @@ public sealed class Phase5DevicesTests
         await vm.InitializeAsync(); Assert.Contains(vm.Devices, d => d.ProviderId == "virtual-folder");
         vm.SelectedProviderId = "boq"; Assert.False(vm.OpenCommand.CanExecute(null));
         Assert.NotEmpty(vm.ProviderDiagnostic); Assert.False(vm.CaptureCommand.CanExecute(null));
+        try
+        {
+            UiText.Current.SetLanguage("en-US");
+            Assert.Contains("Boq camera unavailable", vm.ProviderDiagnostic);
+            Assert.DoesNotMatch(@"\p{IsCJKUnifiedIdeographs}", vm.ProviderDiagnostic);
+        }
+        finally { UiText.Current.SetLanguage("zh-CN"); }
         vm.SelectedProviderId = "virtual-folder"; using var files = new Files(); vm.FolderPath = files.Path;
         Assert.True(vm.OpenCommand.CanExecute(null)); await vm.OpenAsync(); Assert.True(vm.CaptureCommand.CanExecute(null));
         await vm.CloseAsync(); await session.CloseAsync();

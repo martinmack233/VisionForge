@@ -11,6 +11,8 @@ using VisionPlatform.Editor.Core.Session;
 using VisionPlatform.Plugins.Builtin;
 using VisionPlatform.Plugins.Samples;
 using VisionPlatform.Runtime.Projects;
+using VisionPlatform.Editor.Core.Workspace;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.Examples;
 
@@ -25,6 +27,9 @@ public sealed class ExamplesViewModel : ObservableObject,IDisposable
     private CancellationTokenSource? _operation;
     private TaskCompletionSource? _idle;
     private ExampleCatalog _catalog;
+    private readonly string _startupCatalogRoot;
+    private (string Root, bool Startup)? _pendingCatalog;
+    private ExamplesDirectoryState? _catalogStatus;
     private IReadOnlyList<ExampleEntry> _items=[];
     private ExampleEntry? _selected;
     private ExampleCase? _selectedCase;
@@ -33,13 +38,14 @@ public sealed class ExamplesViewModel : ObservableObject,IDisposable
     public ExamplesViewModel(IEditorSession session,string catalogRoot,Func<string> userProjectsRoot,Func<Task<bool>> confirmDiscard,Action enterEditor)
     {
         _session=session;_userProjectsRoot=userProjectsRoot;_confirmDiscard=confirmDiscard;_enterEditor=enterEditor;
+        _startupCatalogRoot = catalogRoot;
         _catalog=CreateCatalog(catalogRoot);
         _session.PropertyChanged+=SessionChanged;
         OpenCommand=new ActionCommand(()=>OpenSelectedAsync(),()=>CanInteract&&Selected is not null);
         RunCommand=new ActionCommand(()=>RunSelectedAsync(),()=>CanInteract&&Selected is not null&&!Selected.Manifest.RequiresExplicitCommunication);
         CopyCommand=new ActionCommand(()=>CopySelectedAsync(),()=>CanInteract&&Selected is not null);
         LocalTcpCommand=new ActionCommand(()=>RunSelectedAsync(true),()=>CanInteract&&Selected?.Manifest.RequiresExplicitCommunication==true);
-        ReloadCommand=new ActionCommand(()=>InitializeAsync(),()=>CanInteract);
+        ReloadCommand=new ActionCommand(()=>ReloadAsync(CatalogStatus?.Requested ?? CatalogRoot),()=>CanInteract);
         RtuSimulationCommand=new ActionCommand(RunRtuSimulationAsync,()=>CanInteract);
         BeginnerCommand=new ActionCommand(()=>{Search="";Category=BeginnerExampleFactory.Category;Selected=VisibleItems.FirstOrDefault();Status="按01→05学习；选择示例不会执行，点击一键运行才创建副本并计算。修改副本后按F5重跑。";return Task.CompletedTask;},()=>CanInteract&&HasBeginnerExamples);
         CancelCommand=new ActionCommand(()=>{_operation?.Cancel();_session.Cancel();return Task.CompletedTask;},()=>IsBusy);
@@ -48,6 +54,7 @@ public sealed class ExamplesViewModel : ObservableObject,IDisposable
     public bool HasBeginnerExamples=>_items.Any(e=>e.Manifest.Category==BeginnerExampleFactory.Category);
     public bool HasGuide=>!string.IsNullOrWhiteSpace(Selected?.Manifest.Flow);
     public string CatalogRoot=>_catalog.Root;
+    public ExamplesDirectoryState? CatalogStatus { get => _catalogStatus; private set => Set(ref _catalogStatus, value); }
     public bool IsBuiltInProject(string path)=>_items.Any(e=>Path.GetFullPath(path).Equals(e.ProjectPath,StringComparison.OrdinalIgnoreCase));
     public async Task<string> CopyProjectPathAsync(string projectPath)
     {
@@ -56,10 +63,11 @@ public sealed class ExamplesViewModel : ObservableObject,IDisposable
         return await _catalog.CopyAsync(entry,_userProjectsRoot(),ct:_lifetime.Token);
     }
     public IReadOnlyList<ExampleEntry> VisibleItems=>_items.Where(e=>(Category=="全部"||e.Manifest.Category==Category)&&
-        (string.IsNullOrWhiteSpace(Search)||(e.Manifest.Name+" "+e.Manifest.Id+" "+e.Manifest.Description+" "+e.TagsText).Contains(Search,StringComparison.OrdinalIgnoreCase))).ToArray();
+        (string.IsNullOrWhiteSpace(Search)||string.Join(' ', e.Manifest.Name, e.Manifest.Id, e.Manifest.Description, e.TagsText,
+            UiText.GetEnglish(e.Manifest.Name), UiText.GetEnglish(e.Manifest.Description)).Contains(Search,StringComparison.OrdinalIgnoreCase))).ToArray();
     public IReadOnlyList<string> Categories=>new[]{"全部"}.Concat(_items.Select(e=>e.Manifest.Category).Distinct().Order()).ToArray();
     public string Search{get=>_search;set{if(Set(ref _search,value))Notify(nameof(VisibleItems));}}
-    public string Category{get=>_category;set{if(Set(ref _category,value))Notify(nameof(VisibleItems));}}
+    public string Category{get=>_category;set{if(Set(ref _category,value??"全部"))Notify(nameof(VisibleItems));}}
     public ExampleEntry? Selected{get=>_selected;set{if(Set(ref _selected,value)){SelectedCase=value?.Manifest.Cases.FirstOrDefault();LastVerification=null;Notify(nameof(Cases));Notify(nameof(HasCommunication));Notify(nameof(HasGuide));Notify(nameof(ExpectedText));RefreshCommands();}}}
     public IReadOnlyList<ExampleCase> Cases=>Selected?.Manifest.Cases??[];
     public ExampleCase? SelectedCase{get=>_selectedCase;set{if(Set(ref _selectedCase,value)){Notify(nameof(ExpectedText));LastVerification=null;}}}
@@ -77,15 +85,76 @@ public sealed class ExamplesViewModel : ObservableObject,IDisposable
     public ICommand OpenCommand{get;} public ICommand RunCommand{get;}public ICommand CopyCommand{get;}
     public ICommand BeginnerCommand{get;}
     public ICommand RtuSimulationCommand{get;} public ICommand LocalTcpCommand{get;} public ICommand ReloadCommand{get;}public ICommand CancelCommand{get;}
-    public Task InitializeAsync()=>Work(async ct=>
+    public Task InitializeAsync() => RequestCatalogAsync(_startupCatalogRoot, startup: true);
+    public Task ReloadAsync(string root) => RequestCatalogAsync(root, startup: false);
+
+    private Task RequestCatalogAsync(string root, bool startup)
     {
-        _items=(await _catalog.LoadAsync(ct)).OrderBy(e=>e.Manifest.Category==BeginnerExampleFactory.Category?0:1).ThenBy(e=>e.Manifest.Id,StringComparer.OrdinalIgnoreCase).ToArray();Notify(nameof(Items));Notify(nameof(VisibleItems));Notify(nameof(Categories));Notify(nameof(HasBeginnerExamples));Selected=_items.FirstOrDefault();
-        Status=_catalog.LoadErrors.Count==0?$"已加载{_items.Count}个本地示例。选择示例不会执行算法。":string.Join("；",_catalog.LoadErrors);
-    });
-    public Task ReloadAsync(string root)
+        if (_disposed || _lifetime.IsCancellationRequested) return Task.CompletedTask;
+        _pendingCatalog = (Path.GetFullPath(root), startup);
+        CatalogStatus = new(CatalogStatus?.Active, _pendingCatalog.Value.Root, true, null);
+        return IsBusy ? _idle!.Task : Work(_ => Task.CompletedTask);
+    }
+
+    private async Task LoadPendingCatalogsAsync()
     {
-        if(IsBusy){Status="示例操作进行中，取消或完成后再更改示例目录。";return Task.CompletedTask;}
-        _catalog=CreateCatalog(root);Notify(nameof(CatalogRoot));return InitializeAsync();
+        while (!_lifetime.IsCancellationRequested && _pendingCatalog is { } request)
+        {
+            _pendingCatalog = null;
+            using var load = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            _operation = load;
+            try
+            {
+                var candidate = CreateCatalog(request.Root);
+                var items = await ReadCatalogAsync(candidate, load.Token);
+                var error = candidate.LoadErrors.Count == 0 ? null : string.Join("；", candidate.LoadErrors);
+                // Keep the existing bundled startup fallback, while reporting the configured path that failed.
+                if (request.Startup && error is not null && items.Length == 0 &&
+                    !candidate.Root.Equals(WorkspaceSettings.FindExamples(), StringComparison.OrdinalIgnoreCase))
+                {
+                    candidate = CreateCatalog(WorkspaceSettings.FindExamples());
+                    items = await ReadCatalogAsync(candidate, load.Token);
+                }
+                load.Token.ThrowIfCancellationRequested();
+                if (_pendingCatalog is not null) continue;
+                if (error is null || (request.Startup && items.Length > 0))
+                {
+                    _catalog = candidate; _items = items;
+                    Notify(nameof(CatalogRoot));
+                    if (!Categories.Contains(Category)) Category = "全部";
+                    Notify(nameof(Items)); Notify(nameof(Categories)); Notify(nameof(VisibleItems)); Notify(nameof(HasBeginnerExamples));
+                    Selected = VisibleItems.FirstOrDefault();
+                    Status = error is null ? "已加载本地示例。选择示例不会执行算法。" :
+                        candidate.Root.Equals(request.Root, StringComparison.OrdinalIgnoreCase) ? error :
+                        "原示例目录不可用，正在显示当前版本自带示例：" + request.Root;
+                    CatalogStatus = new(_catalog.Root, request.Root, false, error);
+                }
+                else ReportCatalogFailure(request.Root, error);
+            }
+            catch (OperationCanceledException) when (load.IsCancellationRequested)
+            {
+                if (!_lifetime.IsCancellationRequested && _pendingCatalog is null)
+                    ReportCatalogFailure(request.Root, "示例操作已取消。");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (_pendingCatalog is null) ReportCatalogFailure(request.Root, ex.Message);
+            }
+            finally { _operation = null; }
+        }
+    }
+
+    private static async Task<ExampleEntry[]> ReadCatalogAsync(ExampleCatalog catalog, CancellationToken ct) =>
+        (await Task.Run(() => catalog.LoadAsync(ct), ct)).OrderBy(e => e.Manifest.Category == BeginnerExampleFactory.Category ? 0 : 1)
+            .ThenBy(e => e.Manifest.Id, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    private void ReportCatalogFailure(string requested, string error)
+    {
+        var active = CatalogStatus?.Active;
+        Status = _items.Count > 0 && string.Equals(active, WorkspaceSettings.FindExamples(), StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(active, requested, StringComparison.OrdinalIgnoreCase)
+            ? "原示例目录不可用，正在显示当前版本自带示例：" + requested : error;
+        CatalogStatus = new(active, requested, false, error);
     }
     public Task OpenSelectedAsync()=>OpenOrRun(false,false);
     public Task CopySelectedAsync()=>OpenOrRun(false,false);
@@ -141,13 +210,21 @@ public sealed class ExamplesViewModel : ObservableObject,IDisposable
         }
         Status=LastVerification.Summary;_session.SetStatus(Status);
     });
-    private ExampleCatalog CreateCatalog(string root)=>new(root,new ProjectStore(_session.Registry,new Dictionary<string,string>{["cvinspect.pattern"]="0.34.0+0eddfbaa"}));
+    private ExampleCatalog CreateCatalog(string root) =>
+        new(root, new ProjectStore(_session.Registry, new Dictionary<string,string> { ["cvinspect.pattern"]="0.34.0+0eddfbaa" }));
     private async Task Work(Func<CancellationToken,Task> action)
     {
-        if(_disposed||IsBusy)return;IsBusy=true;_idle=new(TaskCreationOptions.RunContinuationsAsynchronously);_operation=CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        if(_disposed||IsBusy||_lifetime.IsCancellationRequested)return;
+        var idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _idle=idle; IsBusy=true; _operation=CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         try{LastFailureDetails=null;await action(_operation.Token);}catch(OperationCanceledException){Status="示例操作已取消。";LastVerification=null;}
         catch(Exception ex){LastFailureDetails=ex.ToString();Status=ex.Message;LastVerification=new(false,[ex.Message]);}
-        finally{_operation.Dispose();_operation=null;IsBusy=false;_idle.TrySetResult();}
+        finally
+        {
+            _operation.Dispose(); _operation=null;
+            try { await LoadPendingCatalogsAsync(); }
+            finally { IsBusy=false; idle.TrySetResult(); }
+        }
     }
     private void RefreshCommands(){foreach(var command in new[]{OpenCommand,RunCommand,CopyCommand,LocalTcpCommand,ReloadCommand,CancelCommand,RtuSimulationCommand,BeginnerCommand}.OfType<ActionCommand>())command.Refresh();}
     private void SessionChanged(object? sender,PropertyChangedEventArgs e)

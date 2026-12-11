@@ -11,7 +11,11 @@ using VisionPlatform.Contracts.Recognition;
 
 namespace VisionPlatform.Editor.Core.Models;
 
-public sealed record OutputDetailField(string Name, string Value);
+public sealed record OutputDetailField(string Name, string Value)
+{
+    internal string? English { get; init; }
+    public string EnglishValue => English ?? Value;
+}
 /// <summary>Display metadata only. It never retains an ImageFrame or native lease.</summary>
 public sealed record OutputInspection(string NodeId, string PortName, string DataType, string Summary,
     IReadOnlyList<OutputDetailField> Fields)
@@ -41,9 +45,12 @@ public static class OutputInspector
     public static OutputInspection Describe(OutputValueRow row)
     {
         var fields = new List<OutputDetailField>();
-        void Add(string name, object? value) => fields.Add(new(name, Text(value)));
+        void Add(string name, object? value, string? english = null) => fields.Add(new(name, Text(value)) { English = english });
         switch (row.Value)
         {
+            case ImageSourceInfo imageSource:
+                Add("来源", imageSource.Kind); Add("路径", imageSource.Path); Add("帧", imageSource.FrameId);
+                Add("尺寸", $"{imageSource.Width}×{imageSource.Height}"); Add("像素格式", imageSource.PixelFormat); break;
             case VisionPlatform.Communication.Modbus.ModbusResult modbus:
                 Add("协议响应已验证",modbus.ResponseReceived);Add("重复写已抑制",modbus.DuplicateSuppressed);Add("UnitId",modbus.UnitId);Add("0基地址",modbus.Address);Add("功能操作",modbus.Operation);Add("事务ID",modbus.TransactionId);Add("耗时ms",modbus.Milliseconds);Add("线圈",string.Join(", ",modbus.Coils));Add("原始UInt16寄存器",string.Join(", ",modbus.Registers));break;
             case VisionPlatform.Communication.Modbus.ModbusBitValues bits:Add("强类型Boolean数量",bits.Count);Add("值",string.Join(", ",bits));break;
@@ -68,7 +75,7 @@ public static class OutputInspector
             case VisionItem item:
                 Add("来源关联", item.Origin.Key); Add("FrameId", item.Origin.FrameId); Add("坐标空间", item.Origin.CoordinateSpaceId); foreach (var p in item.Fields) Add(p.Key, p.Value.Format(12)); break;
             case CollectionDisplayResult display:
-                Add("数量", display.Collection.Count); Add("摘要", display.Summary); Add("显示配置", System.Text.Json.JsonSerializer.Serialize(display.Options, JsonDefaults.Options)); break;
+                Add("数量", display.Collection.Count); Add("摘要", display.Summary, row.EnglishSummary); Add("显示配置", System.Text.Json.JsonSerializer.Serialize(display.Options, JsonDefaults.Options)); break;
 
             case CameraFrameInfo captured:
                 Add("帧ID", captured.FrameId); Add("采集序号", captured.Sequence); Add("时间戳", captured.Timestamp); Add("宽度", captured.Width); Add("高度", captured.Height);
@@ -130,7 +137,7 @@ public static class OutputInspector
             case Array array:
                 Add("元素数量", array.Length);
                 for (var i = 0; i < Math.Min(100, array.Length); i++) Add("[" + i + "]", array.GetValue(i)); break;
-            default: Add("值", row.Value); break;
+            default: Add("值", row.Value, row.GeneratedEnglishText); break;
         }
         return new(row.NodeId, row.PortName, row.Value.GetType().Name, row.Summary, fields)
         { FullText = row.Value is string text ? text : row.Value is OcrResult fullOcr ? fullOcr.Text : row.Value is VisionPlatform.Contracts.Data.FileReadResult fileResult ? fileResult.Text : null };

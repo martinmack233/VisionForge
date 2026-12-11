@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Tesseract;
 using VisionPlatform.Contracts.Geometry;
@@ -15,10 +16,10 @@ public enum OcrSegmentation { SingleLine, SingleBlock, Auto }
 
 public sealed record OcrOptions
 {
-    [DisplayName("语言模型")] public string Language { get; init; } = "eng";
+    [DisplayName("离线识别语言")] public string Language { get; init; } = "eng";
     [DisplayName("模型目录（空为随程序 tessdata）")] public string DataPath { get; init; } = "";
     [DisplayName("文本布局")] public OcrSegmentation Segmentation { get; init; } = OcrSegmentation.SingleLine;
-    [DisplayName("字符白名单（空为不限）")] public string CharacterWhitelist { get; init; } = "";
+    [DisplayName("字符白名单（空为不限）"), Description("中文识别时请清空原英文/数字白名单，或明确包含需要的汉字。")] public string CharacterWhitelist { get; init; } = "";
     [DisplayName("识别前归一化灰度对比度")] public bool NormalizeContrast { get; init; } = true;
     [DisplayName("最低置信度 0..1"), Range(0, 1)] public double MinimumConfidence { get; init; }
     [DisplayName("最大处理像素数"), Range(1, 32000000)] public int MaximumPixels { get; init; } = 16_000_000;
@@ -42,6 +43,11 @@ public sealed class TesseractOcrRecognizer : IOcrRecognizer
 {
     // Bound simultaneous native engines and their model memory across Runtime sessions.
     private static readonly SemaphoreSlim EngineGate = new(1, 1);
+    private static readonly IReadOnlyDictionary<string, string> BundledHashes = new Dictionary<string, string>
+    {
+        ["eng"] = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+        ["chi_sim"] = "a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730"
+    };
 
     public static IReadOnlyList<string> Validate(OcrOptions p)
     {
@@ -55,6 +61,9 @@ public sealed class TesseractOcrRecognizer : IOcrRecognizer
         if (!Enum.IsDefined(p.Segmentation)) errors.Add("Invalid OCR Segmentation value.");
         if (p.CharacterWhitelist is null || p.CharacterWhitelist.Length > 1024 || p.CharacterWhitelist.Any(char.IsControl))
             errors.Add("CharacterWhitelist must contain at most 1024 printable characters.");
+        else if (p.Language?.Split('+').Contains("chi_sim") == true && p.CharacterWhitelist.Length > 0 &&
+                 !Regex.IsMatch(p.CharacterWhitelist, @"[\u3400-\u9fff]"))
+            errors.Add("字符白名单排除了汉字。请清空白名单，或加入需要识别的汉字。");
         if (!double.IsFinite(p.MinimumConfidence) || p.MinimumConfidence < 0 || p.MinimumConfidence > 1)
             errors.Add("MinimumConfidence must be finite in [0,1].");
         if (p.MaximumPixels < 1 || p.MaximumPixels > 32_000_000) errors.Add("MaximumPixels must be in [1,32000000].");
@@ -80,20 +89,45 @@ public sealed class TesseractOcrRecognizer : IOcrRecognizer
         using var region = RecognitionRegion.Open(image, roi, options.MaximumPixels);
         var space = image.CoordinateSpace.Id;
         // SingleLine can hallucinate a glyph even on completely uniform pixels. Such data has no text edges.
-        var modelDirectory = string.IsNullOrWhiteSpace(options.DataPath)
+        var bundled = string.IsNullOrWhiteSpace(options.DataPath);
+        var modelDirectory = bundled
             ? Path.Combine(AppContext.BaseDirectory, "tessdata") : Path.GetFullPath(options.DataPath);
-        foreach (var language in options.Language.Split('+'))
+        var languages = options.Language.Split('+');
+        foreach (var language in languages)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var model = Path.Combine(modelDirectory, language + ".traineddata");
-            if (!File.Exists(model)) return Empty($"OCR model is missing: {model}. Install the reviewed offline traineddata resource.", status: OcrStatus.MissingLanguageModel);
-            var length = new FileInfo(model).Length;
-            if (length < 1 || length > 64_000_000) return Empty($"OCR model '{language}' is empty or exceeds the 64 MB per-model limit.", status: OcrStatus.ResourceLimit);
+            if (!File.Exists(model)) return Empty($"OCR model is missing: {model}. 请还原语言包或选择正确的 tessdata 目录。", status: OcrStatus.MissingLanguageModel);
+            try
+            {
+                using var data = File.OpenRead(model);
+                if (data.Length < 4 || data.Length > 64_000_000)
+                    return Empty($"OCR 语言包无效或超出 64 MB：{model}。请替换此文件。", status: OcrStatus.ResourceLimit);
+                if (bundled && BundledHashes.TryGetValue(language, out var expected) &&
+                    !Convert.ToHexString(SHA256.HashData(data)).Equals(expected, StringComparison.OrdinalIgnoreCase))
+                    return Empty($"OCR 语言包哈希无效：{model}。请从当前发布包还原。", status: OcrStatus.EngineError);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Empty($"无法读取 OCR 语言包 {model}。请检查路径和权限。{e.Message}", status: OcrStatus.EngineError);
+            }
         }
         if (IsConstant(region, cancellationToken)) return Empty("No text: the current image/ROI has no grayscale variation.");
         EngineGate.Wait(cancellationToken);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // Tesseract can accept a mixed language list after silently dropping an incompatible member.
+            if (languages.Length > 1 && (!bundled || languages.Any(l => !BundledHashes.ContainsKey(l))))
+                foreach (var language in languages.Distinct(StringComparer.Ordinal))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try { using var model = new TesseractEngine(modelDirectory, language, EngineMode.LstmOnly); }
+                    catch (TesseractException e)
+                    {
+                        return Empty($"无法加载 {Path.Combine(modelDirectory, language + ".traineddata")}。请更换兼容的 LSTM 语言包。{e.Message}", status: OcrStatus.EngineError);
+                    }
+                }
             using var engine = new TesseractEngine(modelDirectory, options.Language, EngineMode.LstmOnly);
             if (options.CharacterWhitelist.Length > 0 && !engine.SetVariable("tessedit_char_whitelist", options.CharacterWhitelist))
                 return Empty("OCR engine rejected CharacterWhitelist.", status: OcrStatus.EngineError);
@@ -144,7 +178,8 @@ public sealed class TesseractOcrRecognizer : IOcrRecognizer
         catch (Exception ex) when (ex is TesseractException or DllNotFoundException or BadImageFormatException or
             TypeInitializationException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            return Empty("OCR engine/resource error: " + ex.GetBaseException().Message, status: OcrStatus.EngineError);
+            return Empty("OCR engine/resource error: " + string.Join(", ", languages.Select(l => Path.Combine(modelDirectory, l + ".traineddata"))) +
+                "。请检查模型兼容性或还原发布包。 " + ex.GetBaseException().Message, status: OcrStatus.EngineError);
         }
         finally { EngineGate.Release(); }
 

@@ -72,7 +72,7 @@ internal static class Program
         window.Navigate(WorkspacePage.Devices);await window.Devices.OpenAsync();await window.Devices.StartAsync();await Until(()=>window.Devices.PreviewImage is not null,TimeSpan.FromSeconds(5));
         await session.NewAsync();await window.Devices.StopAsync();Check(window.Devices.PreviewImage is null&&!window.Devices.IsAcquiring&&window.Devices.DeviceState=="Closed","Project switch retained old device/preview.");
         var large=await LargeCamera(root,window);
-        var oldProjects=new[]{"tests/Fixtures/legacy-editor-project.json","samples/phase3a/flow1.json","samples/phase3a/flow2.json","samples/phase3a/flow3.json","samples/phase3b/flow1.json","samples/phase3c/flow6-enhance-transform.json"};
+        var oldProjects=new[]{"test-results/phase2/ui/interactive.json","samples/phase3a/flow1.json","samples/phase3a/flow2.json","samples/phase3a/flow3.json","samples/phase3b/flow1.json","samples/phase3c/flow6-enhance-transform.json"};
         foreach(var old in oldProjects){await window.OpenProjectAsync(Path.Combine(root,old),true);await session.RunAsync();Check(session.Results.Count==session.Nodes.Count&&session.Results.All(r=>r.Status is "Success" or "Skipped"),"Old project failed: "+old);}
         foreach(var id in new[]{"runtime-host","host-tcp"})
         {

@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><OutputType>WinExe</OutputType><AssemblyName>VisionStudio</AssemblyName></PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="VisionPlatform.Editor.Wpf.Tests" />
+    <EmbeddedResource Include="Localization/UiStrings.tsv" LogicalName="VisionStudio.UiStrings" />
+    <EmbeddedResource Include="Localization/ExampleStrings.tsv" LogicalName="VisionStudio.ExampleStrings" />
     <Content Include="../../tools/ai_workspace_service/service.py;../../tools/ai_workspace_service/starter_example.py;../../tools/ai_workspace_service/__init__.py" Link="tools/ai_workspace_service/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../AIExamples/starter-v1/*" Link="AIExamples/starter-v1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../VisionPlatform.Editor.Core/VisionPlatform.Editor.Core.csproj" />

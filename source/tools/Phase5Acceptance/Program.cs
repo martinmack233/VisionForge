@@ -39,7 +39,7 @@ internal static class Program
         var window = new MainWindow(session, Path.Combine(_output, "workspace")) { Left = -22000, Top = -22000, ShowActivated = false, ShowInTaskbar = false, Width = 1366, Height = 768 };
         window.Show(); await window.WorkspaceReady;
         Check(session.Results.Count == 0 && !window.AiPage.ViewModel.IsConnected, "Startup performed detection or started AI.");
-        var old = new[] { "tests/Fixtures/legacy-editor-project.json", "samples/phase3a/flow1.json", "samples/phase3a/flow2.json", "samples/phase3a/flow3.json", "samples/phase3b/flow1.json", "samples/phase3c/flow6-enhance-transform.json", "Examples/virtual-camera/project.json" };
+        var old = new[] { "test-results/phase2/ui/interactive.json", "samples/phase3a/flow1.json", "samples/phase3a/flow2.json", "samples/phase3a/flow3.json", "samples/phase3b/flow1.json", "samples/phase3c/flow6-enhance-transform.json", "Examples/virtual-camera/project.json" };
         var compatibility = new List<object>();
         foreach (var relative in old)
         {

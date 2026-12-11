@@ -9,7 +9,13 @@ public sealed record PortDefinition(string Name, Type DataType, bool Required = 
     public PortValueConstraint Constraint { get; init; } = PortValueConstraint.None;
 }
 public sealed record NodeDescriptor(string TypeId, string Version,
-    IReadOnlyList<PortDefinition> InputPorts, IReadOnlyList<PortDefinition> OutputPorts);
+    IReadOnlyList<PortDefinition> InputPorts, IReadOnlyList<PortDefinition> OutputPorts)
+{
+    // Optional authoring metadata for plugins registered without an editor catalog entry.
+    public string? DisplayName { get; init; }
+    public string? EnglishDisplayName { get; init; }
+    public IReadOnlyList<string> SearchAliases { get; init; } = [];
+}
 public sealed record NodeSpecification(string NodeId, string NodeTypeId, string Name,
     JsonElement Parameters, string PluginVersion = "1.0.0")
 {

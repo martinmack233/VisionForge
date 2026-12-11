@@ -5,11 +5,15 @@ using System.Windows.Media;
 using System.Windows.Controls.Primitives;
 using VisionPlatform.Editor.Core.Catalog;
 using VisionPlatform.Editor.Core.Session;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.Graph;
 
 public partial class GraphEditorView : UserControl, IDisposable
 {
+    internal const double ToolboxWidth = 215;
+    private bool _compactToolbox;
+    private bool _compactToolboxOpen;
     public static readonly DependencyProperty SessionProperty = DependencyProperty.Register(nameof(Session), typeof(IEditorSession),
         typeof(GraphEditorView), new PropertyMetadata(null, SessionChanged));
     public IEditorSession? Session { get => (IEditorSession?)GetValue(SessionProperty); set => SetValue(SessionProperty, value); }
@@ -75,6 +79,32 @@ public partial class GraphEditorView : UserControl, IDisposable
         if (!extent.IsEmpty) NodeCanvas.FitToScreen(extent);
     }
     private void FitClicked(object sender, RoutedEventArgs e) => FitToContent();
+    internal void SetCompactToolbox(bool compact)
+    {
+        if (_compactToolbox != compact) _compactToolboxOpen = false;
+        _compactToolbox = compact;
+        UpdateToolbox();
+    }
+    internal void CloseCompactToolbox()
+    {
+        _compactToolboxOpen = false;
+        UpdateToolbox();
+    }
+    private void ToggleToolbox_Click(object sender, RoutedEventArgs e)
+    {
+        _compactToolboxOpen = !_compactToolboxOpen;
+        UpdateToolbox();
+    }
+    private void UpdateToolbox()
+    {
+        var visible = !_compactToolbox || _compactToolboxOpen;
+        ToolboxColumn.Width = new(visible ? ToolboxWidth : 0);
+        ToolboxPane.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        ToggleToolboxButton.Visibility = _compactToolbox ? Visibility.Visible : Visibility.Collapsed;
+        CanvasHint.Visibility = _compactToolbox ? Visibility.Collapsed : Visibility.Visible;
+        ToggleToolboxButton.SetBinding(ContentControl.ContentProperty,
+            UiText.LabelBinding(_compactToolboxOpen ? "HideToolbox" : "Toolbox"));
+    }
     public void FocusNode(VisionPlatform.Editor.Core.Models.EditorNode node)
     {
         if (Session is null) return; Session.SelectedNode = node;
@@ -83,15 +113,15 @@ public partial class GraphEditorView : UserControl, IDisposable
     private void ToolboxMouseDown(object sender, MouseButtonEventArgs e) => _dragStart = e.GetPosition(ToolboxList);
     private void ToolboxMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || ToolboxList.SelectedItem is not NodeAuthoringDefinition definition) return;
+        if (e.LeftButton != MouseButtonState.Pressed || ToolboxList.SelectedItem is not ToolboxSearchResult { Definition: var definition }) return;
         var delta = e.GetPosition(ToolboxList) - _dragStart;
         if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
         DragDrop.DoDragDrop(ToolboxList, new DataObject(typeof(NodeAuthoringDefinition), definition), DragDropEffects.Copy);
     }
     private void ToolboxDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (ToolboxList.SelectedItem is NodeAuthoringDefinition definition)
-            Session?.AddNode(definition.TypeId, NodeCanvas.ViewportLocation.X + 70, NodeCanvas.ViewportLocation.Y + 70);
+        if (ToolboxList.SelectedItem is ToolboxSearchResult result)
+            Session?.AddNode(result.TypeId, NodeCanvas.ViewportLocation.X + 70, NodeCanvas.ViewportLocation.Y + 70);
     }
     private void CanvasDrop(object sender, DragEventArgs e)
     {
@@ -103,7 +133,7 @@ public partial class GraphEditorView : UserControl, IDisposable
     {
         if (SourcePortBox.SelectedItem is GraphPortViewModel source && TargetPortBox.SelectedItem is GraphPortViewModel target)
             State.Connect(source, target);
-        else State.ShowMessage("请选择输出和输入端口。");
+        else State.ShowMessage(UiText.Get("请选择输出和输入端口。"));
     }
     private void DisconnectClicked(object sender, RoutedEventArgs e)
     {
@@ -121,11 +151,22 @@ public partial class GraphEditorView : UserControl, IDisposable
     }
     private void GraphKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Handled || IsTextEditingFocus(Keyboard.FocusedElement as DependencyObject)) return;
-        var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        var command = ctrl ? e.Key switch
-        { Key.C => "Copy", Key.V => "Paste", Key.X => "Cut", Key.D => "Duplicate", Key.Z => Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? "Redo" : "Undo", Key.Y => "Redo", Key.A => "SelectAll", _ => null }
-            : e.Key switch { Key.Delete => "Delete", Key.F2 => "Rename", Key.Escape => "Escape", Key.Apps => "ContextMenu", Key.F10 when Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) => "ContextMenu", _ => null };
+        if (e.Handled || !NodeCanvas.IsKeyboardFocusWithin || IsTextEditingFocus(Keyboard.FocusedElement as DependencyObject)) return;
+        var command = (Keyboard.Modifiers, e.Key) switch
+        {
+            (ModifierKeys.Control, Key.C) => "Copy",
+            (ModifierKeys.Control, Key.V) => "Paste",
+            (ModifierKeys.Control, Key.X) => "Cut",
+            (ModifierKeys.Control, Key.D) => "Duplicate",
+            (ModifierKeys.Control, Key.Z) => "Undo",
+            (ModifierKeys.Control, Key.A) => "SelectAll",
+            (ModifierKeys.Control, Key.Y) or (ModifierKeys.Control | ModifierKeys.Shift, Key.Z) => "Redo",
+            (ModifierKeys.None, Key.Delete) => "Delete",
+            (ModifierKeys.None, Key.F2) => "Rename",
+            (ModifierKeys.None, Key.Escape) => "Escape",
+            (ModifierKeys.None, Key.Apps) or (ModifierKeys.Shift, Key.F10) => "ContextMenu",
+            _ => null
+        };
         if (command is not null) e.Handled = RouteEditorCommand(command);
     }
     public bool RouteEditorCommand(string command)
@@ -157,15 +198,15 @@ public partial class GraphEditorView : UserControl, IDisposable
     private void RenameSelected()
     {
         if (Session?.SelectedNode is not { } node) return;
-        var dialog = new Window { Title = "重命名节点", Width = 420, Height = 172, ResizeMode = ResizeMode.NoResize,
+        var dialog = new Window { Title = UiText.Get("重命名节点"), Width = 420, Height = 172, ResizeMode = ResizeMode.NoResize,
             Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
         dialog.SetResourceReference(BackgroundProperty, "StudioPanel"); dialog.SetResourceReference(ForegroundProperty, "StudioForeground");
         var stack = new StackPanel { Margin = new Thickness(18) };
         var input = new TextBox { Text = node.Name, MaxLength = 128, Margin = new Thickness(0, 0, 0, 14) };
         System.Windows.Automation.AutomationProperties.SetAutomationId(input, "RenameNodeName");
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var okay = new Button { Content = "确定", IsDefault = true, MinWidth = 75 };
-        var cancel = new Button { Content = "取消", IsCancel = true, MinWidth = 75 };
+        var okay = new Button { Content = UiText.Get("确定"), IsDefault = true, MinWidth = 75 };
+        var cancel = new Button { Content = UiText.Get("取消"), IsCancel = true, MinWidth = 75 };
         okay.Click += (_, _) => { try { Session.RenameNode(node, input.Text); dialog.DialogResult = true; } catch (Exception ex) { State.ShowMessage(ex.Message); input.ToolTip = ex.Message; } };
         actions.Children.Add(okay); actions.Children.Add(cancel); stack.Children.Add(input); stack.Children.Add(actions); dialog.Content = stack;
         dialog.Loaded += (_, _) => { input.Focus(); input.SelectAll(); }; dialog.ShowDialog();
@@ -193,14 +234,14 @@ public partial class GraphEditorView : UserControl, IDisposable
         ActiveContextMenu = menu;
         MenuItem Item(string header, Action action, string gesture = "", bool enabled = true)
         {
-            var item = new MenuItem { Header = header, InputGestureText = gesture, IsEnabled = enabled };
+            var item = new MenuItem { Header = UiText.Get(header), InputGestureText = gesture, IsEnabled = enabled };
             item.Command = new GraphCommand(_ => { try { action(); } catch (Exception ex) { State.ShowMessage(ex.Message); } }); return item;
         }
         MenuItem Shared(string header, string command, string gesture = "") => Item(header, () => RouteEditorCommand(command), gesture);
         if (port is not null)
         {
             menu.Items.Add(Item("断开端口全部连接", () => State.DisconnectPortCommand.Execute(port)));
-            menu.Items.Add(Item("查看类型：" + port.Port.TypeName, () => State.ShowMessage(port.Label)));
+            menu.Items.Add(Item(string.Format(UiText.Current["GraphInspectType"], UiText.Get(port.Port.TypeName)), () => State.ShowMessage(port.Label)));
             menu.Items.Add(Item(port.Port.IsInput ? "定位来源" : "定位目标", () =>
             {
                 var linked = State.Connections.FirstOrDefault(c => c.Source == port || c.Target == port);
@@ -213,7 +254,7 @@ public partial class GraphEditorView : UserControl, IDisposable
         {
             foreach (var other in State.Connections) other.IsSelected = other == wire;
             menu.Items.Add(Item("断开连接", () => State.Disconnect(wire), "Delete"));
-            menu.Items.Add(Item("查看类型：" + wire.Source.Port.TypeName, () => State.ShowMessage(wire.Label)));
+            menu.Items.Add(Item(string.Format(UiText.Current["GraphInspectType"], UiText.Get(wire.Source.Port.TypeName)), () => State.ShowMessage(wire.Label)));
             menu.Items.Add(Item("定位来源", () => { Session.SelectedNode = wire.Source.Port.Node; FitToContent(); }));
             menu.Items.Add(Item("定位目标", () => { Session.SelectedNode = wire.Target.Port.Node; FitToContent(); }));
         }
@@ -232,8 +273,12 @@ public partial class GraphEditorView : UserControl, IDisposable
         }
         else
         {
-            var add = new MenuItem { Header = "添加算子" };
-            foreach (var algorithm in State.Toolbox) add.Items.Add(Item(algorithm.DisplayName, () => Session.AddNode(algorithm.TypeId, NodeCanvas.ViewportLocation.X + 80, NodeCanvas.ViewportLocation.Y + 80)));
+            var add = new MenuItem { Header = UiText.Get("添加算子") };
+            foreach (var algorithm in State.ToolboxResults)
+            {
+                var label = UiText.Current.Language == "en-US" ? algorithm.EnglishName : algorithm.DisplayName;
+                add.Items.Add(Item(label, () => Session.AddNode(algorithm.TypeId, NodeCanvas.ViewportLocation.X + 80, NodeCanvas.ViewportLocation.Y + 80)));
+            }
             menu.Items.Add(add); menu.Items.Add(Shared("粘贴", "Paste", "Ctrl+V")); menu.Items.Add(Shared("全选", "SelectAll", "Ctrl+A"));
             menu.Items.Add(Shared("适应流程", "Fit")); menu.Items.Add(Shared("整理布局", "Layout"));
         }

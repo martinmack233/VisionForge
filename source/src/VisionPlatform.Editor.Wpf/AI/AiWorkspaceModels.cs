@@ -12,16 +12,28 @@ public sealed record AiModelSelection(string ModelPath, JsonElement Deployment, 
     string AiProjectId, string AiWorkspaceId, string? ModelRecordId)
 { public string ClassIds { get; init; } = ""; }
 public sealed record AiProjectItem(string Id, string Name);
-public sealed record AiClassItem(int Id, string Name, string Color, int AnnotationCount = 0, string Shortcut = "") { public string Label => $"{Id} · {Name}（{AnnotationCount} 框） {Shortcut}"; }
+public sealed record AiClassItem(int Id, string Name, string Color, int AnnotationCount = 0, string Shortcut = "")
+{
+    public string Label => $"{Id} · {Name}（{AnnotationCount} 框） {Shortcut}";
+    public string EnglishLabel => $"{Id} · {Name} ({AnnotationCount} boxes) {Shortcut}";
+}
 public sealed record AiImageItem(string Id, string Name, string Path, string ThumbnailPath, int Width, int Height,
     bool Reviewed, string Batch, int AnnotationCount)
 {
     public string State => Reviewed ? AnnotationCount == 0 ? "已检查 / 正常" : "已检查 / 有标注" : "未检查";
     public string Description => $"{Width} × {Height} · {State}";
+    public string EnglishDescription => $"{Width} × {Height} · " + (Reviewed
+        ? AnnotationCount == 0 ? "Reviewed / normal" : "Reviewed / annotated" : "Unreviewed");
 }
 public sealed record AiModelItem(string Id, string Name, string Path, string RunId, string Created,
     string Metrics, string Sha256)
-{ public bool Exists => System.IO.File.Exists(Path); public string Availability => Exists ? "文件存在" : "文件缺失"; public string Label => $"{Name} · {Kind} · {Availability}"; public string Kind => System.IO.Path.GetExtension(Path).Equals(".onnx", StringComparison.OrdinalIgnoreCase) ? "ONNX" : "训练权重"; }
+{
+    public bool Exists => System.IO.File.Exists(Path);
+    public string Availability => Exists ? "文件存在" : "文件缺失";
+    public string Label => $"{Name} · {Kind} · {Availability}";
+    public string Kind => System.IO.Path.GetExtension(Path).Equals(".onnx", StringComparison.OrdinalIgnoreCase) ? "ONNX" : "训练权重";
+    public string EnglishLabel => $"{Name} · {(Kind == "ONNX" ? "ONNX" : "Training weights")} · {(Exists ? "File present" : "File missing")}";
+}
 public sealed record AiTaskItem(string Id, string Kind, string Status, int Current, int Total, string Message, string Error)
 {
     public bool Active => Status is "running" or "waiting" or "starting" or "stopping";
@@ -32,6 +44,14 @@ public sealed record AiTaskItem(string Id, string Kind, string Status, int Curre
         {
             var stage = Kind switch { "slices" => "切片处理", "dataset" => "数据集生成", "training" => "训练Epoch", "import" => "图像导入", "inference" => "模型检测", _ => Kind };
             return stage + " · " + (Total > 0 ? $"{Current} / {Total}" : "等待实际进度") + (Kind is "slices" or "dataset" ? "（不是训练进度）" : "");
+        }
+    }
+    public string EnglishProgressText
+    {
+        get
+        {
+            var stage = Kind switch { "slices" => "Tiling", "dataset" => "Dataset generation", "training" => "Training epoch", "import" => "Image import", "inference" => "Inference", _ => Kind };
+            return stage + " · " + (Total > 0 ? $"{Current} / {Total}" : "Waiting for progress");
         }
     }
 }

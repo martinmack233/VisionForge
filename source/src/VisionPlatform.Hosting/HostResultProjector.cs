@@ -13,6 +13,7 @@ using VisionPlatform.Contracts.Results;
 using VisionPlatform.Communication.Tcp;
 using VisionPlatform.Communication.Modbus;
 using VisionPlatform.Communication.Serial;
+using VisionPlatform.Communication.Ros2;
 using VisionPlatform.Runtime.Execution;
 
 namespace VisionPlatform.Hosting;
@@ -21,6 +22,7 @@ namespace VisionPlatform.Hosting;
 public static class HostResultProjector
 {
     private const int MaximumItems = 1000, MaximumText = 16384;
+    private const int MaximumRobotJoints = 128;
     private static string? Text(string? value) => value is null || value.Length <= MaximumText ? value : value[..MaximumText];
     public static HostResultSnapshot Project(Guid hostRunId, RunResult result)
     {
@@ -47,6 +49,15 @@ public static class HostResultProjector
         object projected; var truncated = false;
         switch (value)
         {
+            case RobotState robot:
+                projected = robot with { Mode = Cell(robot.Mode), JointState = RobotJoints(robot.JointState), ToolPose = RobotPose(robot.ToolPose) };
+                truncated = robot.JointState.Joints.Count > MaximumRobotJoints; break;
+            case RobotJointState joints:
+                projected = RobotJoints(joints); truncated = joints.Joints.Count > MaximumRobotJoints; break;
+            case RobotToolPose pose:
+                projected = RobotPose(pose); break;
+            case RobotSimulationReceipt receipt:
+                projected = receipt with { Kind = Cell(receipt.Kind), Destination = Cell(receipt.Destination) }; break;
             case ModbusConnectionReference reference:projected=reference;break;
             case ModbusResult modbus:projected=new{modbus.RequestId,modbus.Operation,modbus.UnitId,modbus.Address,modbus.TransactionId,Coils=modbus.Coils.ToArray(),Registers=modbus.Registers.ToArray(),modbus.Milliseconds,modbus.ResponseReceived,modbus.DuplicateSuppressed};break;
             case ModbusBitValues bits:projected=new{bits.Count,Values=bits.ToArray()};break;
@@ -76,6 +87,9 @@ public static class HostResultProjector
                 projected = new { RetainedIterations = trace.Traces.Select(t => new { t.Index, t.RunId, NodeCount = t.Nodes.Count }), trace.RetainedBytes, Message = "Intermediate images are local bounded leases, never native pointers in host protocol." }; break;
             case ImageFrame f:
                 projected = new { f.Width, f.Height, f.Stride, f.PixelFormat, f.FrameId, f.Timestamp, f.CoordinateSpace }; break;
+            case ImageSourceInfo image:
+                projected = image with { Path = Text(image.Path) }; truncated = image.Path?.Length > MaximumText; break;
+            case PixelFormat pixelFormat: projected = pixelFormat; break;
             case ColorPlaneFrame f:
                 projected = new { f.Width, f.Height, f.Stride, f.ColorSpace, f.FrameId, f.Timestamp, f.CoordinateSpace, f.StorageBytes, PreviewPort = "Preview (explicit BGR8 conversion)" }; break;
             case RegionStatistics statistics:
@@ -120,6 +134,22 @@ public static class HostResultProjector
         { return new(value.GetType().Name, JsonDefaults.Element(new { Supported = false, Reason = "Output could not be represented as finite protocol data." })); }
     }
     private static string Cell(string value)=>value.Length<=128?value:value[..128];
+    private static RobotJointState RobotJoints(RobotJointState state) => state with
+    {
+        Topic = Cell(state.Topic),
+        Reason = Text(state.Reason)!,
+        Joints = state.Joints.Take(MaximumRobotJoints).Select(joint => joint with
+        {
+            Name = Cell(joint.Name),
+            PositionUnit = Cell(joint.PositionUnit),
+            VelocityUnit = Cell(joint.VelocityUnit),
+            EffortUnit = Cell(joint.EffortUnit)
+        }).ToArray()
+    };
+    private static RobotToolPose RobotPose(RobotToolPose pose) => pose with
+    {
+        BaseFrame = Cell(pose.BaseFrame), ToolFrame = Cell(pose.ToolFrame), Reason = Text(pose.Reason)!
+    };
     private static bool TableTruncated(TabularData table)=>table.RowCount>20||table.ColumnCount>20||table.Headers.Any(h=>h.Length>128)||table.Rows.Take(20).Any(r=>r.Take(20).Any(v=>v.Length>128));
     private static object Table(TabularData table)=>new{table.RowCount,table.ColumnCount,Headers=table.Headers.Take(20).Select(Cell).ToArray(),Rows=table.Rows.Take(20).Select(r=>r.Take(20).Select(Cell).ToArray()).ToArray()};
     private static MeasurementSummary Summary(MeasurementSummary m) => m with { Values = m.Values.Take(MaximumItems).ToDictionary(p => p.Key, p => p.Value), ErrorReason = Text(m.ErrorReason) };

@@ -24,7 +24,14 @@ public sealed record ThresholdOptions
     public ThresholdMode ThresholdType { get; init; } = ThresholdMode.Binary;
 }
 
-public enum MorphologyOperation { Erode, Dilate, Open, Close, Gradient }
+public enum MorphologyOperation
+{
+    [Display(Name = "腐蚀")] Erode,
+    [Display(Name = "膨胀")] Dilate,
+    [Display(Name = "开运算", Description = "先腐蚀，再膨胀。")] Open,
+    [Display(Name = "闭运算", Description = "先膨胀，再腐蚀。")] Close,
+    [Display(Name = "形态学梯度")] Gradient
+}
 public enum MorphologyKernelShape { Rectangle, Ellipse, Cross }
 public sealed record MorphologyOptions
 {

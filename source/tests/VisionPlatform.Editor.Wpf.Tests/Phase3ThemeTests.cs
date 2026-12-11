@@ -16,9 +16,9 @@ public sealed class Phase3ThemeTests
         var session = DispatchProxy.Create<IEditorSession, GraphEditorTests.SessionProbe>();
         using var state = new GraphEditorState(); state.Attach(session);
         state.SearchText = " 高斯 ";
-        Assert.Equal("GaussianBlur", Assert.Single(state.Toolbox).TypeId);
+        Assert.Equal("GaussianBlur", state.Toolbox.First().TypeId);
         state.SearchText = "gaUSSIAN";
-        Assert.Equal("GaussianBlur", Assert.Single(state.Toolbox).TypeId);
+        Assert.Equal("GaussianBlur", state.Toolbox.First().TypeId);
         state.SelectedCategory = "没有实现的分类"; Assert.Empty(state.Toolbox);
         state.SearchText = ""; state.SelectedCategory = "全部算法";
         Assert.Contains(state.Toolbox, item => item.TypeId == "ImageInput");
@@ -28,6 +28,24 @@ public sealed class Phase3ThemeTests
         Assert.Equal("CustomProcessing", Assert.Single(state.Toolbox).TypeId);
         state.Attach(null); Assert.Empty(state.Toolbox);
         Assert.Equal("全部算法", Assert.Single(state.Categories));
+    }
+
+    [Fact]
+    public void ToolboxFindsOperationAliasesAndAbbreviatedNames()
+    {
+        var session = DispatchProxy.Create<IEditorSession, GraphEditorTests.SessionProbe>();
+        using var state = new GraphEditorState();
+        state.Attach(session);
+        foreach (var term in new[] { "开运算", "闭运算", "膨胀", "CLOSING", "闭运算 形态", "morphlogy" })
+        {
+            state.SearchText = term;
+            Assert.Equal("Morphology", state.Toolbox.First().TypeId);
+        }
+        state.SearchText = "高滤";
+        Assert.Contains(state.Toolbox, item => item.TypeId == "GaussianBlur");
+        state.RestrictToolbox(["Threshold"]);
+        state.SearchText = "闭运算";
+        Assert.Empty(state.Toolbox);
     }
 
     [Fact]

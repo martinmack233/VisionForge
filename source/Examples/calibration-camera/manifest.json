@@ -1,0 +1,62 @@
+{
+  "SchemaVersion": 1,
+  "Id": "calibration-camera",
+  "Name": "面阵标定与点图去畸变",
+  "Category": "相机标定",
+  "Description": "九张合成视角练习棋盘格标定，再运行工程对图像与同源角点执行去畸变。",
+  "Difficulty": "基础",
+  "Tags": [
+    "棋盘格",
+    "面阵",
+    "去畸变"
+  ],
+  "Project": "project.json",
+  "Preview": "views/board-01.png",
+  "Instructions": "先在面阵相机标定窗口载入合成示例，检测九张棋盘并计算标定。方案工程可一键运行，加载随包拟合结果。图像和角点共用 Geometry；在结果面板核对输出坐标空间。",
+  "Flow": "图像 → 棋盘格检测；标定资源 + 图像 → 去畸变；角点 + 去畸变 Geometry → 点集去畸变。",
+  "LearningGoals": "核对图像和点集使用同一坐标空间。观察不同 Alpha 和裁切设置的效果。",
+  "ExpectedSummary": "检测到 54 个角点。默认不裁切，输出 960×720。",
+  "TryIt": "在工程副本启用 CropValidRegion 后再次运行。输出坐标起点和点集映射随裁切一起变化。",
+  "Verification": "运行同一工程，核对检测成功、输出全尺寸和 54 个映射点。离线求解可复现随包内参的来源。",
+  "Expected": [
+    {
+      "NodeId": "board",
+      "Port": "Found",
+      "Expected": true,
+      "Property": ""
+    },
+    {
+      "NodeId": "undistort",
+      "Port": "CorrectedImage",
+      "Expected": 960,
+      "Property": "Width"
+    },
+    {
+      "NodeId": "undistort",
+      "Port": "CorrectedImage",
+      "Expected": 720,
+      "Property": "Height"
+    },
+    {
+      "NodeId": "points",
+      "Port": "Points",
+      "Expected": 54,
+      "Property": "Points.Count"
+    }
+  ],
+  "Files": {
+    "camera.json": "6F42202E9C7DFD9F3001E19B90739D68B3B675F076CF966AB046AB01E5AA9C9F",
+    "generate_views.py": "7A8E2A80CDD8CA912726A0CAC3099C62DC3FA08F2B2BEF07790B12A74D41C991",
+    "project.json": "0D1427D249AEB7351207E3DDBE653DE89E1454403CDB186663187414B6EC8C2D",
+    "README.md": "033317920C33DAC987BAC517DE7FEB12CBD8A80B5DE3A2E71F407AB2C0DD2FE7",
+    "views/board-01.png": "7CB4DFAA86508DCD3580174D1E1B79D84F067573124B9586CC30E0AC75B8E287",
+    "views/board-02.png": "FB3E358ED96615002BBEA6D35473A9009331F6A929A62FA3F1E6EAF743BE2FCB",
+    "views/board-03.png": "705EB53490855F4B70240A9877BF7C160A736533426274FA9900F886193B55A8",
+    "views/board-04.png": "9A956B1544FA6EC7A8C4FA31139798C52D286BE45921DCC67EFABFC8E8675F78",
+    "views/board-05.png": "038261F54B46EBA1114A8BA2696E8142C8156680F388D89BA324F7320797F841",
+    "views/board-06.png": "3B137F250C3FDF2D423A9B2025F60D853115C505EF5405D0F497B29DFE04DD00",
+    "views/board-07.png": "7C6728560D161CF1C8DD3A89401EC7E2FFA0719D3AD5161A2E60B8C49C81C567",
+    "views/board-08.png": "0A34D17C5A4693FBB914343AD1D587C8E7B93B6AD004D75BE8CCB0133E59679D",
+    "views/board-09.png": "1FB2CA610F7DCD01EE50613F4519931E965D41B283BBD0B04FEA69DC1DCE7FB6"
+  }
+}

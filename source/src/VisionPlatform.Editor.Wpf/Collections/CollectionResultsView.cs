@@ -6,6 +6,7 @@ using System.Windows.Data;
 using VisionPlatform.Contracts.Collections;
 using VisionPlatform.Contracts.Geometry;
 using VisionPlatform.Editor.Core.Session;
+using VisionPlatform.Editor.Wpf.Localization;
 using VisionPlatform.Runtime.Execution;
 
 namespace VisionPlatform.Editor.Wpf.Collections;
@@ -23,21 +24,26 @@ public sealed class CollectionResultsView : UserControl
     private readonly ComboBox _iteration = new() { MinWidth = 100, Margin = new(0, 3, 0, 3), DisplayMemberPath = "Index" };
     private readonly ComboBox _node = new() { Margin = new(0, 3, 0, 3), DisplayMemberPath = "NodeId" };
     private readonly ComboBox _port = new() { Margin = new(0, 3, 0, 3) };
-    private readonly Button _copy = new() { Content = "复制完整结果文本", Margin = new(0, 3, 6, 5) };
-    private readonly Button _local = new() { Content = "查看所选局部", Margin = new(0, 3, 0, 5), IsEnabled = false };
+    private readonly Button _copy = new() { Margin = new(0, 3, 6, 5) };
+    private readonly Button _local = new() { Margin = new(0, 3, 0, 5), IsEnabled = false };
     private CollectionDisplayResult? _report;
     private bool _updating;
+    private Func<string>? _detailText;
     public DataGrid ResultTable => _table;
     public CollectionResultsView()
     {
+        _copy.SetBinding(ContentControl.ContentProperty, UiText.LabelBinding("CollectionCopy"));
+        _local.SetBinding(ContentControl.ContentProperty, UiText.LabelBinding("CollectionViewRegion"));
+        PropertyChangedEventManager.AddHandler(UiText.Current, LanguageChanged, nameof(UiText.Language));
         var grid = new Grid { Margin = new(12), MinHeight = 600 }; grid.RowDefinitions.Add(new() { Height = GridLength.Auto }); grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star), MinHeight = 90 }); grid.RowDefinitions.Add(new() { Height = GridLength.Auto }); grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
         grid.Children.Add(_summary); var actions = new WrapPanel(); actions.Children.Add(_copy); actions.Children.Add(_local); Grid.SetRow(actions, 1); grid.Children.Add(actions);
         Grid.SetRow(_table, 2); grid.Children.Add(_table); Grid.SetRow(_details, 3); grid.Children.Add(_details);
-        var debug = new StackPanel { Margin = new(0, 8, 0, 0) }; debug.Children.Add(new TextBlock { Text = "逐项调试 · 有界快照", FontWeight = FontWeights.SemiBold });
+        var debug = new StackPanel { Margin = new(0, 8, 0, 0) };
+        var header = new TextBlock { FontWeight = FontWeights.SemiBold }; header.SetBinding(TextBlock.TextProperty, UiText.LabelBinding("CollectionDebug")); debug.Children.Add(header);
         debug.Children.Add(_iteration); debug.Children.Add(_node); debug.Children.Add(_port);
-        var inspect = new Button { Content = "查看迭代端口 / 中间图像", Margin = new(0, 4, 0, 3) }; debug.Children.Add(inspect);
-        debug.Children.Add(new TextBlock { Text = "只列出本次保留的迭代。未保留的图像不会复用旧结果；可在逐项节点调整保留数量及预算。", TextWrapping = TextWrapping.Wrap });
+        var inspect = new Button { Margin = new(0, 4, 0, 3) }; inspect.SetBinding(ContentControl.ContentProperty, UiText.LabelBinding("CollectionInspectPort")); debug.Children.Add(inspect);
+        var hint = new TextBlock { TextWrapping = TextWrapping.Wrap }; hint.SetBinding(TextBlock.TextProperty, UiText.LabelBinding("CollectionDebugHint")); debug.Children.Add(hint);
         Grid.SetRow(debug, 4); grid.Children.Add(debug); _table.Height = 240; Content = new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         _copy.Click += (_, _) => { if (_report is not null) Clipboard.SetText(_report.CopyText()); };
         _local.Click += (_, _) => { if (FocusBounds((_table.SelectedItem as CollectionTableRow)?.Item) is { } roi) FocusRequested?.Invoke(roi); };
@@ -45,16 +51,39 @@ public sealed class CollectionResultsView : UserControl
         {
             if (_updating) return;
             var row = _table.SelectedItem as CollectionTableRow; (Session as EditorSession)?.SelectCollectionItem(row?.Item); _local.IsEnabled = FocusBounds(row?.Item) is not null;
-            _details.Text = row is null ? "选择一项查看完整字段和来源。" : $"序号（从0开始）：{row.Index}\n来源：{row.Item.Origin.Key}\nFrameId：{row.Item.Origin.FrameId?.ToString() ?? "原结果未提供"}\n坐标空间：{row.Item.Origin.CoordinateSpaceId}\n" + string.Join("\n", row.Item.Fields.Select(p => p.Key + " = " + p.Value.Format(12)));
+            SetDetails(() => row is null ? UiText.Current["CollectionPickItem"] : string.Format(UiText.Current["CollectionItemDetails"],
+                row.Index, row.Item.Origin.Key, row.Item.Origin.FrameId?.ToString() ?? UiText.Current["CollectionMissingFrame"], row.Item.Origin.CoordinateSpaceId) +
+                "\n" + string.Join("\n", row.Item.Fields.Select(p => p.Key + " = " + p.Value.Format(12))));
         };
         _iteration.SelectionChanged += (_, _) => { if (!_updating) { _node.ItemsSource = (_iteration.SelectedItem as IterationTrace)?.Nodes; _node.SelectedIndex = 0; } };
         _node.SelectionChanged += (_, _) => { _port.ItemsSource = (_node.SelectedItem as NodeExecutionResult)?.Outputs.Keys; _port.SelectedIndex = 0; };
         inspect.Click += (_, _) =>
         {
             if (Session is EditorSession session && _iteration.SelectedItem is IterationTrace trace && _node.SelectedItem is NodeExecutionResult node && _port.SelectedItem is string port)
-            { session.InspectIterationOutput(trace.Index, node.NodeId, port); _details.Text = $"迭代 {trace.Index} · RunId {trace.RunId}\n{node.NodeId}：{node.Status} · {node.ExecutionTime.TotalMilliseconds:F3} ms\n{node.ErrorMessage}\n" + string.Join("\n", session.SelectedOutputInspection?.Fields.Select(f => f.Name + ": " + f.Value) ?? []); }
+            {
+                session.InspectIterationOutput(trace.Index, node.NodeId, port);
+                var fields = session.SelectedOutputInspection?.Fields;
+                SetDetails(() => string.Format(UiText.Current["CollectionDebugDetails"], trace.Index, trace.RunId, node.NodeId, node.Status, node.ExecutionTime.TotalMilliseconds) +
+                    "\n" + UiText.Get(node.ErrorMessage ?? "") + "\n" + string.Join("\n", fields?.Select(f => UiText.Get(f.Name) + ": " + f.Value) ?? []));
+            }
         };
     }
+
+    private void LanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            if (!Dispatcher.HasShutdownStarted)
+                _ = Dispatcher.InvokeAsync(() => LanguageChanged(sender, e));
+            return;
+        }
+        RefreshSummary();
+        _details.Text = _detailText?.Invoke() ?? "";
+    }
+    private void SetDetails(Func<string> format) { _detailText = format; _details.Text = format(); }
+    private void RefreshSummary() => _summary.Text = _report is { } report
+        ? string.Format(UiText.Current["CollectionSummary"], report.Collection.Kind, report.Collection.Count, report.VisibleItems.Count(), report.Options.MaximumOverlays)
+        : UiText.Current["CollectionRunHelp"];
 
     private static RotatedRectRoi? FocusBounds(VisionItem? item)
     {
@@ -76,9 +105,9 @@ public sealed class CollectionResultsView : UserControl
         try
         {
             _report = (Session as EditorSession)?.CollectionDisplay; _table.ItemsSource = null; _table.Columns.Clear();
-            _summary.Text = _report is null ? "运行后选择集合输出端口；空集合与未执行分别显示。" : $"{_report.Collection.Kind} · 共{_report.Collection.Count}项 · 当前表格{_report.VisibleItems.Count()}项（绘制最多{_report.Options.MaximumOverlays}项，底层数据不丢弃）";
-            _table.Columns.Add(new DataGridTextColumn { Header = "序号", Binding = new Binding("Index"), Width = 50 });
-            _table.Columns.Add(new DataGridTextColumn { Header = "业务状态", Binding = new Binding("State"), Width = 90 });
+            RefreshSummary();
+            AddColumn("CollectionIndex", "Index", 50);
+            AddColumn("CollectionBusinessState", "State", 90);
             if (_report is { } report)
             {
                 var available = report.Collection.Items.SelectMany(i => i.Fields.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -88,11 +117,17 @@ public sealed class CollectionResultsView : UserControl
                 _table.ItemsSource = report.VisibleItems.Select(p => new CollectionTableRow(p.Index, p.Item, p.Item.State.ToString(),
                     p.Item.Fields.ToDictionary(f => f.Key, f => f.Value.Format(report.Options.DecimalPlaces), StringComparer.OrdinalIgnoreCase))).ToArray();
             }
-            _details.Text = _report?.Collection.Count == 0 ? "当前执行返回空集合（0项），没有沿用旧结果。" : "选择一项高亮目标；“查看所选局部”在原图中放大，不生成缩略图坐标。";
+            SetDetails(() => UiText.Current[_report?.Collection.Count == 0 ? "CollectionEmpty" : "CollectionSelectHelp"]);
             _copy.IsEnabled = _report is not null; _local.IsEnabled = false;
             _iteration.ItemsSource = (Session as EditorSession)?.IterationTraces; _iteration.SelectedIndex = 0;
             _node.ItemsSource = (_iteration.SelectedItem as IterationTrace)?.Nodes; _node.SelectedIndex = 0;
         }
         finally { _updating = false; }
+    }
+    private void AddColumn(string key, string path, double width)
+    {
+        var column = new DataGridTextColumn { Binding = new Binding(path), Width = width };
+        BindingOperations.SetBinding(column, DataGridColumn.HeaderProperty, UiText.LabelBinding(key));
+        _table.Columns.Add(column);
     }
 }

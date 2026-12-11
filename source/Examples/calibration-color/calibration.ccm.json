@@ -1,0 +1,25 @@
+{
+  "format": "visionforge.ccm",
+  "schema_version": 1,
+  "matrix_convention": "linear-srgb-column-to-linear-srgb",
+  "matrix": [
+    [
+      0.91,
+      0.06,
+      0.03
+    ],
+    [
+      0.04,
+      0.93,
+      0.03
+    ],
+    [
+      0.08,
+      0.02,
+      0.9
+    ]
+  ],
+  "reference_source": "VisionForge synthetic arithmetic fixture, not a physical color reference",
+  "reference_redistribution": "CC0-1.0 synthetic values; original work",
+  "preserve_white_balance": true
+}

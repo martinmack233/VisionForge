@@ -1,0 +1,156 @@
+{
+  "SchemaVersion": 3,
+  "ProjectId": "096f7d33-bfe9-4481-ad2e-0f9f41ef89f8",
+  "ProjectName": "OCR · 中文、英文与混排",
+  "Nodes": [
+    {
+      "NodeId": "read",
+      "NodeTypeId": "ImageInput",
+      "Name": "ImageInput",
+      "Parameters": {
+        "Path": "产品编号.png",
+        "PixelFormat": "Mono8"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "ocr",
+      "NodeTypeId": "OCR",
+      "Name": "OCR",
+      "Parameters": {
+        "Language": "chi_sim+eng",
+        "Segmentation": "SingleLine",
+        "UseRoi": true,
+        "RoiX": 25,
+        "RoiY": 12,
+        "RoiWidth": 866,
+        "RoiHeight": 188
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "text",
+      "NodeTypeId": "TextDisplay",
+      "Name": "TextDisplay",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "ocr-zh",
+      "NodeTypeId": "OCR",
+      "Name": "OCR",
+      "Parameters": {
+        "Language": "chi_sim",
+        "Segmentation": "SingleLine",
+        "UseRoi": true,
+        "RoiX": 25,
+        "RoiY": 227,
+        "RoiWidth": 866,
+        "RoiHeight": 188
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "text-zh",
+      "NodeTypeId": "TextDisplay",
+      "Name": "TextDisplay",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "ocr-en",
+      "NodeTypeId": "OCR",
+      "Name": "OCR",
+      "Parameters": {
+        "Language": "eng",
+        "Segmentation": "SingleLine",
+        "UseRoi": true,
+        "RoiX": 25,
+        "RoiY": 442,
+        "RoiWidth": 866,
+        "RoiHeight": 188
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "text-en",
+      "NodeTypeId": "TextDisplay",
+      "Name": "TextDisplay",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "excel",
+      "NodeTypeId": "GenerateExcel",
+      "Name": "GenerateExcel",
+      "Parameters": {
+        "FileName": "识别记录",
+        "SheetName": "识别结果",
+        "Fields": "Index,Text,Confidence,ImagePath"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "read",
+      "SourcePort": "Image",
+      "TargetNodeId": "ocr",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "ocr",
+      "SourcePort": "Text",
+      "TargetNodeId": "text",
+      "TargetPort": "String"
+    },
+    {
+      "SourceNodeId": "read",
+      "SourcePort": "Image",
+      "TargetNodeId": "ocr-zh",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "ocr-zh",
+      "SourcePort": "Text",
+      "TargetNodeId": "text-zh",
+      "TargetPort": "String"
+    },
+    {
+      "SourceNodeId": "read",
+      "SourcePort": "Image",
+      "TargetNodeId": "ocr-en",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "ocr-en",
+      "SourcePort": "Text",
+      "TargetNodeId": "text-en",
+      "TargetPort": "String"
+    },
+    {
+      "SourceNodeId": "ocr",
+      "SourcePort": "Result",
+      "TargetNodeId": "excel",
+      "TargetPort": "OCR"
+    },
+    {
+      "SourceNodeId": "read",
+      "SourcePort": "SourcePath",
+      "TargetNodeId": "excel",
+      "TargetPort": "ImagePath"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {},
+  "AiProject": null
+}

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using VisionPlatform.Contracts.Geometry;
 using VisionPlatform.Contracts.Nodes;
@@ -108,7 +109,32 @@ public sealed class ProjectStore(NodeRegistry registry, IReadOnlyDictionary<stri
         cancellationToken.ThrowIfCancellationRequested();
         // Serialize a detached document before touching the original file.
         var bytes = JsonSerializer.SerializeToUtf8Bytes(project with { SchemaVersion = ProjectDocument.CurrentSchemaVersion }, JsonOptions);
-        Directory.CreateDirectory(directory);
+        await WriteProjectAsync(target, bytes, upgradeSchema: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Updates the persisted name without saving editor state or upgrading the document schema.</summary>
+    public async Task RenameAsync(string path, string name, Guid? expectedProjectId = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var target = Path.GetFullPath(path);
+        var contents = await File.ReadAllTextAsync(target, cancellationToken).ConfigureAwait(false);
+        var json = JsonNode.Parse(contents, documentOptions: new() { MaxDepth = JsonOptions.MaxDepth })?.AsObject()
+            ?? throw new ProjectValidationException(["Project JSON is null."]);
+        var project = json.Deserialize<ProjectDocument>(JsonOptions)!;
+        if (project.SchemaVersion is not (1 or 2 or ProjectDocument.CurrentSchemaVersion) || project.ProjectId == Guid.Empty)
+            throw new ProjectValidationException(["The project schema version or identity is invalid."]);
+        if (expectedProjectId.HasValue && project.ProjectId != expectedProjectId.Value)
+            throw new InvalidOperationException("磁盘工程已被替换，请重新打开后再改名。");
+        if (project.ProjectName == name) return;
+        json[nameof(ProjectDocument.ProjectName)] = name;
+        await WriteProjectAsync(target, JsonSerializer.SerializeToUtf8Bytes(json, JsonOptions),
+            upgradeSchema: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task WriteProjectAsync(string target, byte[] bytes, bool upgradeSchema, CancellationToken cancellationToken)
+    {
+        var directory = Path.GetDirectoryName(target)!;
+        if (upgradeSchema) Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, "." + Path.GetFileName(target) + "." + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
@@ -120,7 +146,11 @@ public sealed class ProjectStore(NodeRegistry registry, IReadOnlyDictionary<stri
                 stream.Flush(flushToDisk: true);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            if (File.Exists(target))
+            if (!upgradeSchema)
+            {
+                File.Replace(temporary, target, null);
+            }
+            else if (File.Exists(target))
             {
                 // Loading a legacy document is read-only. Its first schema-changing save keeps
                 // the exact previous bytes in the same atomic replacement operation.

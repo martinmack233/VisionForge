@@ -1,0 +1,211 @@
+{
+  "SchemaVersion": 3,
+  "ProjectId": "950abce8-b786-4313-8730-b89be76654d6",
+  "ProjectName": "视觉标定 · 原图和相机点转基座",
+  "Nodes": [
+    {
+      "NodeId": "read",
+      "NodeTypeId": "FileRead",
+      "Name": "FileRead",
+      "Parameters": {
+        "Path": "optical-point.json",
+        "Format": "Json"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "extrinsic",
+      "NodeTypeId": "LoadEyeToHandCalibration",
+      "Name": "LoadEyeToHandCalibration",
+      "Parameters": {
+        "Path": "synthetic-extrinsics.json"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "map",
+      "NodeTypeId": "CameraPointToBase",
+      "Name": "CameraPointToBase",
+      "Parameters": {
+        "InputUnit": "Millimetres"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "image",
+      "NodeTypeId": "ImageInput",
+      "Name": "ImageInput",
+      "Parameters": {
+        "Path": "checker-11x8/view-01.png",
+        "PixelFormat": "Mono8"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "calibration",
+      "NodeTypeId": "LoadCameraCalibration",
+      "Name": "LoadCameraCalibration",
+      "Parameters": {
+        "Path": "checker-11x8/intrinsics.json"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "undistort",
+      "NodeTypeId": "UndistortImage",
+      "Name": "UndistortImage",
+      "Parameters": {},
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "display",
+      "NodeTypeId": "ImageDisplay",
+      "Name": "ImageDisplay",
+      "Parameters": {},
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "x",
+      "NodeTypeId": "FileValue",
+      "Name": "FileValue",
+      "Parameters": {
+        "Selection": "JsonPointer",
+        "Target": "Number",
+        "Pointer": "/x"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "output-x",
+      "NodeTypeId": "TextDisplay",
+      "Name": "TextDisplay",
+      "Parameters": {
+        "Prefix": "Base X (mm): "
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "y",
+      "NodeTypeId": "FileValue",
+      "Name": "FileValue",
+      "Parameters": {
+        "Selection": "JsonPointer",
+        "Target": "Number",
+        "Pointer": "/y"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "output-y",
+      "NodeTypeId": "TextDisplay",
+      "Name": "TextDisplay",
+      "Parameters": {
+        "Prefix": "Base Y (mm): "
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "z",
+      "NodeTypeId": "FileValue",
+      "Name": "FileValue",
+      "Parameters": {
+        "Selection": "JsonPointer",
+        "Target": "Number",
+        "Pointer": "/z"
+      },
+      "PluginVersion": "1.0.0"
+    },
+    {
+      "NodeId": "output-z",
+      "NodeTypeId": "TextDisplay",
+      "Name": "TextDisplay",
+      "Parameters": {
+        "Prefix": "Base Z (mm): "
+      },
+      "PluginVersion": "1.0.0"
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "extrinsic",
+      "SourcePort": "Extrinsics",
+      "TargetNodeId": "map",
+      "TargetPort": "Extrinsics"
+    },
+    {
+      "SourceNodeId": "image",
+      "SourcePort": "Image",
+      "TargetNodeId": "undistort",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "calibration",
+      "SourcePort": "Calibration",
+      "TargetNodeId": "undistort",
+      "TargetPort": "Calibration"
+    },
+    {
+      "SourceNodeId": "undistort",
+      "SourcePort": "CorrectedImage",
+      "TargetNodeId": "display",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "read",
+      "SourcePort": "Result",
+      "TargetNodeId": "x",
+      "TargetPort": "Result"
+    },
+    {
+      "SourceNodeId": "x",
+      "SourcePort": "Number",
+      "TargetNodeId": "map",
+      "TargetPort": "CameraX"
+    },
+    {
+      "SourceNodeId": "map",
+      "SourcePort": "BaseXmm",
+      "TargetNodeId": "output-x",
+      "TargetPort": "Number"
+    },
+    {
+      "SourceNodeId": "read",
+      "SourcePort": "Result",
+      "TargetNodeId": "y",
+      "TargetPort": "Result"
+    },
+    {
+      "SourceNodeId": "y",
+      "SourcePort": "Number",
+      "TargetNodeId": "map",
+      "TargetPort": "CameraY"
+    },
+    {
+      "SourceNodeId": "map",
+      "SourcePort": "BaseYmm",
+      "TargetNodeId": "output-y",
+      "TargetPort": "Number"
+    },
+    {
+      "SourceNodeId": "read",
+      "SourcePort": "Result",
+      "TargetNodeId": "z",
+      "TargetPort": "Result"
+    },
+    {
+      "SourceNodeId": "z",
+      "SourcePort": "Number",
+      "TargetNodeId": "map",
+      "TargetPort": "CameraZ"
+    },
+    {
+      "SourceNodeId": "map",
+      "SourcePort": "BaseZmm",
+      "TargetNodeId": "output-z",
+      "TargetPort": "Number"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {}
+}

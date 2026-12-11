@@ -1,0 +1,181 @@
+{
+  "SchemaVersion": 3,
+  "ProjectId": "81d31d06-5517-465f-8cc0-4f2e6577231a",
+  "ProjectName": "ROS 2 simulation-only vision candidate",
+  "Nodes": [
+    {
+      "NodeId": "image",
+      "NodeTypeId": "ImageInput",
+      "Name": "ImageInput",
+      "Parameters": {
+        "Path": "target.png",
+        "PixelFormat": "Mono8"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "blobs",
+      "NodeTypeId": "BlobDetection",
+      "Name": "BlobDetection",
+      "Parameters": {
+        "Threshold": 180,
+        "MinArea": 1
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "items",
+      "NodeTypeId": "CollectionAdapter",
+      "Name": "CollectionAdapter",
+      "Parameters": {
+        "MaximumItems": 8
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "select",
+      "NodeTypeId": "CollectionSelect",
+      "Name": "CollectionSelect",
+      "Parameters": {
+        "Index": 0
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "read",
+      "NodeTypeId": "Ros2ReadState",
+      "Name": "Ros2ReadState",
+      "Parameters": {
+        "SessionName": "simulator",
+        "Gateway": {
+          "Host": "127.0.0.1",
+          "Port": 8765,
+          "Namespace": "/",
+          "JointTopic": "joint_states",
+          "BaseFrame": "base_link",
+          "ToolFrame": "tool0",
+          "TimeoutMilliseconds": 3000,
+          "Simulation": true
+        }
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "wait",
+      "NodeTypeId": "Ros2WaitState",
+      "Name": "Ros2WaitState",
+      "Parameters": {
+        "SessionName": "simulator",
+        "Gateway": {
+          "Host": "127.0.0.1",
+          "Port": 8765,
+          "Namespace": "/",
+          "JointTopic": "joint_states",
+          "BaseFrame": "base_link",
+          "ToolFrame": "tool0",
+          "TimeoutMilliseconds": 3000,
+          "Simulation": true
+        },
+        "WaitMilliseconds": 1000
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "publish",
+      "NodeTypeId": "Ros2SimulationCandidate",
+      "Name": "Ros2SimulationCandidate",
+      "Parameters": {
+        "SessionName": "simulator",
+        "Gateway": {
+          "Host": "127.0.0.1",
+          "Port": 8765,
+          "Namespace": "/",
+          "JointTopic": "joint_states",
+          "BaseFrame": "base_link",
+          "ToolFrame": "tool0",
+          "TimeoutMilliseconds": 3000,
+          "Simulation": true
+        },
+        "PublishSimulationTarget": true,
+        "ValidMilliseconds": 10000
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "close",
+      "NodeTypeId": "Ros2Disconnect",
+      "Name": "Ros2Disconnect",
+      "Parameters": {
+        "SessionName": "simulator"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "image",
+      "SourcePort": "Image",
+      "TargetNodeId": "blobs",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "image",
+      "SourcePort": "Image",
+      "TargetNodeId": "items",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "blobs",
+      "SourcePort": "BlobResults",
+      "TargetNodeId": "items",
+      "TargetPort": "Blobs"
+    },
+    {
+      "SourceNodeId": "items",
+      "SourcePort": "Collection",
+      "TargetNodeId": "select",
+      "TargetPort": "Collection"
+    },
+    {
+      "SourceNodeId": "select",
+      "SourcePort": "Item",
+      "TargetNodeId": "publish",
+      "TargetPort": "TargetItem"
+    },
+    {
+      "SourceNodeId": "image",
+      "SourcePort": "Image",
+      "TargetNodeId": "publish",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "read",
+      "SourcePort": "State",
+      "TargetNodeId": "wait",
+      "TargetPort": "PreviousState"
+    },
+    {
+      "SourceNodeId": "wait",
+      "SourcePort": "$done",
+      "TargetNodeId": "publish",
+      "TargetPort": "$exec"
+    },
+    {
+      "SourceNodeId": "publish",
+      "SourcePort": "$done",
+      "TargetNodeId": "close",
+      "TargetPort": "$exec"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {}
+}

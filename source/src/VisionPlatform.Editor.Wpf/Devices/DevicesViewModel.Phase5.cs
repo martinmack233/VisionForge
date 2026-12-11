@@ -8,6 +8,7 @@ using System.Windows.Input;
 using VisionPlatform.Contracts.Acquisition;
 using VisionPlatform.Contracts.Images;
 using VisionPlatform.Editor.Core.Models;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.Devices;
 
@@ -54,26 +55,32 @@ public sealed partial class DevicesViewModel
     public IReadOnlyList<CameraDeviceInfo> AvailableDevices => Devices.Where(d => d.ProviderId == SelectedProviderId).ToArray();
     public Visibility VirtualOptionsVisibility => SelectedProviderId == "virtual-folder" ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ConnectionDraftVisibility => _camera is null ? Visibility.Visible : Visibility.Collapsed;
-    public string ConnectionSummary => _camera is { } camera ? $"{camera.Info.DisplayName}\n{camera.Info.ProviderId} / {camera.Info.DeviceId}\n连接后只在下方设备能力区修改参数；关闭设备可更换来源。" : "选择源和设备后配置，再打开。";
+    public string ConnectionSummary => _camera is { } camera
+        ? new DeviceMessage("CameraConnectionSummary", UiText.Get(camera.Info.DisplayName), camera.Info.ProviderId, camera.Info.DeviceId).ToString()
+        : UiText.Current["CameraConfigureConnection"];
     public bool IsFrozen => PreviewImage is not null && !IsAcquiring;
-    public string FrameState => PreviewImage is null ? "无图像" : IsAcquiring ? "实时预览" : "冻结帧（非实时）";
-    public string ProviderDiagnostic => _session.CameraSession?.Providers.Diagnostics.GetValueOrDefault(SelectedProviderId) ?? _session.CameraSession?.Providers.AdapterDiagnostic ?? "";
-    public string DisplayDeviceState => _stopping ? "停止中" : _camera?.State switch
+    public string FrameState => UiText.Current[PreviewImage is null ? "CameraNoImage" : IsAcquiring ? "CameraLive" : "CameraFrozen"];
+    public string ProviderDiagnostic => new DeviceDiagnostic(_session.CameraSession?.Providers.Diagnostics.GetValueOrDefault(SelectedProviderId)
+        ?? _session.CameraSession?.Providers.AdapterDiagnostic ?? "").ToString();
+    public string DisplayDeviceState => UiText.Current[_stopping ? "CameraStateStopping" : _camera?.State switch
     {
-        CameraState.Open => IsBusy ? "正在操作" : "已连接",
-        CameraState.Acquiring => "采集中",
-        CameraState.Faulted => "故障",
-        CameraState.Disposed => "已关闭",
-        _ => IsBusy ? "正在操作" : "未连接"
-    };
+        CameraState.Open => IsBusy ? "CameraStateBusy" : "CameraStateConnected",
+        CameraState.Acquiring => "CameraStateAcquiring",
+        CameraState.Faulted => "CameraStateFaulted",
+        CameraState.Disposed => "CameraStateClosed",
+        _ => IsBusy ? "CameraStateBusy" : "DeviceDisconnected"
+    }];
     public bool IsDetecting => _detecting;
     public Guid? LastDetectionFrameId => _lastDetectionFrameId;
     public long DetectedFrames => Interlocked.Read(ref _detected);
     public long DroppedDetectionFrames => Interlocked.Read(ref _dropped);
     public int QueuedFrames => Volatile.Read(ref _queued);
-    public string Statistics => $"采集：{Rate(_rateFrames, _receiveClock)} fps · 检测：{Rate(DetectedFrames, _detectClock)} fps · 等待：{QueuedFrames}/1 · 丢弃：{DroppedDetectionFrames}";
-    public string ConfigurationState => _configurationConflict ? "工程配置已变化；请关闭设备后重新读取工程配置。当前草稿尚未覆盖。" :
-        $"{(_draftDirty ? "草稿有修改" : _nodeWritten ? "已写入工程" : "草稿未写入工程")} · {(_deviceApplied ? "已应用到设备" : "未应用到设备")} · {(_session.HasChanges ? "工程未保存" : "工程已保存")}";
+    public string Statistics => new DeviceMessage("CameraStatisticsLabel",
+        Rate(_rateFrames, _receiveClock), Rate(DetectedFrames, _detectClock), QueuedFrames, DroppedDetectionFrames).ToString();
+    public string ConfigurationState => _configurationConflict ? UiText.Current["CameraDraftConflict"] :
+        string.Join(" · ", UiText.Current[_draftDirty ? "CameraDraftModified" : _nodeWritten ? "CameraDraftWritten" : "CameraDraftUnwritten"],
+            UiText.Current[_deviceApplied ? "CameraDraftApplied" : "CameraDraftUnapplied"],
+            UiText.Current[_session.HasChanges ? "CameraProjectUnsaved" : "CameraProjectSaved"]);
     public string ConfigurationError
     {
         get
@@ -84,13 +91,19 @@ public sealed partial class DevicesViewModel
                 if (SelectedProviderId == "virtual-folder")
                 {
                     var options = Options(true);
-                    if (!Directory.Exists(options.FolderPath)) return "图像文件夹不存在。";
+                    if (!Directory.Exists(options.FolderPath)) return UiText.Current["CameraFolderMissing"];
                     var errors = VisionPlatform.Acquisition.VirtualCameraDevice.ValidateOptions(options);
-                    return errors.Count == 0 ? "" : string.Join(" ", errors);
+                    return string.Join(" ", errors.Select(error => error switch
+                    {
+                        "FolderPath must name an image directory (at most 4096 characters)." => UiText.Current["CameraFolderLength"],
+                        "FrameRate must be finite in [0.1,1000]." => UiText.Current["CameraFrameRateRange"],
+                        "Unsupported camera PixelFormat." => UiText.Current["CameraInvalidPixelFormat"],
+                        _ => error
+                    }));
                 }
-                return SelectedDevice is null || SelectedDevice.ProviderId != SelectedProviderId ? "请选择已枚举的设备。" : "";
+                return SelectedDevice is null || SelectedDevice.ProviderId != SelectedProviderId ? UiText.Current["CameraSelectDiscoveredDevice"] : "";
             }
-            catch (Exception ex) { return ex.GetBaseException().Message; }
+            catch (Exception ex) { return new DeviceDiagnostic(ex.GetBaseException()).ToString(); }
         }
     }
     public IReadOnlyList<CameraParameterEditor> VisibleParameters => Parameters.ToArray();
@@ -114,18 +127,27 @@ public sealed partial class DevicesViewModel
 
     public Task DetectFrozenAsync() => Work(async (generation, ct) =>
     {
-        if (!IsFrozen || _preview is null || _frameInfo is null) throw new InvalidOperationException("请先单帧采集或停止预览，获得明确的冻结帧。");
-        var source = BoundCameraNode ?? throw new InvalidOperationException("请先写入所选设备的相机节点并连接检测流程。");
+        if (!IsFrozen || _preview is null || _frameInfo is null) throw DeviceMessage.InvalidInput("CameraFreezeBeforeDetection");
+        var source = BoundCameraNode ?? throw DeviceMessage.InvalidInput("CameraBindBeforeDetection");
         using var frame = _preview.Share(); var info = _frameInfo;
         using var cancellation = ct.Register(_session.Cancel);
         await _session.RunWithFrameAsync(source.NodeId, frame, info);
-        if (Current(generation)) { _lastDetectionFrameId = info.FrameId; Notify(nameof(LastDetectionFrameId)); Status = $"已检测冻结帧：序号 {info.Sequence}，FrameId {info.FrameId}。{_session.StatusMessage}"; }
+        if (Current(generation))
+        {
+            _lastDetectionFrameId = info.FrameId;
+            Notify(nameof(LastDetectionFrameId));
+            // The editor adds a frame footer. The device panel already displays this identity in its own message.
+            var summary = _session.StatusMessage;
+            var frameFooter = $" · 冻结帧 #{info.Sequence} · frameId={info.FrameId}";
+            if (summary.EndsWith(frameFooter, StringComparison.Ordinal)) summary = summary[..^frameFooter.Length];
+            SetStatus("CameraFrozenDetected", info.Sequence, info.FrameId, new DeviceDiagnostic(summary));
+        }
     });
 
     public async Task StartContinuousDetectionAsync()
     {
         if (IsAcquiring || IsBusy || _session.IsBusy) return;
-        var source = BoundCameraNode ?? throw new InvalidOperationException("请先写入相机节点并连接检测流程。");
+        var source = BoundCameraNode ?? throw DeviceMessage.InvalidInput("CameraBindBeforeDetection");
         _detectionCancellation?.Dispose();
         _detectionCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, _project.Token);
         _detectionQueue = Channel.CreateBounded<DetectionFrame>(new BoundedChannelOptions(1)
@@ -136,7 +158,7 @@ public sealed partial class DevicesViewModel
         _detectionTask = Task.Run(() => DetectQueueAsync(queue, source.NodeId, generation, token));
         await StartAsync();
         if (!IsAcquiring) { StopDetectionQueue(); if (_detectionTask is { } task) await task; DrainDetectionQueue(); }
-        else Status = "连续检测运行中：等待队列最多1帧；繁忙时丢弃较旧待检帧，仅保留最新帧。停止会取消并释放等待帧。";
+        else SetStatus("CameraContinuousDetectionRunning");
         RefreshState();
     }
     private void QueueDetectionFrame(CameraFrameInfo? info)
@@ -205,7 +227,8 @@ public sealed partial class DevicesViewModel
         if (!_receiveClock.IsRunning) _receiveClock.Start();
         _rateFrames++;
     }
-    private static string Rate(long frames, Stopwatch watch) => frames < 2 || watch.Elapsed.TotalSeconds < .1 ? "未知" : (frames / watch.Elapsed.TotalSeconds).ToString("F1", CultureInfo.InvariantCulture);
+    private static string Rate(long frames, Stopwatch watch) => frames < 2 || watch.Elapsed.TotalSeconds < .1
+        ? UiText.Current["CameraRateUnknown"] : (frames / watch.Elapsed.TotalSeconds).ToString("F1", CultureInfo.InvariantCulture) + " fps";
     private void DraftChanged()
     {
         if (!_readingNode) { _draftDirty = true; _nodeWritten = false; _deviceApplied = false; }

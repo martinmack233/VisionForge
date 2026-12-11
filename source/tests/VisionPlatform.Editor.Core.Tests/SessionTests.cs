@@ -72,10 +72,10 @@ public sealed class SessionTests : IDisposable
         using var session = new EditorSession(); await session.NewAsync(); await session.ImportImageAsync(Path.Combine(_directory, "sample.png"));
         var image = session.Nodes.Single(); session.AddNode("GaussianBlur"); var blur = session.SelectedNode!;
         session.AddNode("ResultDecision"); var decision = session.SelectedNode!;
-        Assert.True(session.TryConnect(image.Outputs.Single(), blur.Inputs.Single(p => p.Name == "Image"), out _));
-        Assert.False(session.TryConnect(image.Outputs.Single(), decision.Inputs.Single(p => p.Name == "BlobCount"), out var wrongType));
+        Assert.True(session.TryConnect(image.Outputs.Single(p => p.Name == "Image"), blur.Inputs.Single(p => p.Name == "Image"), out _));
+        Assert.False(session.TryConnect(image.Outputs.Single(p => p.Name == "Image"), decision.Inputs.Single(p => p.Name == "BlobCount"), out var wrongType));
         Assert.Contains("mismatch", wrongType);
-        Assert.False(session.TryConnect(image.Outputs.Single(), blur.Inputs.Single(p => p.Name == "Image"), out var duplicate));
+        Assert.False(session.TryConnect(image.Outputs.Single(p => p.Name == "Image"), blur.Inputs.Single(p => p.Name == "Image"), out var duplicate));
         Assert.Contains("multiple", duplicate);
         session.Disconnect(session.Connections.Single());
         Assert.False(session.TryConnect(blur.Outputs.Single(), blur.Inputs.Single(p => p.Name == "Image"), out var cycle));
@@ -87,7 +87,7 @@ public sealed class SessionTests : IDisposable
     {
         using var session = new EditorSession(); await session.ImportImageAsync(Path.Combine(_directory, "sample.png"));
         var input = session.Nodes.Single(); session.AddNode("GaussianBlur"); var blur = session.SelectedNode!;
-        Assert.True(session.TryConnect(input.Outputs.Single(), blur.Inputs.First(), out _));
+        Assert.True(session.TryConnect(input.Outputs.Single(p => p.Name == "Image"), blur.Inputs.First(), out _));
         session.AddNode("BlobDetection"); session.SelectedNode = blur;
         await session.RunAsync(EditorRunMode.Single);
         Assert.Single(session.Results); Assert.Equal(blur.NodeId, session.Results[0].NodeId); Assert.Equal("Success", session.Results[0].Status);
@@ -147,7 +147,7 @@ public sealed class SessionTests : IDisposable
         var gate = new GateState(); var registry = BuiltinRegistration.CreateRegistry(); registry.Register("Gate", () => new GateNode(gate));
         using var session = new EditorSession(registry); session.Catalog.Register<EmptyParameters>("Gate", "Gate", "Test");
         await session.ImportImageAsync(Path.Combine(_directory, "sample.png")); var input = session.Nodes.Single();
-        session.AddNode("Gate"); var slow = session.SelectedNode!; Assert.True(session.TryConnect(input.Outputs.Single(), slow.Inputs.Single(), out _));
+        session.AddNode("Gate"); var slow = session.SelectedNode!; Assert.True(session.TryConnect(input.Outputs.Single(p => p.Name == "Image"), slow.Inputs.Single(), out _));
         var run = session.RunAsync(); await gate.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         var revision = session.Revision; session.CommitParameters(input, input.Parameters); Assert.Equal(revision + 1, session.Revision);
         var close = session.CloseAsync(); Assert.False(close.IsCompleted); gate.Release.TrySetResult();
@@ -160,7 +160,7 @@ public sealed class SessionTests : IDisposable
         var registry = BuiltinRegistration.CreateRegistry(); registry.Register("Borrow", () => new BorrowNode());
         using var session = new EditorSession(registry); session.Catalog.Register<EmptyParameters>("Borrow", "Borrow", "Test");
         await session.ImportImageAsync(Path.Combine(_directory, "sample.png")); var input = session.Nodes.Single();
-        session.AddNode("Borrow"); var node = session.SelectedNode!; Assert.True(session.TryConnect(input.Outputs.Single(), node.Inputs.Single(), out _));
+        session.AddNode("Borrow"); var node = session.SelectedNode!; Assert.True(session.TryConnect(input.Outputs.Single(p => p.Name == "Image"), node.Inputs.Single(), out _));
         await session.RunAsync(EditorRunMode.Single);
         var image = (ImageFrame)session.SelectedOutputs.Single().Value; Assert.False(image.IsDisposed);
         using (var pixels = image.Lease()) Assert.Equal(35, pixels.GetRowSpan(0)[0]);
@@ -173,7 +173,7 @@ public sealed class SessionTests : IDisposable
         var gate = new GateState(); var registry = BuiltinRegistration.CreateRegistry(); registry.Register("Gate", () => new GateNode(gate));
         using var session = new EditorSession(registry); session.Catalog.Register<EmptyParameters>("Gate", "Gate", "Test");
         await session.ImportImageAsync(Path.Combine(_directory, "sample.png")); var input = session.Nodes.Single();
-        session.AddNode("Gate"); Assert.True(session.TryConnect(input.Outputs.Single(), session.SelectedNode!.Inputs.Single(), out _));
+        session.AddNode("Gate"); Assert.True(session.TryConnect(input.Outputs.Single(p => p.Name == "Image"), session.SelectedNode!.Inputs.Single(), out _));
         var first = session.RunAsync(); await gate.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         var queued = session.RunAsync(); var switching = session.NewAsync(); gate.Release.TrySetResult();
         await Task.WhenAll(first, queued, switching);

@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.IO;
-using VisionPlatform.Editor.Wpf.AI;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.AI;
 public sealed partial class AiWorkspaceViewModel
@@ -20,7 +20,10 @@ public sealed partial class AiWorkspaceViewModel
     public bool TestBatchEditable { get => _testBatchEditable; private set => Set(ref _testBatchEditable, value); }
     public bool TestSizeEditable { get => _testSizeEditable; private set => Set(ref _testSizeEditable, value); }
     public string TestContractMessage { get => _testContractMessage; private set => Set(ref _testContractMessage, value); }
-    public string TestModelDescription => $"项目：{SelectedProject?.Name ?? "未选择"} · 类型：{Path.GetExtension(TestModelPath)} · 后端：{TestBackend} · 设备：{TestDevice}\n来源：{Models.FirstOrDefault(m => string.Equals(m.Path, TestModelPath, StringComparison.OrdinalIgnoreCase))?.RunId ?? "手动选择"}\n{(File.Exists(TestModelPath) ? "文件存在" : "文件不存在，请重新选择")} · {TestModelPath}";
+    public string TestModelDescription => string.Format(UiText.Current["AiTestModelReadout"],
+        SelectedProject?.Name ?? UiText.Current["AiNoSelection"], Path.GetExtension(TestModelPath), TestBackend, TestDevice,
+        Models.FirstOrDefault(m => string.Equals(m.Path, TestModelPath, StringComparison.OrdinalIgnoreCase))?.RunId ?? UiText.Current["AiManualSelection"],
+        UiText.Current[File.Exists(TestModelPath) ? "AiModelOnDisk" : "AiModelMissing"], TestModelPath);
     public string ModelBrowseDirectory
     {
         get

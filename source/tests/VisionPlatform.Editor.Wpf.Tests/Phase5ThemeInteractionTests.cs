@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -133,7 +135,15 @@ public sealed class Phase5ThemeInteractionTests
                 var tabs = Assert.IsType<TabControl>(window.FindName("InspectorTabs"));
                 Assert.True(graph.ActualHeight > 20, $"Graph height {graph.ActualHeight} at {width}x{height}");
                 Assert.True(image.ViewportHeight > 10, $"Image canvas height {image.ViewportHeight} at {width}x{height}");
-                Assert.True(tabs.ActualHeight > 80);
+                if (!tabs.IsVisible)
+                {
+                    var drawer = Assert.IsType<Button>(window.FindName("ToggleInspectorButton"));
+                    Assert.True(drawer.IsVisible);
+                    var peer = new ButtonAutomationPeer(drawer);
+                    Assert.IsAssignableFrom<IInvokeProvider>(peer.GetPattern(PatternInterface.Invoke)).Invoke();
+                    await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+                }
+                Assert.True(tabs.IsVisible && tabs.ActualHeight > 80);
                 foreach (var name in new[] { "MaximizeFlowButton", "MaximizeImageButton" })
                 {
                     var button = Assert.IsType<Button>(window.FindName(name));

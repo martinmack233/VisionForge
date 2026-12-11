@@ -17,14 +17,6 @@
       "visionplatform.contracts": {
         "type": "Project"
       }
-    },
-    "net10.0/win-x64": {
-      "OpenCvSharp4.runtime.win.slim": {
-        "type": "Direct",
-        "requested": "[4.13.0.20260627, )",
-        "resolved": "4.13.0.20260627",
-        "contentHash": "8A4slgE6f5uzX/HWn+AXRMisUOIAaLVfinj1yUTzq+c6b1qaPxPJ9jzW/fjLbZWe0dLjvfiyXcIdc4VK+2g4Dw=="
-      }
     }
   }
 }

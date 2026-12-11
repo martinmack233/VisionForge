@@ -1,0 +1,37 @@
+<Window x:Class="VisionPlatform.Editor.Wpf.Calibration.CalibrationSamplesWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:loc="clr-namespace:VisionPlatform.Editor.Wpf.Localization"
+ Title="{loc:Ui CalSelectSamples}" Width="690" Height="480" MinWidth="460" MinHeight="320"
+ WindowStartupLocation="CenterOwner" Background="{DynamicResource StudioBackground}"
+ AutomationProperties.AutomationId="CalibrationSelectSamplesDialog">
+ <DockPanel Margin="15">
+  <StackPanel DockPanel.Dock="Top">
+   <TextBlock Text="{loc:Ui CalSampleSelectionHint}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+   <WrapPanel Margin="0,0,0,8">
+    <Button Content="{loc:Ui CalAddPhotos}" Click="Add_Click" AutomationProperties.AutomationId="CalibrationAddPhotos"/>
+    <Button Content="{loc:Ui SelectAll}" Click="All_Click" AutomationProperties.AutomationId="CalibrationSelectAllPhotos"/>
+    <Button Content="{loc:Ui CalDeselectAll}" Click="None_Click" AutomationProperties.AutomationId="CalibrationDeselectAllPhotos"/>
+   </WrapPanel>
+  </StackPanel>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,9,0,0">
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+    <Button Content="{loc:Ui Cancel}" IsCancel="True" AutomationProperties.AutomationId="CalibrationCancelSampleSelection"/>
+    <Button x:Name="AcceptButton" Content="{loc:Ui CalConfirmSelection}" Style="{DynamicResource StudioPrimaryButton}"
+     IsDefault="True" Click="Accept_Click" AutomationProperties.AutomationId="CalibrationConfirmSampleSelection"/>
+   </StackPanel>
+   <TextBlock x:Name="CountText" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.AutomationId="CalibrationSelectedPhotoCount"/>
+  </DockPanel>
+  <ListBox x:Name="Photos" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+   AutomationProperties.AutomationId="CalibrationPhotoChoices">
+   <ListBox.ItemTemplate><DataTemplate>
+    <CheckBox IsChecked="{Binding Included, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Path}"
+     HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Path}">
+     <StackPanel>
+      <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}"/>
+     </StackPanel>
+    </CheckBox>
+   </DataTemplate></ListBox.ItemTemplate>
+  </ListBox>
+ </DockPanel>
+</Window>

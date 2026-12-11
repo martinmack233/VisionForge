@@ -1,0 +1,22 @@
+{
+  "SchemaVersion": 1,
+  "Model": "opencv-pinhole-k1-k2-p1-p2-k3",
+  "Width": 960,
+  "Height": 720,
+  "Fx": 1110.0,
+  "Fy": 1095.0,
+  "Cx": 478.0,
+  "Cy": 361.0,
+  "Distortion": [
+    -0.064,
+    0.013,
+    0.0008,
+    -0.0004,
+    0.0
+  ],
+  "Conditions": {
+    "Camera": "Synthetic pinhole",
+    "Lens": "Synthetic lens",
+    "CaptureNotes": "960x720, original geometry, mild synthetic radial and tangential distortion"
+  }
+}

@@ -129,7 +129,7 @@ internal static class Program
         var console = await ConsoleCheck(root, Path.Combine(evidence, "saved/flow1-preprocessing.json"), Path.Combine(evidence, "console"));
         var tcp = await ConditionalTcp(root, samples, session, window, viewport, evidence, store);
 
-        var oldProjects = new[] { "tests/Fixtures/legacy-editor-project.json", "samples/phase3a/flow1.json", "samples/phase3a/flow2.json", "samples/phase3a/flow3.json", "samples/phase3b/flow1.json" };
+        var oldProjects = new[] { "test-results/phase2/ui/interactive.json", "samples/phase3a/flow1.json", "samples/phase3a/flow2.json", "samples/phase3a/flow3.json", "samples/phase3b/flow1.json" };
         foreach (var relative in oldProjects)
         {
             await session.OpenAsync(Path.Combine(root, relative)); await session.RunAsync();

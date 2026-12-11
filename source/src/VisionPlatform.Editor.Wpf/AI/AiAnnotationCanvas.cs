@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.AI;
 
@@ -69,8 +70,18 @@ public sealed class AiAnnotationCanvas : FrameworkElement
         _tileDebounce = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => { _tileDebounce?.Stop(); RequestVisiblePixels(); }, Dispatcher);
         _tileDebounce.Stop();
         SizeChanged += (_, _) => { if (_fit) Fit(); else QueueNative(); };
-        Unloaded += (_, _) => { _tileDebounce.Stop(); _generation++; _native = null; };
+        Loaded += (_, _) =>
+        {
+            PropertyChangedEventManager.AddHandler(UiText.Current, LanguageChanged, nameof(UiText.Language));
+            InvalidateVisual();
+        };
+        Unloaded += (_, _) =>
+        {
+            PropertyChangedEventManager.RemoveHandler(UiText.Current, LanguageChanged, nameof(UiText.Language));
+            _tileDebounce.Stop(); _generation++; _native = null;
+        };
     }
+    private void LanguageChanged(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
     private async void LoadPreview(string path)
     {
         var generation = ++_generation; _native = null; _preview = null; InvalidateVisual();
@@ -129,7 +140,7 @@ public sealed class AiAnnotationCanvas : FrameworkElement
     protected override void OnRender(DrawingContext drawing)
     {
         base.OnRender(drawing); drawing.DrawRectangle(new SolidColorBrush(Color.FromRgb(28, 34, 42)), null, new Rect(RenderSize));
-        if (_preview is null || W <= 0 || H <= 0) { DrawText(drawing, "选择图片以开始标注或查看结果", new(18, 18), Brushes.LightGray); return; }
+        if (_preview is null || W <= 0 || H <= 0) { DrawText(drawing, UiText.Current["AiSelectImage"], new(18, 18), Brushes.LightGray); return; }
         drawing.DrawImage(_preview, new Rect(_offset.X, _offset.Y, W * _scale, H * _scale));
         if (_native is not null) drawing.DrawImage(_native, new Rect(ScreenPoint(_nativeRegion.TopLeft), new Size(_nativeRegion.Width * _scale, _nativeRegion.Height * _scale)));
         foreach (var box in Boxes ?? []) DrawBox(drawing, box, ReferenceEquals(box, SelectedBox));
@@ -211,14 +222,14 @@ public sealed class AiAnnotationCanvas : FrameworkElement
         if (_categorySequence)
         {
             if (key == Key.Escape) { _categorySequence = false; _categoryBuffer = ""; e.Handled = true; return; }
-            if (digit >= 0) { if (_categoryBuffer.Length < 3) _categoryBuffer += digit.ToString(CultureInfo.InvariantCulture); CoordinateChanged?.Invoke("类别序号 " + _categoryBuffer + " · Enter确认 / Esc取消"); e.Handled = true; return; }
+            if (digit >= 0) { if (_categoryBuffer.Length < 3) _categoryBuffer += digit.ToString(CultureInfo.InvariantCulture); CoordinateChanged?.Invoke(string.Format(UiText.Current["AiClassIndexShortcut"], _categoryBuffer)); e.Handled = true; return; }
             if (key == Key.Enter || key == Key.Return)
             {
                 if (int.TryParse(_categoryBuffer, out var number) && Classes is { } indexed && number > 0 && number <= indexed.Count) ClassRequested?.Invoke(indexed[number - 1].Id);
                 _categorySequence = false; _categoryBuffer = ""; e.Handled = true; return;
             }
         }
-        if (key == Key.K && modifiers == ModifierKeys.Control) { _categorySequence = true; _categoryBuffer = ""; CoordinateChanged?.Invoke("输入类别列表序号（1～999），Enter确认"); e.Handled = true; return; }
+        if (key == Key.K && modifiers == ModifierKeys.Control) { _categorySequence = true; _categoryBuffer = ""; CoordinateChanged?.Invoke(UiText.Current["AiClassIndexPrompt"]); e.Handled = true; return; }
         if (key == Key.Escape) { CancelEdit(); e.Handled = true; return; }
         if (e.Key == Key.Delete) { DeleteRequested?.Invoke(); e.Handled = true; }
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { UndoRequested?.Invoke(); e.Handled = true; }

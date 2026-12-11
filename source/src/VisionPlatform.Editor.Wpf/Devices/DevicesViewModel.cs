@@ -10,6 +10,7 @@ using VisionPlatform.Contracts.Images;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Editor.Core.Common;
 using VisionPlatform.Editor.Core.Session;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.Devices;
 
@@ -30,7 +31,10 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
     private CameraFrameInfo? _frameInfo;
     private long _generation, _framesReceived;
     private bool _busy, _acquiring, _disposed;
-    private string _cameraId = "virtual-main", _folder = "", _frameRate = "5", _format = "自动识别", _status = "选择图像文件夹并打开虚拟相机。不会自动采集或执行算法。", _error = "";
+    private string _cameraId = "virtual-main", _folder = "", _frameRate = "5", _format = "自动识别";
+    private DeviceMessage? _status = new("CameraChooseFolderHint");
+    private DeviceDiagnostic? _error;
+    private string _runStatus = "";
     private bool _loop = true;
 
     public DevicesViewModel(IEditorSession session, Action<string, CameraOpenOptions> configureNode)
@@ -49,6 +53,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
             p => Ready && p is CameraParameterEditor { CanWrite: true });
         ReadNodeConfiguration();
         InitializePhase5();
+        System.ComponentModel.PropertyChangedEventManager.AddHandler(UiText.Current, LanguageChanged, nameof(UiText.Language));
     }
 
     public ObservableCollection<CameraDeviceInfo> Devices { get; } = [];
@@ -62,11 +67,16 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
     /// <summary>Owned current preview reference. The viewport borrows and creates its own share.</summary>
     public ImageFrame? PreviewImage => _preview;
     public CameraFrameInfo? FrameInfo => _frameInfo;
+    private CameraFrameInfo? _previousPreviewInfo;
+    internal CameraFrameInfo? FindFrameInfo(Guid id) => _frameInfo?.FrameId == id ? _frameInfo :
+        _previousPreviewInfo?.FrameId == id ? _previousPreviewInfo : null;
+    internal string CaptureDeviceId => _camera?.Info is { } info ? $"{info.ProviderId}/{info.DeviceId}" : CameraId;
     public string FrameDescription => _frameInfo is { } f
-        ? $"{f.Width}×{f.Height} {f.PixelFormat} · Stride {f.Stride} · 序号 {f.Sequence}\n{f.SourceName}\nFrameId {f.FrameId} · {f.Timestamp:O}" : "尚无当前预览帧。";
+        ? new DeviceMessage("CameraFrameDescription", f.Width, f.Height, f.PixelFormat, f.Stride, f.Sequence, f.SourceName, f.FrameId, f.Timestamp).ToString()
+        : UiText.Current["CameraNoFrame"];
     public long FramesReceived => _framesReceived;
-    public string Status { get => _status; private set => Set(ref _status, value); }
-    public string Error { get => _error; private set => Set(ref _error, value); }
+    public string Status => _status?.ToString() ?? UiText.Get(_runStatus);
+    public string Error => _error?.ToString() ?? "";
     public string DeviceState => _camera?.State.ToString() ?? "Closed";
     public bool IsBusy { get => _busy; private set { if (Set(ref _busy, value)) RefreshState(); } }
     public bool IsAcquiring { get => _acquiring; private set { if (Set(ref _acquiring, value)) RefreshState(); } }
@@ -87,19 +97,19 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
     public Task InitializeAsync() => RefreshAsync();
     public Task RefreshAsync() => Work(async (generation, ct) =>
     {
-        var manager = _session.CameraSession ?? throw new InvalidOperationException("当前编辑会话没有可用的采集服务。");
+        var manager = _session.CameraSession ?? throw DeviceMessage.InvalidInput("CameraNoAcquisitionService");
         var devices = await manager.EnumerateAsync(ct);
         if (!Current(generation)) return;
         Devices.Clear(); foreach (var device in devices.Take(128)) Devices.Add(device);
         SelectEnumeratedDevice();
-        Status = $"已枚举{Devices.Count}个设备。请选择设备源和设备；枚举不会打开或采集。";
+        SetStatus("CameraDiscovered", Devices.Count);
     });
 
     public Task OpenAsync() => Work(async (generation, ct) =>
     {
         await EnsureCameraAsync(generation, ct);
         if (!Current(generation)) return;
-        await RefreshParametersAsync(ct); _deviceApplied = true; Status = "设备已打开，尚未采集图像。";
+        await RefreshParametersAsync(ct); _deviceApplied = true; SetStatus("CameraOpened");
     });
 
     public Task CaptureAsync() => Work(async (generation, ct) =>
@@ -109,19 +119,19 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
         var frame = await camera.CaptureSingleAsync(ct).ConfigureAwait(true);
         PublishFrame(frame, camera.LastFrame, generation, ct);
         if (!Current(generation)) return;
-        await RefreshParametersAsync(ct); Status = "单帧预览已冻结，可检测当前帧，也可明确采集新帧检测。";
+        await RefreshParametersAsync(ct); SetStatus("CameraCaptured");
     }, clearOnError: true);
 
     public Task StartAsync() => Work(async (generation, ct) =>
     {
-        if (IsAcquiring) throw new InvalidOperationException("当前设备已在连续采集。");
-        if (_stream is { IsCompleted: false }) throw new InvalidOperationException("上一次采集正在停止，请等待后再启动。");
+        if (IsAcquiring) throw DeviceMessage.InvalidInput("CameraAlreadyAcquiring");
+        if (_stream is { IsCompleted: false }) throw DeviceMessage.InvalidInput("CameraStillStopping");
         var camera = await EnsureCameraAsync(generation, ct);
         _streamCancellation?.Dispose();
         _streamCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, _project.Token);
         await camera.StartAcquisitionAsync(_streamCancellation.Token);
         if (!Current(generation)) { await camera.StopAcquisitionAsync(); return; }
-        ClearPreview(); IsAcquiring = true; Error = ""; Status = "正在连续预览；仅保留当前帧，按预览处理速度背压，不排队。";
+        ClearPreview(); IsAcquiring = true; SetDiagnostic(null); SetStatus("CameraPreviewRunning");
         _rateFrames = 0; _receiveClock.Restart();
         var streamCancellation = _streamCancellation;
         _stream = Task.Run(() => PumpAsync(camera, generation, streamCancellation));
@@ -148,7 +158,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
             _receiveClock.Stop(); _detectClock.Stop();
             if (!preserveFrame) ClearPreview();
             Notify(nameof(IsFrozen)); Notify(nameof(FrameState));
-            if (!_disposed) Status = preserveFrame ? "采集已停止，保留最后一帧（冻结）。设备保持打开；清空按钮仅释放预览。" : "采集已停止，预览资源已释放。";
+            if (!_disposed) SetStatus(preserveFrame ? "CameraStoppedFrozen" : "CameraStopped");
         }
         catch (Exception ex) { if (!_disposed) SetError(ex); }
         finally { _stopping = false; _gate.Release(); RefreshState(); }
@@ -162,7 +172,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
             var id = _openedCameraId;
             if (id is not null && _session.CameraSession is { } manager) await manager.CloseDeviceAsync(id, ct);
             if (!Current(generation)) return;
-            _camera = null; _openedCameraId = null; Parameters.Clear(); ClearPreview(); _deviceApplied = false; Status = "设备已关闭，连接和图像资源已释放。";
+            _camera = null; _openedCameraId = null; Parameters.Clear(); ClearPreview(); _deviceApplied = false; SetStatus("CameraClosed");
         });
     }
 
@@ -176,14 +186,14 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
             try
             {
                 if (SelectedProviderId == "virtual-folder") _configureNode(CameraId, Options(resolveFolder: false));
-                else (ConfigureDeviceNode ?? throw new InvalidOperationException("当前宿主未配置工业相机节点写入命令。"))(CameraId, SelectedProviderId, SelectedDevice?.DeviceId ?? throw new ArgumentException("请选择设备。"), Options(false));
+                else (ConfigureDeviceNode ?? throw DeviceMessage.InvalidInput("CameraNodeWriteUnavailable"))(CameraId, SelectedProviderId, SelectedDevice?.DeviceId ?? throw DeviceMessage.InvalidInput("CameraSelectDevice"), Options(false));
                 _nodeWritten = true; _draftDirty = false;
                 var written = BoundCameraNode;
                 if (written is not null) { _boundNodeId = written.NodeId; _lastNodeConfiguration = written.Parameters.GetRawText(); }
             }
             finally { _writingNode = false; }
             Notify(nameof(ConfigurationState));
-            Status = "相机配置已写入正式节点。请连接Image端口并保存工程；打开工程不会自动采集。";
+            SetStatus("CameraNodeWritten");
             return Task.CompletedTask;
         });
     }
@@ -194,18 +204,18 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
         await Work(async (generation, ct) =>
         {
             if (BoundCameraNode is null)
-                throw new InvalidOperationException("请先把所选设备写入相机节点并连接检测流程；预览帧不会隐式替代新帧采集。");
+                throw DeviceMessage.InvalidInput("CameraBindBeforeNewDetection");
             using var registration = ct.Register(_session.Cancel);
             await _session.RunAsync();
-            if (Current(generation)) Status = _session.StatusMessage;
+            if (Current(generation)) { _status = null; _runStatus = _session.StatusMessage; Notify(nameof(Status)); }
         });
     }
 
     public Task ApplyParameterAsync(CameraParameterEditor parameter) => Work(async (generation, ct) =>
     {
-        if (_camera is null || !Parameters.Contains(parameter)) throw new InvalidOperationException("参数不属于当前打开设备。");
+        if (_camera is null || !Parameters.Contains(parameter)) throw DeviceMessage.InvalidInput("CameraWrongParameterOwner");
         if (!parameter.Capability.Writable || parameter.Capability.RequiresStopped && IsAcquiring)
-            throw new InvalidOperationException("该参数当前不可写；需要时先停止采集。");
+            throw DeviceMessage.InvalidInput("CameraParameterNotWritable");
         var appliedValue = parameter.Capability.Readable ? parameter.ToJson() : JsonDefaults.Element(true);
         await _camera.SetParameterAsync(parameter.Name, appliedValue, ct);
         if (!Current(generation)) return;
@@ -213,14 +223,14 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
             _hardwareDraft[parameter.Name] = appliedValue.Clone();
         await RefreshParametersAsync(ct); SyncDraftFromParameters();
         if (parameter.Capability.Readable) { _deviceApplied = true; _draftDirty = true; }
-        Notify(nameof(ConfigurationState)); Status = "设备参数已应用；如需随工程保存，请点击写入相机节点。动作按钮不会写入工程。";
+        Notify(nameof(ConfigurationState)); SetStatus("CameraParameterApplied");
     });
 
     private async Task<ICameraDevice> EnsureCameraAsync(long generation, CancellationToken ct)
     {
-        ValidateId(); var manager = _session.CameraSession ?? throw new InvalidOperationException("当前编辑会话没有可用的采集服务。");
+        ValidateId(); var manager = _session.CameraSession ?? throw DeviceMessage.InvalidInput("CameraNoAcquisitionService");
         var camera = await manager.GetDeviceAsync(CameraId, SelectedProviderId,
-            SelectedDevice?.DeviceId ?? (SelectedProviderId == "virtual-folder" ? "folder" : throw new ArgumentException("请选择设备。")), Options(resolveFolder: true), ct);
+            SelectedDevice?.DeviceId ?? (SelectedProviderId == "virtual-folder" ? "folder" : throw DeviceMessage.InvalidInput("CameraSelectDevice")), Options(resolveFolder: true), ct);
         ct.ThrowIfCancellationRequested();
         if (!Current(generation)) throw new OperationCanceledException(ct);
         _camera = camera; _openedCameraId = CameraId; RefreshState(); return camera;
@@ -228,7 +238,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
 
     private async Task PumpAsync(ICameraDevice camera, long generation, CancellationTokenSource cancellation)
     {
-        string? error = null;
+        DeviceDiagnostic? error = null;
         try
         {
             await foreach (var frame in camera.ReadFramesAsync(cancellation.Token).ConfigureAwait(false))
@@ -246,19 +256,19 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception ex) { error = Limited(ex.GetBaseException().Message); }
+        catch (Exception ex) { error = new(ex.GetBaseException()); }
         finally
         {
             try { await camera.StopAcquisitionAsync().ConfigureAwait(false); }
             catch (ObjectDisposedException) { }
-            catch (Exception ex) { error ??= Limited(ex.GetBaseException().Message); }
+            catch (Exception ex) { error ??= new(ex.GetBaseException()); }
             if (!_dispatcher.HasShutdownStarted)
                 await _dispatcher.InvokeAsync(() =>
                 {
                     if (!Current(generation) || !ReferenceEquals(_streamCancellation, cancellation)) return;
                     IsAcquiring = false; Notify(nameof(DeviceState));
-                    if (error is not null) { Error = error; Status = "采集失败：" + error; ClearPreview(); }
-                    else if (!cancellation.IsCancellationRequested) Status = "采集结束。最后一帧已冻结，可单独清空。";
+                    if (error is not null) { SetDiagnostic(error); SetStatus("CameraAcquisitionFailed", error); ClearPreview(); }
+                    else if (!cancellation.IsCancellationRequested) SetStatus("CameraAcquisitionEnded");
                     Notify(nameof(IsFrozen)); Notify(nameof(FrameState));
                 });
             _detectionQueue?.Writer.TryComplete();
@@ -268,7 +278,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
     private void PublishFrame(ImageFrame frame, CameraFrameInfo? info, long generation, CancellationToken ct)
     {
         if (!Current(generation) || ct.IsCancellationRequested) { frame.Dispose(); return; }
-        var previous = _preview; _preview = frame; _frameInfo = info; _framesReceived++;
+        var previous = _preview; _preview = frame; _previousPreviewInfo = _frameInfo; _frameInfo = info; _framesReceived++;
         Notify(nameof(PreviewImage)); Notify(nameof(FrameInfo)); Notify(nameof(FrameDescription)); Notify(nameof(FramesReceived));
         previous?.Dispose(); Notify(nameof(DeviceState));
         RecordReceivedFrame(); RefreshPhase5State();
@@ -276,7 +286,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
 
     private void ClearPreview()
     {
-        var previous = _preview; _preview = null; _frameInfo = null;
+        var previous = _preview; _preview = null; _frameInfo = null; _previousPreviewInfo = null;
         Notify(nameof(PreviewImage)); Notify(nameof(FrameInfo)); Notify(nameof(FrameDescription)); previous?.Dispose();
         RefreshPhase5State();
     }
@@ -302,11 +312,11 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
     private CameraOpenOptions Options(bool resolveFolder)
     {
         if (SelectedProviderId != "virtual-folder") return new() { Parameters = _hardwareDraft.Count == 0 ? null : new Dictionary<string, JsonElement>(_hardwareDraft) };
-        if (string.IsNullOrWhiteSpace(FolderPath)) throw new ArgumentException("请选择本地图像文件夹。");
+        if (string.IsNullOrWhiteSpace(FolderPath)) throw DeviceMessage.InvalidInput("CameraSelectImageFolder");
         if (!double.TryParse(FrameRateText, NumberStyles.Float, CultureInfo.InvariantCulture, out var rate) || !double.IsFinite(rate) || rate <= 0)
-            throw new ArgumentException("帧率必须是有限正数，使用小数点表示小数。");
+            throw DeviceMessage.InvalidInput("CameraInvalidFrameRate");
         PixelFormat? format = PixelFormatChoice == "自动识别" ? null :
-            Enum.TryParse<PixelFormat>(PixelFormatChoice, out var parsed) && Enum.IsDefined(parsed) ? parsed : throw new ArgumentException("输入像素格式无效。");
+            Enum.TryParse<PixelFormat>(PixelFormatChoice, out var parsed) && Enum.IsDefined(parsed) ? parsed : throw DeviceMessage.InvalidInput("CameraInvalidPixelFormat");
         return new() { FolderPath = resolveFolder ? System.IO.Path.GetFullPath(FolderPath, _session.ResourceRoot) : FolderPath,
             FrameRate = rate, Loop = Loop, PixelFormat = format };
     }
@@ -314,7 +324,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
     private void ValidateId()
     {
         if (string.IsNullOrWhiteSpace(CameraId) || CameraId.Length > 128 || CameraId.Any(char.IsControl))
-            throw new ArgumentException("相机会话标识需要1..128个可打印字符。");
+            throw DeviceMessage.InvalidInput("CameraInvalidSessionId");
     }
 
     private async Task Work(Func<long, CancellationToken, Task> action, bool clearOnError = false)
@@ -326,11 +336,11 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
         try
         {
             if (_disposed) return;
-            IsBusy = true; Error = "";
+            IsBusy = true; SetDiagnostic(null);
             operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, _project.Token); _operation = operation;
             await action(generation, operation.Token);
         }
-        catch (OperationCanceledException) { if (Current(generation)) Status = "设备操作已取消，未发布过期图像。"; }
+        catch (OperationCanceledException) { if (Current(generation)) SetStatus("CameraOperationCancelled"); }
         catch (Exception ex) { if (Current(generation)) { if (clearOnError) ClearPreview(); SetError(ex); } }
         finally
         {
@@ -340,8 +350,33 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
     }
 
     private bool Current(long generation) => !_disposed && generation == _generation;
-    private void SetError(Exception ex) { Error = Limited(ex.GetBaseException().Message); Status = "设备操作失败：" + Error; Notify(nameof(DeviceState)); }
-    private static string Limited(string value) => value.Length <= 4096 ? value : value[..4096] + "…";
+    private void SetStatus(string key, params object?[] args)
+    {
+        _status = new(key, args);
+        Notify(nameof(Status));
+    }
+
+    private void SetDiagnostic(DeviceDiagnostic? diagnostic)
+    {
+        _error = diagnostic;
+        Notify(nameof(Error));
+    }
+
+    private void SetError(Exception ex)
+    {
+        var diagnostic = new DeviceDiagnostic(ex.GetBaseException());
+        SetDiagnostic(diagnostic);
+        SetStatus("CameraOperationFailed", diagnostic);
+        Notify(nameof(DeviceState));
+    }
+
+    private void LanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        Notify(nameof(Status)); Notify(nameof(Error)); Notify(nameof(FrameDescription));
+        foreach (var row in Parameters) row.RefreshLanguage();
+        Notify(nameof(ConnectionSummary)); Notify(nameof(ConfigurationError)); Notify(nameof(ConfigurationState));
+        Notify(nameof(DisplayDeviceState)); Notify(nameof(FrameState)); Notify(nameof(Statistics)); Notify(nameof(ProviderDiagnostic));
+    }
     private void SessionChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(IEditorSession.AcquisitionRevision))
@@ -350,7 +385,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
             _operation?.Cancel(); _streamCancellation?.Cancel(); _camera = null; _openedCameraId = null;
             StopDetectionQueue();
             IsAcquiring = false; Parameters.Clear(); ClearPreview(); _framesReceived = 0; Notify(nameof(FramesReceived));
-            Error = ""; Status = "工程输入已切换，旧设备预览已取消并清除。"; RefreshState();
+            SetDiagnostic(null); SetStatus("CameraProjectInputChanged"); RefreshState();
         }
         if (e.PropertyName == nameof(IEditorSession.ProjectPath)) ReadNodeConfiguration();
         if (e.PropertyName == nameof(IEditorSession.Revision) && !_writingNode) SynchronizeNodeConfiguration();
@@ -389,6 +424,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         if (_disposed) return; _disposed = true; _session.PropertyChanged -= SessionChanged;
+        System.ComponentModel.PropertyChangedEventManager.RemoveHandler(UiText.Current, LanguageChanged, nameof(UiText.Language));
         _lifetime.Cancel(); _project.Cancel(); _operation?.Cancel(); _streamCancellation?.Cancel();
         StopDetectionQueue(); DrainDetectionQueue();
         ClearPreview(); WaitForPreviewAsync = null; _lifetime.Dispose(); _project.Dispose(); RefreshState();
@@ -409,14 +445,16 @@ public sealed class CameraParameterEditor : ObservableObject
     private bool _canWrite;
     public CameraParameterCapability Capability { get; }
     public string Name => Capability.Name;
-    public string DisplayName => Capability.DisplayName;
+    public string DisplayName => UiText.Get(Capability.DisplayName);
     public string ValueText { get => _text; set { if (Set(ref _text, value)) Notify(nameof(BooleanValue)); } }
     public bool BooleanValue { get => bool.TryParse(ValueText, out var b) && b; set => ValueText = value ? "true" : "false"; }
     public bool CanWrite { get => _canWrite; private set => Set(ref _canWrite, value); }
-    public string AccessDescription => !Capability.Readable ? "不可读" : !Capability.Writable ? "只读" : Capability.RequiresStopped ? "停止采集后可写" : "可写";
-    public string ApplyLabel => Capability.Readable ? "应用" : "执行动作";
+    public string AccessDescription => UiText.Current[!Capability.Readable ? "CameraWriteOnly" : !Capability.Writable ? "CameraReadOnly" : Capability.RequiresStopped ? "CameraWritableWhenStopped" : "CameraWritable"];
+    public string ApplyLabel => UiText.Current[Capability.Readable ? "CameraApply" : "CameraRunAction"];
     public Visibility ValueEditorVisibility => Capability.Readable ? Visibility.Visible : Visibility.Collapsed;
-    public string UnitStepDescription => $"{Capability.Unit ?? ""}{(Capability.Step is { } step ? $" · 步长 {step:G}" : "")}";
+    public string UnitStepDescription => Capability.Step is { } step
+        ? string.Join(" · ", new[] { Capability.Unit, new DeviceMessage("CameraParameterStep", step).ToString() }.Where(s => !string.IsNullOrEmpty(s)))
+        : Capability.Unit ?? "";
     public string RangeDescription => Capability.AllowedValues is { Count: > 0 } values ? string.Join(" / ", values) :
         Capability.Minimum is { } min || Capability.Maximum is { } ? $"{Capability.Minimum?.ToString(CultureInfo.InvariantCulture) ?? "—"} … {Capability.Maximum?.ToString(CultureInfo.InvariantCulture) ?? "—"}" : "";
     public IReadOnlyList<string> AllowedValues => Capability.AllowedValues ?? [];
@@ -429,12 +467,16 @@ public sealed class CameraParameterEditor : ObservableObject
         _text = value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "" : value.GetRawText();
     }
     public void SetAvailability(bool ready, bool acquiring) => CanWrite = ready && Capability.Writable && (!Capability.RequiresStopped || !acquiring);
+    internal void RefreshLanguage()
+    {
+        Notify(nameof(DisplayName)); Notify(nameof(AccessDescription)); Notify(nameof(ApplyLabel)); Notify(nameof(UnitStepDescription));
+    }
     public JsonElement ToJson() => Capability.Kind switch
     {
-        CameraParameterKind.Boolean => bool.TryParse(ValueText, out var b) ? JsonDefaults.Element(b) : throw new ArgumentException(DisplayName + "需要True/False。"),
-        CameraParameterKind.Integer => long.TryParse(ValueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? JsonDefaults.Element(i) : throw new ArgumentException(DisplayName + "需要整数。"),
-        CameraParameterKind.Number => double.TryParse(ValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? JsonDefaults.Element(n) : throw new ArgumentException(DisplayName + "需要有限数值。"),
-        CameraParameterKind.Enumeration when !AllowedValues.Contains(ValueText) => throw new ArgumentException(DisplayName + "枚举值无效。"),
+        CameraParameterKind.Boolean => bool.TryParse(ValueText, out var b) ? JsonDefaults.Element(b) : throw DeviceMessage.InvalidInput("CameraParameterBoolean", new DeviceDiagnostic(Capability.DisplayName)),
+        CameraParameterKind.Integer => long.TryParse(ValueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? JsonDefaults.Element(i) : throw DeviceMessage.InvalidInput("CameraParameterInteger", new DeviceDiagnostic(Capability.DisplayName)),
+        CameraParameterKind.Number => double.TryParse(ValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? JsonDefaults.Element(n) : throw DeviceMessage.InvalidInput("CameraParameterNumber", new DeviceDiagnostic(Capability.DisplayName)),
+        CameraParameterKind.Enumeration when !AllowedValues.Contains(ValueText) => throw DeviceMessage.InvalidInput("CameraParameterEnum", new DeviceDiagnostic(Capability.DisplayName)),
         _ => JsonDefaults.Element(ValueText)
     };
 }

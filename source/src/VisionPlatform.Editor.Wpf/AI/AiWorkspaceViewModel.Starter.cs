@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.AI;
 
@@ -12,10 +13,26 @@ public sealed partial class AiWorkspaceViewModel
     private string _preparedDatasetPath = "";
     private string? _preparationTaskId, _preparationProjectId, _preparedProjectId;
     public event Action? TrainingPageRequested;
+    public event Action? StarterProjectReady;
     public string StarterResourceDirectory => Path.Combine(AppContext.BaseDirectory, "AIExamples", "starter-v1");
-    public string StarterPreviewPath => Path.Combine(StarterResourceDirectory, "source-01.png");
-    public string StarterInstructions => File.Exists(Path.Combine(StarterResourceDirectory, "README.md"))
-        ? File.ReadAllText(Path.Combine(StarterResourceDirectory, "README.md")) : "示例说明未找到，请重新解压完整发布包。";
+    private string? _starterImage;
+    public IReadOnlyList<string> StarterImages => Enumerable.Range(1, 12).Select(number => $"source-{number:D2}.png")
+        .Where(file => File.Exists(Path.Combine(StarterResourceDirectory, file))).ToArray();
+    public string? SelectedStarterImage
+    {
+        get => _starterImage ?? StarterImages.FirstOrDefault();
+        set { if (value is not null && StarterImages.Contains(value) && Set(ref _starterImage, value)) Notify(nameof(StarterPreviewPath)); }
+    }
+    public string? StarterPreviewPath => SelectedStarterImage is { } image ? Path.Combine(StarterResourceDirectory, image) : null;
+    public string StarterInstructions
+    {
+        get
+        {
+            var file = UiText.Current.Language == "en-US" ? "README.en.md" : "README.md";
+            var path = Path.Combine(StarterResourceDirectory, file);
+            return File.Exists(path) ? File.ReadAllText(path) : UiText.Current["AiStarterMissingGuide"];
+        }
+    }
     public string StarterStatus { get => _starterStatus; private set => Set(ref _starterStatus, value); }
     public string DataPreparationStatus { get => _preparationStatus; private set => Set(ref _preparationStatus, value); }
     public string PreparedDatasetPath { get => _preparedDatasetPath; private set { if (Set(ref _preparedDatasetPath, value)) Notify(nameof(CanUsePreparedDataset)); } }
@@ -30,12 +47,24 @@ public sealed partial class AiWorkspaceViewModel
             {
                 var response = await Call("examples.starter.prepare", new { fresh });
                 var projectId = AiJson.Text(AiJson.Field(response, "project"), "id");
-                await RefreshProjectsAsync(); SelectedProject = Projects.Single(p => p.Id == projectId); await _projectChangeTask;
+                await RefreshProjectsAsync();
+                var alreadySelected = SelectedProject?.Id == projectId;
+                SearchText = "";
+                ReviewFilter = ReviewFilters[0];
+                _page = 0;
+                Notify(nameof(SearchText));
+                Notify(nameof(ReviewFilter));
+                SelectedProject = Projects.Single(p => p.Id == projectId);
+                if (alreadySelected) await RefreshImagesAsync();
+                else await _projectChangeTask;
+                if (SelectedProject?.Id != projectId || Images.Count == 0)
+                    throw new InvalidOperationException(UiText.Current["AiStarterEmptyProject"]);
                 var options = AiJson.Field(response, "recommended");
                 TileWidthText = AiJson.Number(options, "tile_width").ToString(CultureInfo.InvariantCulture); TileHeightText = AiJson.Number(options, "tile_height").ToString(CultureInfo.InvariantCulture);
                 OverlapText = AiJson.Number(options, "overlap").ToString(CultureInfo.InvariantCulture); Grouping = "batch"; TrainRatioText = (2d / 3).ToString("R", CultureInfo.InvariantCulture); ValidationRatioText = TestRatioText = (1d / 6).ToString("R", CultureInfo.InvariantCulture); DatasetTiled = true;
                 foreach (var property in new[] { nameof(TileWidthText), nameof(TileHeightText), nameof(OverlapText), nameof(Grouping), nameof(TrainRatioText), nameof(ValidationRatioText), nameof(TestRatioText), nameof(DatasetTiled) }) Notify(property);
                 SelectedImage = Images.FirstOrDefault(); StarterStatus = AiJson.Text(response, "message");
+                StarterProjectReady?.Invoke();
             }
             catch (Exception ex) { StarterStatus = "示例准备未完成：" + ex.GetBaseException().Message; throw; }
         });

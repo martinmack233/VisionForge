@@ -1,0 +1,78 @@
+{
+  "SchemaVersion": 1,
+  "Id": "ocr-chinese-excel",
+  "Name": "OCR · 中文、英文与混排",
+  "Category": "字符与条码",
+  "Description": "同一张合成标签，用三个 ROI 分别识别纯中文、英文数字和中英混排。结果可在节点中查看，混排行导出 Excel。",
+  "Difficulty": "基础",
+  "Tags": [
+    "OCR",
+    "离线",
+    "中英文",
+    "Excel"
+  ],
+  "Project": "project.json",
+  "Preview": "preview.png",
+  "Expected": [
+    {
+      "NodeId": "ocr",
+      "Port": "Success",
+      "Expected": true,
+      "Property": ""
+    },
+    {
+      "NodeId": "text",
+      "Port": "Text",
+      "Expected": "产品编号 A0123",
+      "Property": ""
+    },
+    {
+      "NodeId": "ocr-zh",
+      "Port": "Success",
+      "Expected": true,
+      "Property": ""
+    },
+    {
+      "NodeId": "text-zh",
+      "Port": "Text",
+      "Expected": "产品编号",
+      "Property": ""
+    },
+    {
+      "NodeId": "ocr-en",
+      "Port": "Success",
+      "Expected": true,
+      "Property": ""
+    },
+    {
+      "NodeId": "text-en",
+      "Port": "Text",
+      "Expected": "VISION 12345",
+      "Property": ""
+    },
+    {
+      "NodeId": "excel",
+      "Port": "Saved",
+      "Expected": true,
+      "Property": ""
+    },
+    {
+      "NodeId": "excel",
+      "Port": "RowCount",
+      "Expected": 1,
+      "Property": ""
+    }
+  ],
+  "Files": {
+    "preview.png": "7ed6048bd48bba1f490837bb7f95df92bb1d2a93141783f357d98de6aab32de7",
+    "project.json": "d147946035b0125b959585890b48a60b44b164fd841751d0d065a04dd9bfd925",
+    "README.md": "883a83003d114f88ff9f89e184ffc2f3ceb4e9ad3c6510a65364159ab1726165",
+    "产品编号.png": "1bfdeb3f728261bd71927b856864d28cea30070e2378786e5672a212e24a35d7"
+  },
+  "Instructions": "1. 点击“一键运行”，会创建可写副本。\n2. 在画布选择 ocr、ocr-zh、ocr-en，查看参数中的语言和原图像素 ROI。选择 Result 查看置信度和识别框。\n3. 分别选择 text、text-zh、text-en 查看三行文字。Excel 节点的 Path 指向副本 outputs 目录中的工作簿。",
+  "Flow": "原图 → 三路 OCR（混排、中文、英文）→ 三个文本结果；混排行 → Excel。",
+  "LearningGoals": "用同一原图比较三种语言设置，区分可显示的 Text 与包含置信度和识别框的 Result。",
+  "ExpectedSummary": "从上到下：产品编号 A0123、产品编号、VISION 12345。Excel 保存混排行与源图路径，并以数值写入置信度。",
+  "TryIt": "在副本中选 ocr-en，把 ROI 的 Y 从 442 改为 12，语言改为“简体中文＋英文”，应用后按 F5。另外两路仍使用各自的 ROI。",
+  "Verification": "使用随包离线 Tesseract 与 eng、chi_sim。示例核对三路识别文本和单行 Excel 写入。"
+}

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -6,6 +7,7 @@ using System.Windows.Threading;
 using VisionPlatform.AI;
 using VisionPlatform.Editor.Core.Common;
 using VisionPlatform.Editor.Core.Session;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.AI;
 
@@ -19,6 +21,8 @@ public sealed partial class AiWorkspaceViewModel : ObservableObject, IAsyncDispo
     private CancellationTokenSource? _saveCancellation;
     private Task _saveTask = Task.CompletedTask;
     private bool _busy, _connected, _disposed, _polling, _loadingAnnotations, _annotationDirty;
+    private bool _refreshingProjects;
+    private string? _newProjectName, _className;
     private string _status = "配置已有 Python 环境后连接 AI 工作区；普通视觉功能可独立使用。", _error = "", _workspaceId = "", _annotationRevision = "";
     private AiProjectItem? _project;
     private AiImageItem? _image;
@@ -51,6 +55,7 @@ public sealed partial class AiWorkspaceViewModel : ObservableObject, IAsyncDispo
         _poll = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, async (_, _) => await PollAsync(), _dispatcher);
         _poll.Stop();
         InitializeAnnotationEditor();
+        PropertyChangedEventManager.AddHandler(UiText.Current, LanguageChanged, nameof(UiText.Language));
     }
     public IEditorSession Session { get; }
     public Func<AiProjectSelection, Task>? LinkProjectAsync { get; set; }
@@ -76,12 +81,12 @@ public sealed partial class AiWorkspaceViewModel : ObservableObject, IAsyncDispo
     public string DataHome { get; set; }
     public string TransferRoot { get; set; }
     public string ServiceScript { get; set; }
-    public string NewProjectName { get; set; } = "新的 AI 项目";
+    public string NewProjectName { get => _newProjectName ?? UiText.Current["AiProjectDefaultName"]; set => _newProjectName = value; }
     public string SearchText { get; set; } = "";
     public string ReviewFilter { get; set; } = "全部";
     public IReadOnlyList<string> ReviewFilters { get; } = ["全部", "未检查", "已检查", "正常样本", "有标注"];
     public string BatchName { get; set; } = "";
-    public string ClassName { get; set; } = "缺陷";
+    public string ClassName { get => _className ?? UiText.Current["AiClassDefaultName"]; set => _className = value; }
     public string ClassColor { get; set; } = "#D94A53";
     public string TileWidthText { get; set; } = "1024";
     public string TileHeightText { get; set; } = "1024";
@@ -144,7 +149,7 @@ public sealed partial class AiWorkspaceViewModel : ObservableObject, IAsyncDispo
     public string Error { get => _error; private set => Set(ref _error, value); }
     public string Diagnostic { get => _diagnostic; private set => Set(ref _diagnostic, value); }
     public string WorkspaceId => _workspaceId;
-    public string PageDescription => $"第 {_page + 1} 页 · 共 {_total} 张 · {Images.Count} 张已加载";
+    public string PageDescription => string.Format(UiText.Current["AiDatasetPage"], _page + 1, _total, Images.Count);
     public string AnnotationState { get => _annotationState; private set => Set(ref _annotationState, value); }
     public string PreviewPath { get => _previewPath; private set => Set(ref _previewPath, value); }
     public int ImageWidth { get => _imageWidth; private set => Set(ref _imageWidth, value); }
@@ -153,8 +158,8 @@ public sealed partial class AiWorkspaceViewModel : ObservableObject, IAsyncDispo
     public string DeploymentInfo { get => _deploymentInfo; private set => Set(ref _deploymentInfo, value); }
     public string TestSummary { get => _testSummary; private set => Set(ref _testSummary, value); }
     public string AnalysisText { get; private set; } = "尚未计算实际标注统计。";
-    public string ResultPageDescription => $"检测结果第 {_resultPage + 1} 页 · 共 {_resultTotal} 张";
-    public AiProjectItem? SelectedProject { get => _project; set { if (Set(ref _project, value)) { Notify(nameof(HasProject)); TrainingContextError = ""; _projectChangeTask = RunUiAsync(ChangeProjectAsync); } } }
+    public string ResultPageDescription => string.Format(UiText.Current["AiResultPage"], _resultPage + 1, _resultTotal);
+    public AiProjectItem? SelectedProject { get => _project; set { if (!_refreshingProjects && Set(ref _project, value)) { Notify(nameof(HasProject)); TrainingContextError = ""; _projectChangeTask = RunUiAsync(ChangeProjectAsync); } } }
     public AiImageItem? SelectedImage { get => _image; set { if (Set(ref _image, value)) { SelectedBox = null; NotifyAnnotationAvailability(); _ = RunUiAsync(LoadImageAsync); } } }
     public AiClassItem? SelectedClass { get => _class; set { if (Set(ref _class, value) && value is not null) { ClassName = value.Name; ClassColor = value.Color; Notify(nameof(ClassName)); Notify(nameof(ClassColor)); } } }
     public AiBox? SelectedBox { get => _box; set { if (Set(ref _box, value)) ReloadAnnotationDraft(); } }
@@ -165,6 +170,16 @@ public sealed partial class AiWorkspaceViewModel : ObservableObject, IAsyncDispo
     public Func<JsonElement, Task>? PresentNativeTileAsync { get; set; }
 
     public Task InitializeAsync() { Status = "AI 项目、Python 环境和数据目录独立配置；连接不会启动训练或下载模型。"; return Task.CompletedTask; }
+    private void LanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        Notify(nameof(NewProjectName));
+        Notify(nameof(ClassName));
+        Notify(nameof(PageDescription));
+        Notify(nameof(ResultPageDescription));
+        Notify(nameof(StarterInstructions));
+        Notify(nameof(AnnotationImageDescription));
+        Notify(nameof(TestModelDescription));
+    }
     public void ApplyTrainingMachineConfiguration(VisionPlatform.Contracts.Deployment.MachineConfiguration configuration)
     {
         if (IsConnected) throw new InvalidOperationException("训练工作区已连接，未改变正在使用的环境。");
@@ -197,8 +212,18 @@ public sealed partial class AiWorkspaceViewModel : ObservableObject, IAsyncDispo
     public async Task RefreshProjectsAsync()
     {
         var result = await Call("projects.list"); var previous = SelectedProject?.Id;
-        AiJson.Replace(Projects, AiJson.Items(result, "items").Select(p => new AiProjectItem(AiJson.Text(p, "id"), AiJson.Text(p, "name"))));
-        if (previous is not null) _project = Projects.FirstOrDefault(p => p.Id == previous);
+        // Replacing the items temporarily clears the ComboBox selection. Only an
+        // actual project change should reset the gallery and annotation context.
+        _refreshingProjects = true;
+        try
+        {
+            AiJson.Replace(Projects, AiJson.Items(result, "items").Select(p =>
+                new AiProjectItem(AiJson.Text(p, "id"), AiJson.Text(p, "name"))));
+        }
+        finally { _refreshingProjects = false; }
+        var retained = Projects.FirstOrDefault(p => p.Id == previous);
+        if (retained is null) { SelectedProject = null; return; }
+        _project = retained;
         Notify(nameof(SelectedProject));
     }
     public async Task CreateProjectAsync()
@@ -208,6 +233,9 @@ public sealed partial class AiWorkspaceViewModel : ObservableObject, IAsyncDispo
         await FlushAnnotationsAsync(); Interlocked.Increment(ref _imageRequest); Interlocked.Increment(ref _tileVersion);
         ResetPreparationContext(); _trainingTaskId = null; _logOffset = 0; Metrics.Clear(); LogText = "";
         var oldPreview = PreviewPath; var oldSlices = SlicePreviewPath; _loadedImage = null; _loadedProjectId = null; _image = null; SelectedBox = null; Notify(nameof(SelectedImage)); Boxes.Clear(); PreviewPath = ""; SlicePreviewPath = ""; Notify(nameof(SlicePreviewPath)); ImageWidth = ImageHeight = 0; Detections.Clear(); _page = 0;
+        Images.Clear();
+        _total = 0;
+        Notify(nameof(PageDescription));
         await ReleaseTransferAsync(oldPreview, oldSlices);
         if (SelectedProject is null || !IsConnected) return;
         var context = await Call("context.select", ProjectPayload());
@@ -500,6 +528,7 @@ public sealed partial class AiWorkspaceViewModel : ObservableObject, IAsyncDispo
     public async ValueTask DisposeAsync()
     {
         if (_disposed) return; _disposed = true; _poll.Stop(); _client.EventReceived -= ServiceEvent;
+        PropertyChangedEventManager.RemoveHandler(UiText.Current, LanguageChanged, nameof(UiText.Language));
         _saveCancellation?.Cancel(); _lifetime.Cancel();
         try { await _saveTask; } catch (OperationCanceledException) { }
         _saveCancellation?.Dispose(); _lifetime.Dispose();

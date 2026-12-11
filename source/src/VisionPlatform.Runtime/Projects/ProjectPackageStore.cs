@@ -4,7 +4,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using VisionPlatform.Contracts.Nodes;
+using VisionPlatform.Contracts.Recognition;
 using VisionPlatform.Runtime.Graph;
+using static VisionPlatform.Runtime.Projects.ProjectResourcePaths;
 
 namespace VisionPlatform.Runtime.Projects;
 
@@ -15,11 +17,64 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
     public const long MaximumFileBytes = 512L * 1024 * 1024;
     public const long MaximumExpandedBytes = 2L * 1024 * 1024 * 1024;
     private const string ProjectEntry = "project.json";
+    private const long MaximumCalibrationBytes = 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonDefaults.Options) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 64 };
     private readonly ProjectStore _store = new(registry, algorithms);
     private sealed record Content(string Name, byte[]? Bytes, string? Source, string Hash, long Length);
     private static bool IsImage(string path) => new[] { ".png", ".bmp", ".jpg", ".jpeg", ".tif", ".tiff" }.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
     private static bool IsDataFile(string path)=>new[]{".txt",".json",".csv",".bin"}.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase)&&!Path.GetFileName(path).StartsWith(".env",StringComparison.OrdinalIgnoreCase);
+    private static bool IsCalibration(string kind) => kind is "ColorCalibration" or "CameraCalibration" or "EyeToHandCalibration";
+    private static bool IsCalibrationJson(string path) => Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase)
+        && !Path.GetFileName(path).StartsWith(".env", StringComparison.OrdinalIgnoreCase);
+
+    private static void ValidateCalibrationEnvelope(string kind, Stream stream)
+    {
+        using var document = JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 24 });
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("标定资源必须包含 JSON 对象。");
+
+        static bool HasString(JsonElement item, string key, string value) =>
+            item.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.String && field.GetString() == value;
+        static bool HasVersion(JsonElement item, string key) =>
+            item.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.Number && field.TryGetInt32(out var version) && version == 1;
+        static bool HasArray(JsonElement item, string key) =>
+            item.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.Array;
+
+        if (kind == "EyeToHandCalibration")
+        {
+            var legacy = HasVersion(root, "schema_version") && HasArray(root, "base_T_camera");
+            var current = root.TryGetProperty("schema_version", out var version) && version.ValueKind == JsonValueKind.Number &&
+                version.TryGetInt32(out var number) && number == 2 &&
+                root.TryGetProperty("evidence", out var evidence) && evidence.ValueKind == JsonValueKind.Object &&
+                (HasString(root, "mount", "EyeToHand") && HasString(root, "matrix_direction", "base_T_camera") &&
+                    HasArray(root, "base_T_camera") && !root.TryGetProperty("end_T_camera", out _) ||
+                 HasString(root, "mount", "EyeInHand") && HasString(root, "matrix_direction", "end_T_camera") &&
+                    HasArray(root, "end_T_camera") && !root.TryGetProperty("base_T_camera", out _));
+            if (!(legacy || current) || !HasString(root, "translation_unit", "m") ||
+                !root.TryGetProperty("validation_passed", out var passed) || passed.ValueKind != JsonValueKind.True ||
+                !HasArray(root, "camera_matrix") || !HasArray(root, "distortion"))
+                throw new InvalidDataException("相机外参资源须包含已验证的米制 base_T_camera 或 end_T_camera 矩阵及内参。");
+            return;
+        }
+        if (kind == "CameraCalibration")
+        {
+            if (!HasVersion(root, "SchemaVersion") || !HasString(root, "Model", "opencv-pinhole-k1-k2-p1-p2-k3")
+                || !HasArray(root, "Distortion"))
+                throw new InvalidDataException("相机标定资源版本或针孔模型不受支持。");
+            return;
+        }
+
+        if (root.TryGetProperty("format", out _))
+        {
+            if (!HasString(root, "format", "visionforge.ccm") || !HasVersion(root, "schema_version")
+                || !HasString(root, "matrix_convention", "linear-srgb-column-to-linear-srgb") || !HasArray(root, "matrix"))
+                throw new InvalidDataException("颜色校准资源版本或矩阵约定不受支持。");
+        }
+        else if (!HasArray(root, "ccm_3x3_linear_column_vector") &&
+                 !HasArray(root, "ccm_3x3_imatest_display_row_vector") &&
+                 !HasArray(root, "rgb_to_xyz_row_vector"))
+            throw new InvalidDataException("颜色校准资源缺少明确矩阵约定。");
+    }
     private static string Hash(byte[] value) => Convert.ToHexString(SHA256.HashData(value)).ToLowerInvariant();
     public static string HashFile(string path) { using var s = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(s)).ToLowerInvariant(); }
     private static byte[] Bytes(object value) => JsonSerializer.SerializeToUtf8Bytes(value, Json);
@@ -91,7 +146,7 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
             var size = new FileInfo(path).Length; if (size > MaximumFileBytes) throw new InvalidDataException("资源超过512 MiB预算。");
             return new(SafeName(name), null, path, HashFile(path), size);
         }
-        string AddResource(string kind, string path, string binding, bool include)
+        string AddResource(string kind, string path, string binding, bool include, bool standaloneModel = false)
         {
             ct.ThrowIfCancellationRequested(); path = ProjectStore.ResolveResourcePath(root, path);
             var id = "r" + (++resourceCounter).ToString("D4"); var prefix = "resources/" + id + "/";
@@ -108,13 +163,26 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
             {
                 if (kind == "Image" && !IsImage(path) || kind == "Template" && Path.GetExtension(path).ToLowerInvariant() != ".json") throw new InvalidDataException("只允许明确的图像/模板文件，不打包数据库、日志或其他任意文件。");
                 if(kind=="DataFile"&&(!IsDataFile(path)||new FileInfo(path).Length>16*1024*1024))throw new InvalidDataException("文件读取资源仅允许不超过16MiB的.txt/.json/.csv/.bin，不打包环境、密钥或数据库。");
+                if (IsCalibration(kind))
+                {
+                    if (!IsCalibrationJson(path) || new FileInfo(path).Length > MaximumCalibrationBytes)
+                        throw new InvalidDataException("标定资源必须为不超过 1 MiB 的 JSON 文件。");
+                    using var stream = File.OpenRead(path);
+                    if (stream.Length > MaximumCalibrationBytes) throw new InvalidDataException("标定资源超出 1 MiB 预算。");
+                    ValidateCalibrationEnvelope(kind, stream);
+                }
                 files.Add(FileContent(local, path));
                 if (kind == "Model")
                 {
-                    if (Path.GetExtension(path).ToLowerInvariant() != ".onnx") throw new InvalidDataException("当前可部署模型仅支持ONNX及其deployment.json。");
-                    files.Add(FileContent(prefix + "deployment.json", Path.Combine(Path.GetDirectoryName(path)!, "deployment.json")));
-                    var deployment = JsonNode.Parse(File.ReadAllText(files[^1].Source!))!;
-                    if (deployment["onnx_sha256"]?.GetValue<string>() != files[0].Hash || deployment["model_file"]?.GetValue<string>() != Path.GetFileName(path)) throw new InvalidDataException("模型与部署契约哈希/文件名不一致，须重新校验。");
+                    if (!string.Equals(Path.GetExtension(path), ".onnx", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("检测模型仅支持 ONNX。");
+                    if (!standaloneModel)
+                    {
+                        files.Add(FileContent(prefix + "deployment.json", Path.Combine(Path.GetDirectoryName(path)!, "deployment.json")));
+                        var deployment = JsonNode.Parse(File.ReadAllText(files[^1].Source!))!;
+                        if (deployment["onnx_sha256"]?.GetValue<string>() != files[0].Hash || deployment["model_file"]?.GetValue<string>() != Path.GetFileName(path))
+                            throw new InvalidDataException("模型与部署契约哈希/文件名不一致，须重新校验。");
+                    }
                 }
                 if (kind == "Template")
                 {
@@ -136,23 +204,34 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
             var type = node["NodeTypeId"]!.GetValue<string>(); var p = node["Parameters"]!.AsObject();
             foreach (var key in p.Select(k => k.Key)) if (key.Contains("password", StringComparison.OrdinalIgnoreCase) || key.Contains("apikey", StringComparison.OrdinalIgnoreCase) || key.Contains("secret", StringComparison.OrdinalIgnoreCase))
                 if (p[key]?.ToString().Length > 0) throw new InvalidDataException("工程含敏感参数，请先移除或使用机器端安全配置：" + key);
-            (string Key, string Kind, bool Include)? resource = type switch
-            {
-                "FileRead" => ("Path", "DataFile", true),
-                "ImageInput" => ("Path", "Image", true), "TemplateMatching" => ("TemplatePath", "Template", true),
-                "YoloInference" => ("ModelPath", "Model", options.IncludeModels), "OCR" => ("DataPath", "OcrLanguage", options.IncludeModels),
-                "VirtualCamera" => ("FolderPath", "VirtualFolder", false), _ => null
-            };
+            var resource = NodeResource(type);
             if (resource is { } field && p[field.Key]?.GetValue<string>() is { Length: > 0 } value)
             {
-                var replacement = AddResource(field.Kind, value, pointer + "/Parameters/" + field.Key, field.Include); p[field.Key] = replacement;
+                var include = field.Kind switch { "Model" or "OcrLanguage" => options.IncludeModels, "VirtualFolder" => false, _ => true };
+                var standaloneModel = type == "YoloInference" && IsBuiltInYolo(p);
+                p[field.Key] = AddResource(field.Kind, value, pointer + "/Parameters/" + field.Key, include, standaloneModel);
+                if (IsCalibration(field.Kind))
+                {
+                    var actual = manifest.Resources[^1].Files[0].Sha256;
+                    if (p["ExpectedSha256"]?.GetValue<string>() is { Length: > 0 } expected &&
+                        !actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"标定资源 {type} 的 SHA256 已变化，请重新核对和选用资源。");
+                    p["ExpectedSha256"] = actual;
+                }
                 if (type == "YoloInference")
                 {
                     var item = manifest.Resources[^1];
                     if (p["ExpectedModelSha256"]?.GetValue<string>() is { Length: > 0 } expected && !string.Equals(expected, item.Files[0].Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("节点已验证模型发生变化，不能导出旧验证状态。");
-                    if (p["ExpectedDeploymentSha256"]?.GetValue<string>() is { Length: > 0 } ds && !string.Equals(ds, item.Files[1].Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("节点部署契约已变化，须重新验证。");
-                    p["ExpectedModelSha256"] = item.Files[0].Sha256; p["ExpectedDeploymentSha256"] = item.Files[1].Sha256;
-                    manifest.MachineRequirements.Add("AI detection component 1.0.0 / protocol 1 / ONNX CPU; local Python configuration required");
+                    p["ExpectedModelSha256"] = item.Files[0].Sha256;
+                    if (!standaloneModel)
+                    {
+                        var hash = item.Files[1].Sha256;
+                        if (p["ExpectedDeploymentSha256"]?.GetValue<string>() is { Length: > 0 } expectedDeployment &&
+                            !string.Equals(expectedDeployment, hash, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException("节点部署契约已变化，须重新验证。");
+                        p["ExpectedDeploymentSha256"] = hash;
+                        manifest.MachineRequirements.Add("AI detection component 1.0.0 / protocol 1 / ONNX CPU; local Python configuration required");
+                    }
                 }
             }
             if (type == "YoloInference") foreach (var key in new[] { "PythonExecutable", "YoloStudioRoot" }) p[key] = "";
@@ -161,6 +240,8 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
                 manifest.MachineRequirements.Add("Camera provider/driver and explicit local device identity configuration required; no SDK included");
                 if (p["Options"] is JsonObject camera) foreach (var key in camera.Select(k => k.Key).Where(k => k.Contains("Sdk", StringComparison.OrdinalIgnoreCase) || k.Contains("Worker", StringComparison.OrdinalIgnoreCase)).ToArray()) camera[key] = "";
             }
+            if (type is "Ros2ReadState" or "Ros2WaitState" or "Ros2SimulationCandidate" or "Ros2Disconnect")
+                manifest.MachineRequirements.Add("ROS 2 gateway protocol 1; configure and start the loopback gateway explicitly");
             foreach (var pathField in p)
                 if ((pathField.Key.EndsWith("Path", StringComparison.OrdinalIgnoreCase) || pathField.Key.EndsWith("Directory", StringComparison.OrdinalIgnoreCase) || pathField.Key.EndsWith("Executable", StringComparison.OrdinalIgnoreCase)) &&
                     pathField.Value is JsonValue valueNode && valueNode.TryGetValue<string>(out var text) && text.Length > 0 && pathField.Key != resource?.Key && type != "YoloInference")
@@ -249,12 +330,17 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
         foreach (var resource in manifest.Resources)
         {
             SafeName(resource.PortablePath);
-            if (resource.Files is null || resource.Bindings is null || resource.Files.Count == 0 || resource.Bindings.Count == 0 || resource.Kind is not ("Model" or "Template" or "Image" or "OcrLanguage" or "VirtualFolder" or "DataFile")) throw new InvalidDataException("资源类型/绑定不支持。");
+            if (resource.Files is null || resource.Bindings is null || resource.Files.Count == 0 || resource.Bindings.Count == 0 ||
+                !(IsCalibration(resource.Kind) || resource.Kind is "Model" or "Template" or "Image" or "OcrLanguage" or "VirtualFolder" or "DataFile"))
+                throw new InvalidDataException("资源类型/绑定不支持。");
             var portable = resource.Files.SingleOrDefault(f => f.Path == resource.PortablePath);
             if (resource.Kind == "DataFile" && (!resource.Included||resource.Files.Count!=1||portable is null||!IsDataFile(portable.Path)||portable.Bytes>16*1024*1024) ||
                 resource.Kind == "Image" && (!resource.Included || resource.Files.Count != 1 || portable is null || !IsImage(portable.Path)) ||
+                IsCalibration(resource.Kind) && (!resource.Included || resource.Files.Count != 1 || portable is null || !IsCalibrationJson(portable.Path) || portable.Bytes > MaximumCalibrationBytes) ||
                 resource.Kind == "Template" && (!resource.Included || resource.Files.Count != 2 || portable is null || Path.GetExtension(portable.Path).ToLowerInvariant() != ".json") ||
-                resource.Kind == "Model" && (resource.Files.Count != 2 || portable is null || Path.GetExtension(portable.Path).ToLowerInvariant() != ".onnx" || !resource.Files.Any(f => f.Path == Path.GetDirectoryName(resource.PortablePath)!.Replace('\\', '/') + "/deployment.json")) ||
+                resource.Kind == "Model" && (resource.Files.Count is < 1 or > 2 || portable is null ||
+                    !string.Equals(Path.GetExtension(portable.Path), ".onnx", StringComparison.OrdinalIgnoreCase) ||
+                    resource.Files.Count == 2 && !resource.Files.Any(f => f.Path == Path.GetDirectoryName(resource.PortablePath)!.Replace('\\', '/') + "/deployment.json")) ||
                 resource.Kind == "VirtualFolder" && resource.Files.Any(f => !IsImage(f.Path)) ||
                 resource.Kind == "OcrLanguage" && resource.Files.Any(f => Path.GetExtension(f.Path).ToLowerInvariant() != ".traineddata")) throw new InvalidDataException("资源文件形态不支持；不接受数据库/环境/可执行文件作为图像资源。");
             foreach (var file in resource.Files)
@@ -271,6 +357,11 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
                 var expected = Path.GetDirectoryName(portable.Path)!.Replace('\\', '/') + "/" + asset;
                 if (!resource.Files.Any(f => f.Path == expected && f.Sha256.Equals(template["Sha256"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException("模板内部图像引用/哈希与包清单不一致。");
             }
+            if (IsCalibration(resource.Kind))
+            {
+                using var calibration = zip.GetEntry(portable!.Path)!.Open();
+                ValidateCalibrationEnvelope(resource.Kind, calibration);
+            }
         }
         var projectEntry = zip.GetEntry(ProjectEntry) ?? throw new InvalidDataException("缺少project.json。");
         if (projectEntry.Length > 4_000_000) throw new InvalidDataException("工程JSON超出4MB预算。");
@@ -278,14 +369,26 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
         ValidateResourceBindings(manifest, project);
         return (manifest, project);
     }
+    private static bool IsBuiltInYolo(JsonObject parameters) =>
+        parameters["ExecutionBackend"]?.GetValue<string>() == YoloExecutionBackends.BuiltInCpu;
+
     private static void ValidateResourceBindings(PackageManifest manifest, ProjectDocument project)
     {
         var document = JsonSerializer.SerializeToNode(project, Json)!.AsObject(); var expected = new Dictionary<string, string>();var expectedKinds=new Dictionary<string,string>();
+        var calibrationHashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var standaloneModels = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (node, pointer) in Nodes(document))
         {
             var p = node["Parameters"]!.AsObject(); var type = node["NodeTypeId"]!.GetValue<string>();
-            var key = type switch { "FileRead" => "Path", "ImageInput" => "Path", "TemplateMatching" => "TemplatePath", "YoloInference" => "ModelPath", "OCR" => "DataPath", "VirtualCamera" => "FolderPath", _ => null };
-            if (key is not null && p[key]?.GetValue<string>() is { Length: > 0 } path) {expected.Add(pointer + "/Parameters/" + key, path);expectedKinds.Add(pointer+"/Parameters/"+key,type switch{"FileRead"=>"DataFile","ImageInput"=>"Image","TemplateMatching"=>"Template","YoloInference"=>"Model","OCR"=>"OcrLanguage",_=>"VirtualFolder"});}
+            if (NodeResource(type) is { } field && p[field.Key]?.GetValue<string>() is { Length: > 0 } path)
+            {
+                var binding = pointer + "/Parameters/" + field.Key;
+                expected.Add(binding, path);
+                expectedKinds.Add(binding, field.Kind);
+                if (type == "YoloInference" && IsBuiltInYolo(p)) standaloneModels.Add(binding);
+                if (IsCalibration(field.Kind))
+                    calibrationHashes.Add(binding, p["ExpectedSha256"]?.GetValue<string>() ?? "");
+            }
             if (type == "YoloInference" && new[] { "PythonExecutable", "YoloStudioRoot" }.Any(k => p[k]?.GetValue<string>() is { Length: > 0 })) throw new InvalidDataException("包中含机器环境路径；须重新导出。");
         }
         for (var i = 0; i < project.TemplateResources.Count; i++){expected.Add("/TemplateResources/" + i + "/Path", project.TemplateResources[i].Path);expectedKinds.Add("/TemplateResources/"+i+"/Path","Template");}
@@ -295,7 +398,15 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
             var prefix = "resources/" + resource.Id + "/"; SafeName(prefix + "x");
             if (!resource.PortablePath.StartsWith(prefix, StringComparison.Ordinal) && resource.PortablePath != prefix.TrimEnd('/') || resource.Files.Any(f => !f.Path.StartsWith(prefix, StringComparison.Ordinal))) throw new InvalidDataException("资源未处于自己的资源ID目录。");
             foreach (var pointer in resource.Bindings)
-                if (!bound.Add(pointer) || !expected.TryGetValue(pointer, out var actual) || actual != resource.PortablePath||expectedKinds[pointer]!=resource.Kind) throw new InvalidDataException("资源绑定无效或工程引用未重定位。");
+            {
+                if (!bound.Add(pointer) || !expected.TryGetValue(pointer, out var actual) || actual != resource.PortablePath || expectedKinds[pointer] != resource.Kind)
+                    throw new InvalidDataException("资源绑定无效或工程引用未重定位。");
+                if (resource.Kind == "Model" && resource.Files.Count != (standaloneModels.Contains(pointer) ? 1 : 2))
+                    throw new InvalidDataException("模型文件与节点推理后端不匹配。");
+                if (calibrationHashes.TryGetValue(pointer, out var expectedHash) &&
+                    !resource.Files[0].Sha256.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("标定资源 SHA256 与节点绑定不一致。");
+            }
         }
         if (expected.Keys.Any(p => !bound.Contains(p))) throw new InvalidDataException("工程引用了未声明的外部资源。");
         var resourceFiles = manifest.Resources.Where(r => r.Included).SelectMany(r => r.Files).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
@@ -314,7 +425,10 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
         foreach (var resource in manifest.Resources.Where(r => !r.Included))
         {
             if (options.Relocations is null || !options.Relocations.TryGetValue(resource.Id, out var replacement) || !Path.IsPathFullyQualified(replacement)) throw new InvalidDataException("外部资源尚未重定位：" + resource.Id + " (" + resource.Kind + ")。");
-            if (resource.Kind == "Model" && Path.GetFileName(replacement) != Path.GetFileName(resource.PortablePath)) throw new InvalidDataException("重定位模型文件名必须与原deployment.json契约保持一致；请选择正确文件，不自动改写模型部署契约。");
+            if (resource.Kind == "Model" && resource.Files.Count == 2 && Path.GetFileName(replacement) != Path.GetFileName(resource.PortablePath))
+                throw new InvalidDataException("重定位模型文件名必须与原deployment.json契约保持一致；请选择正确文件，不自动改写模型部署契约。");
+            if (resource.Kind == "Model" && !string.Equals(Path.GetExtension(replacement), ".onnx", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("请选择 .onnx 文件进行模型重定位。");
             foreach (var file in resource.Files)
             {
                 var path = resource.Kind is "VirtualFolder" or "OcrLanguage" ? Path.Combine(replacement, Path.GetFileName(file.Path)) :

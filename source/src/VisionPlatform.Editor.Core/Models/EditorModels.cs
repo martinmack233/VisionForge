@@ -11,6 +11,8 @@ public sealed class EditorNode : ObservableObject
     private double _x, _y;
     private string _summary = "";
     public string Summary { get => _summary; set => Set(ref _summary, value); }
+    private string _englishSummary = "";
+    public string EnglishSummary { get => _englishSummary; internal set => Set(ref _englishSummary, value); }
     private string _status = "未运行", _error = "";
     private double _milliseconds;
     public NodeSpecification Specification => _specification;
@@ -62,6 +64,8 @@ public sealed record EditorConnection(EditorPort Source, EditorPort Target)
 public sealed record NodeResultRow(string NodeId, string Name, string Status, double Milliseconds, string Error);
 public sealed record OutputValueRow(string NodeId, string PortName, string Summary, object Value)
 {
+    public string? EnglishSummary { get; init; }
+    internal string? GeneratedEnglishText { get; init; }
     public string Label => $"{NodeId}.{PortName} — {Summary}";
     public string Category => OutputInspector.Category(Value);
     public string DataType => Value.GetType().Name;

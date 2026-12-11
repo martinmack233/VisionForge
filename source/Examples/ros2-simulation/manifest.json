@@ -1,0 +1,75 @@
+{
+  "SchemaVersion": 1,
+  "Id": "ros2-simulation",
+  "Name": "ROS 2 模拟 · 视觉候选目标",
+  "Category": "ROS 2 机器人",
+  "Description": "读取模拟关节和工具位姿，检测合成目标，并取得仅模拟候选回执。",
+  "Difficulty": "基础",
+  "Tags": [
+    "ROS 2",
+    "Simulation"
+  ],
+  "Project": "project.json",
+  "Preview": "target.png",
+  "Instructions": "先启动本地模拟网关，再复制和显式运行工程。详见 README.md。",
+  "Flow": "关节状态和TF → 等待新状态 → 提交选中视觉候选 → 关闭会话",
+  "LearningGoals": "像素候选绑定当前帧，和三维机器人位姿分开。",
+  "TryIt": "停止模拟网关并重新运行，检查断线结果。",
+  "ExpectedSummary": "收到 simulation-only 范围内的 pixel2d 候选回执。",
+  "Verification": "回执通过实际回环协议产生。",
+  "ExternalDependencies": [
+    "可选独立 Python 3.10+；先运行 gateway.py --simulation，无需 ROS 2 或设备。"
+  ],
+  "RequiresExplicitCommunication": false,
+  "Expected": [
+    {
+      "NodeId": "blobs",
+      "Port": "BlobCount",
+      "Expected": 1,
+      "Tolerance": 0,
+      "Property": ""
+    },
+    {
+      "NodeId": "read",
+      "Port": "Available",
+      "Expected": true,
+      "Tolerance": 0,
+      "Property": ""
+    },
+    {
+      "NodeId": "wait",
+      "Port": "Available",
+      "Expected": true,
+      "Tolerance": 0,
+      "Property": ""
+    },
+    {
+      "NodeId": "publish",
+      "Port": "Accepted",
+      "Expected": true,
+      "Tolerance": 0,
+      "Property": ""
+    },
+    {
+      "NodeId": "publish",
+      "Port": "Receipt",
+      "Expected": "simulation-only",
+      "Tolerance": 0,
+      "Property": "Destination"
+    },
+    {
+      "NodeId": "close",
+      "Port": "Closed",
+      "Expected": true,
+      "Tolerance": 0,
+      "Property": ""
+    }
+  ],
+  "CommunicationExpected": [],
+  "Cases": [],
+  "Files": {
+    "project.json": "8405e634f28c8a59dfe5dcd8ee951984c05d09c37257401a2e0b6e7a3161520c",
+    "target.png": "be637fcece0daf77db8328db17d92c36cabdd1cabc27afa3dff28d8009ec46b6",
+    "README.md": "639d7357f016ef3e7ee4da458cd0a13d5c0551a39235d0e96bb9f04f50c1babe"
+  }
+}

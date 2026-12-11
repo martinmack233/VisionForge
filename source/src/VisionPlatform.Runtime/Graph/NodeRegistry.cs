@@ -6,19 +6,25 @@ namespace VisionPlatform.Runtime.Graph;
 /// <summary>Explicit factories and optional public parameterless plugin discovery.</summary>
 public sealed class NodeRegistry
 {
-    private readonly Dictionary<string, Func<IExecutableNode>> _factories = new(StringComparer.Ordinal);
+    private sealed record Registration(Func<IExecutableNode> Factory, NodeDescriptor Descriptor);
+    private readonly Dictionary<string, Registration> _factories = new(StringComparer.Ordinal);
     public IReadOnlyCollection<string> RegisteredTypeIds => _factories.Keys.ToArray();
+    public event EventHandler? Changed;
+
+    public NodeDescriptor? FindDescriptor(string typeId) => _factories.GetValueOrDefault(typeId)?.Descriptor;
 
     public void Register(string nodeTypeId, Func<IExecutableNode> factory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(nodeTypeId);
         ArgumentNullException.ThrowIfNull(factory);
         var node = factory() ?? throw new ArgumentException("Node factory returned null.", nameof(factory));
-        if (!string.Equals(node.Descriptor.TypeId, nodeTypeId, StringComparison.Ordinal))
-            throw new ArgumentException($"Factory descriptor '{node.Descriptor.TypeId}' differs from registration '{nodeTypeId}'.");
-        ValidateDescriptor(node.Descriptor);
-        if (!_factories.TryAdd(nodeTypeId, factory))
+        var descriptor = node.Descriptor;
+        if (!string.Equals(descriptor.TypeId, nodeTypeId, StringComparison.Ordinal))
+            throw new ArgumentException($"Factory descriptor '{descriptor.TypeId}' differs from registration '{nodeTypeId}'.");
+        ValidateDescriptor(descriptor);
+        if (!_factories.TryAdd(nodeTypeId, new(factory, descriptor with { SearchAliases = Array.AsReadOnly(descriptor.SearchAliases.ToArray()) })))
             throw new ArgumentException($"Node type '{nodeTypeId}' is already registered.", nameof(nodeTypeId));
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public void Register(Func<IExecutableNode> factory)
@@ -29,9 +35,9 @@ public sealed class NodeRegistry
 
     public IExecutableNode Create(string nodeTypeId)
     {
-        if (!_factories.TryGetValue(nodeTypeId, out var factory))
+        if (!_factories.TryGetValue(nodeTypeId, out var registration))
             throw new KeyNotFoundException($"Node type '{nodeTypeId}' is not installed.");
-        var node = factory() ?? throw new InvalidOperationException($"Factory for '{nodeTypeId}' returned null.");
+        var node = registration.Factory() ?? throw new InvalidOperationException($"Factory for '{nodeTypeId}' returned null.");
         if (node.Descriptor.TypeId != nodeTypeId)
             throw new InvalidOperationException($"Factory for '{nodeTypeId}' returned another node type.");
         ValidateDescriptor(node.Descriptor);

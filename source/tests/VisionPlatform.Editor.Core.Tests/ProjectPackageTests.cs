@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using VisionPlatform.Algorithms.AI;
 using VisionPlatform.Contracts.Deployment;
 using VisionPlatform.Contracts.Nodes;
+using VisionPlatform.Contracts.Recognition;
 using VisionPlatform.Editor.Core.Deployment;
 using VisionPlatform.Editor.Core.Session;
 using VisionPlatform.Plugins.Builtin;
@@ -68,6 +69,36 @@ public sealed class ProjectPackageTests : IDisposable
         var manifest = await Packages.ExportAsync(source, At("carried.vspkg"), new(true, true)); Assert.All(manifest.Resources, r => Assert.True(r.Included));
         var imported = await Packages.ImportAsync(At("carried.vspkg"), new(At("carried"))); var project = await new ProjectStore(_registry, _versions).LoadAsync(imported);
         var parameters = project.Nodes.Single(n => n.NodeId == "yolo").Parameters; Assert.Equal("", parameters.GetProperty("PythonExecutable").GetString()); Assert.StartsWith("resources/", parameters.GetProperty("ModelPath").GetString()); Assert.NotEmpty(parameters.GetProperty("ExpectedDeploymentSha256").GetString()!);
+    }
+    [Fact]
+    public async Task BuiltInModelTravelsAsSingleOnnxFile()
+    {
+        var (source, model) = await ModelProject();
+        File.Delete(Path.Combine(Path.GetDirectoryName(model)!, "deployment.json"));
+        var store = new ProjectStore(_registry, _versions);
+        var project = await store.LoadAsync(source);
+        var node = project.Nodes.Single(n => n.NodeId == "yolo");
+        var parameters = node.Parameters.Deserialize<YoloInferenceOptions>(JsonDefaults.Options)!;
+        await store.SaveAsync(source, project with
+        {
+            Nodes = [project.Nodes[0], node with
+            {
+                Parameters = JsonDefaults.Element(parameters with { ExecutionBackend = YoloExecutionBackends.BuiltInCpu })
+            }]
+        });
+
+        var package = At("native.vspkg");
+        var manifest = await Packages.ExportAsync(source, package, new(true, true));
+        var resource = Assert.Single(manifest.Resources, r => r.Kind == "Model");
+        Assert.True(resource.Included);
+        Assert.Single(resource.Files);
+        Assert.Empty(manifest.MachineRequirements);
+        var imported = await Packages.ImportAsync(package, new(At("native-import")));
+        var restored = (await store.LoadAsync(imported)).Nodes.Single(n => n.NodeId == "yolo")
+            .Parameters.Deserialize<YoloInferenceOptions>(JsonDefaults.Options)!;
+        Assert.Equal(YoloExecutionBackends.BuiltInCpu, restored.ExecutionBackend);
+        Assert.Equal(ProjectPackageStore.HashFile(model), restored.ExpectedModelSha256);
+        Assert.Equal("", restored.PythonExecutable);
     }
     [Theory] [InlineData("../escape.txt")] [InlineData("C:/escape.txt")] [InlineData("\\\\server\\escape")] [InlineData("resources/CON.txt")] [InlineData("resources/name:stream")]
     public async Task UnsafeArchivePathsAreRejectedBeforeWriting(string path)

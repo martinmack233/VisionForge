@@ -97,7 +97,12 @@ public sealed class Phase5AiFixTests
         var settings = new AiServiceSettings { YoloRoot = yolo, PythonPath = Path.Combine(yolo, ".venv/Scripts/python.exe"), DataHome = Path.Combine(files.Root, "data"), TransferRoot = Path.Combine(files.Root, "transfer"), ServiceScript = Path.Combine(repository, "tools/ai_workspace_service/service.py") };
         await using var vm = new AiWorkspaceViewModel(session, client, settings); await vm.ConnectAsync(); vm.TrainingModel = "keep-my-selection.pt";
         await vm.PrepareStarterExampleAsync(false); var projectId = vm.SelectedProject!.Id; Assert.Equal(12, vm.Images.Count); Assert.Equal(4, vm.Classes.Count);
+        vm.SearchText = "does-not-match-the-sample";
+        await vm.RefreshImagesAsync();
+        Assert.Empty(vm.Images);
         await vm.PrepareStarterExampleAsync(false); Assert.Single(vm.Projects); Assert.Equal(projectId, vm.SelectedProject!.Id);
+        Assert.Equal(12, vm.Images.Count);
+        Assert.Empty(vm.SearchText);
         await vm.StartSlicesAsync(true);
         await Until(async () => { await vm.PollAsync(); return vm.CanUsePreparedDataset || vm.Tasks.Any(t => t.Kind == "dataset" && t.Status == "failed"); });
         Assert.True(vm.CanUsePreparedDataset, vm.Error + vm.DataPreparationStatus);

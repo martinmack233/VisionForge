@@ -1,3 +1,5 @@
+using VisionPlatform.Editor.Wpf.Localization;
+
 namespace VisionPlatform.Editor.Wpf.AI;
 
 public sealed partial class AiWorkspaceViewModel
@@ -9,7 +11,9 @@ public sealed partial class AiWorkspaceViewModel
     public AiClassItem? AnnotationClass { get => _annotationClass; set { if (Set(ref _annotationClass, value)) AnnotationEditError = ""; } }
     public bool HasAnnotationImage => SelectedImage is not null && SelectedImage.Id == _loadedImage?.Id && ImageWidth > 0 && ImageHeight > 0;
     public bool HasSelectedAnnotation => HasAnnotationImage && SelectedBox is not null && Boxes.Contains(SelectedBox);
-    public string AnnotationImageDescription => HasAnnotationImage ? $"{SelectedImage!.Name}\n{ImageWidth} × {ImageHeight} 像素 · {Boxes.Count} 个标注" : "尚未选择图片。请在数据集页导入并选择图片。";
+    public string AnnotationImageDescription => HasAnnotationImage
+        ? string.Format(UiText.Current["AiAnnotationImageReadout"], SelectedImage!.Name, ImageWidth, ImageHeight, Boxes.Count)
+        : UiText.Current["AiSelectDatasetImage"];
     public string AnnotationSelectionDescription => HasSelectedAnnotation ? "编辑后点击“应用坐标 / 类别”；未编辑字段保留原始精度。" : "尚未选择标注。请在图像或标注列表中选择，或绘制新标注。";
     private void InitializeAnnotationEditor()
     {

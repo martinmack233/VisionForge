@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "matrix_direction": "base_T_end",
+  "translation_unit": "m",
+  "base_frame": "base",
+  "end_kind": "flange",
+  "end_frame": "flange",
+  "matrix_layout": "row-major 4x4; translation in last column; last row [0,0,0,1]",
+  "samples": [
+    {
+      "image": "photo-01.png",
+      "matrix": [
+        [
+          0.866025403784,
+          -0.5,
+          0,
+          0.41
+        ],
+        [
+          0.5,
+          0.866025403784,
+          0,
+          -0.12
+        ],
+        [
+          0,
+          0,
+          1,
+          0.53
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  ]
+}

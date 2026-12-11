@@ -26,7 +26,7 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
     private void UpdateRoiTools()
     {
         foreach (var button in _roiButtons) button.Visibility = IsRoiEditingEnabled ? Visibility.Visible : Visibility.Collapsed;
-        if (_coordinates is not null) _coordinates.Text = IsRoiEditingEnabled ? "滚轮缩放 · 中键拖动平移 · 选择 ROI 后拖动角点调整，圆点旋转" : "只读预览 · 滚轮缩放 · 拖动平移 · 检测坐标使用原始像素";
+        if (_coordinates is not null) BindInteractionHint();
         if (!IsRoiEditingEnabled) { InteractionMode = ImageInteractionMode.Pan; _dragAction = DragAction.None; _workingRoi = null; }
     }
     public static readonly DependencyProperty SourceImageProperty = DependencyProperty.Register(nameof(SourceImage), typeof(ImageFrame),
@@ -40,6 +40,7 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
     public static readonly DependencyProperty RecognitionOverlaysProperty = DependencyProperty.Register(nameof(RecognitionOverlays), typeof(IReadOnlyList<RecognitionOverlay>),
         typeof(ImageViewportControl), new FrameworkPropertyMetadata(null, (d, _) => ((ImageViewportControl)d)._canvas?.InvalidateVisual()));
     public IReadOnlyList<RecognitionOverlay>? RecognitionOverlays { get => (IReadOnlyList<RecognitionOverlay>?)GetValue(RecognitionOverlaysProperty); set => SetValue(RecognitionOverlaysProperty, value); }
+    internal int RecognitionOverlayLimit { get; set; } = 256;
     public ImageFrame? SourceImage { get => (ImageFrame?)GetValue(SourceImageProperty); set => SetValue(SourceImageProperty, value); }
     public IReadOnlyList<OverlayItem>? Overlays { get => (IReadOnlyList<OverlayItem>?)GetValue(OverlaysProperty); set => SetValue(OverlaysProperty, value); }
     public RotatedRectRoi? EditableRoi { get => (RotatedRectRoi?)GetValue(EditableRoiProperty); set => SetValue(EditableRoiProperty, value); }
@@ -92,8 +93,14 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
     private bool _suspendTileRequests;
     private readonly ImageCanvas _canvas;
     private readonly TextBlock _description, _coordinates;
+    private Point2D? _inspectedPixel;
     private ImageFrame? _frame;
     private BitmapSource? _bitmap;
+    private ImageFrame? _presentedFrame;
+    internal bool StableCameraPreview { get; set; }
+    internal Guid? PresentedFrameId => _presentedFrame?.FrameId;
+    internal ImageFrame? SharePresentedFrame() => _presentedFrame?.Share();
+    internal event Action? PresentationChanged;
     private CancellationTokenSource? _previewCancellation;
     private Task _previewTask = Task.CompletedTask;
     private readonly object _pendingGate = new();
@@ -117,11 +124,11 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var tools = new WrapPanel { Margin = new Thickness(5, 3, 5, 3) };
-        AddButton(tools, "选择", () => { InteractionMode = ImageInteractionMode.Select; UpdateDescription(); });
-        AddButton(tools, "平移", () => { InteractionMode = ImageInteractionMode.Pan; UpdateDescription(); });
-        _roiButtons.Add(AddButton(tools, "矩形 ROI", () => { InteractionMode = ImageInteractionMode.Rectangle; UpdateDescription(); }));
-        _roiButtons.Add(AddButton(tools, "旋转矩形", () => { InteractionMode = ImageInteractionMode.RotatedRectangle; UpdateDescription(); }));
-        AddButton(tools, "适应", FitToWindow);
+        AddButton(tools, "SelectImageRegion", () => { InteractionMode = ImageInteractionMode.Select; UpdateDescription(); });
+        AddButton(tools, "Pan", () => { InteractionMode = ImageInteractionMode.Pan; UpdateDescription(); });
+        _roiButtons.Add(AddButton(tools, "RectangleRoi", () => { InteractionMode = ImageInteractionMode.Rectangle; UpdateDescription(); }));
+        _roiButtons.Add(AddButton(tools, "RotatedRectangle", () => { InteractionMode = ImageInteractionMode.RotatedRectangle; UpdateDescription(); }));
+        AddButton(tools, "Fit", FitToWindow);
         AddButton(tools, "1:1", ShowOneToOne);
         _description = new TextBlock { FontSize = 11, Margin = new Thickness(8, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         _description.SetResourceReference(TextBlock.ForegroundProperty, "StudioMutedForeground");
@@ -135,17 +142,33 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         _canvas.MouseWheel += WheelOnCanvas;
         _canvas.LostMouseCapture += (_, _) => { _dragAction = DragAction.None; _workingRoi = null; _canvas.InvalidateVisual(); };
         _canvas.SizeChanged += (_, _) => { if (_fitMode) ViewTransform.Fit(_canvas.ActualWidth, _canvas.ActualHeight); else RequestVisibleTiles(); _canvas.InvalidateVisual(); UpdateDescription(); };
-        _coordinates = new TextBlock { FontSize = 11, Padding = new Thickness(8, 4, 8, 4), Text = "滚轮缩放 · 中键拖动平移 · 选择 ROI 后拖动角点调整，圆点旋转" };
+        _coordinates = new TextBlock { FontSize = 11, Padding = new Thickness(8, 4, 8, 4) };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(_coordinates, "ImagePixelReadout");
+        BindInteractionHint();
         _coordinates.SetResourceReference(TextBlock.ForegroundProperty, "StudioMutedForeground");
         grid.Children.Add(tools); Grid.SetRow(_canvas, 1); grid.Children.Add(_canvas);
         Grid.SetRow(_coordinates, 2); grid.Children.Add(_coordinates);
         Content = grid;
         Loaded += (_, _) => { if (_fitMode) FitToWindow(); };
+        System.ComponentModel.PropertyChangedEventManager.AddHandler(Localization.UiText.Current,
+            LanguageChanged, nameof(Localization.UiText.Language));
     }
+
+    private void LanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_inspectedPixel is { } pixel) ShowPixel(pixel);
+        else BindInteractionHint();
+        UpdateDescription();
+        _canvas.InvalidateVisual();
+    }
+
+    private void BindInteractionHint() => _coordinates.SetBinding(TextBlock.TextProperty,
+        Localization.UiText.LabelBinding(IsRoiEditingEnabled ? "ImageInteractionHint" : "ReadOnlyImageHint"));
 
     private static Button AddButton(Panel panel, string label, Action action)
     {
-        var button = new Button { Content = label, Padding = new Thickness(7, 3, 7, 3), Margin = new Thickness(1), FontSize = 11 };
+        var button = new Button { Padding = new Thickness(7, 3, 7, 3), Margin = new Thickness(1), FontSize = 11 };
+        button.SetBinding(ContentControl.ContentProperty, Localization.UiText.LabelBinding(label));
         button.Click += (_, _) => action(); panel.Children.Add(button);
         return button;
     }
@@ -165,7 +188,16 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         var generation = ++_generation;
         var next = source?.Share();
         var old = _frame; _frame = next; old?.Dispose();
-        _bitmap = null; _workingRoi = null; _dragAction = DragAction.None;
+        var preserve = StableCameraPreview && next is not null && _presentedFrame is { } shown &&
+            shown.Width == next.Width && shown.Height == next.Height && shown.CoordinateSpace == next.CoordinateSpace;
+        if (!preserve)
+        {
+            _bitmap = null;
+            SetPresentedFrame(null);
+            _inspectedPixel = null;
+            BindInteractionHint();
+        }
+        _workingRoi = null; _dragAction = DragAction.None;
         if (next is null)
         {
             IsPreviewLoading = false; _previewTask = Task.CompletedTask; UpdateDescription(); _canvas.InvalidateVisual(); return;
@@ -194,6 +226,7 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
             var preview = await _cache.GetAsync(retained, ct);
             if (_disposed || ct.IsCancellationRequested || generation != _generation) return;
             _bitmap = preview.Bitmap;
+            SetPresentedFrame(StableCameraPreview ? retained.Share() : null);
             IsPreviewLoading = false;
             UpdateDescription(); _canvas.InvalidateVisual();
         }
@@ -202,8 +235,16 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         catch (Exception ex)
         {
             if (_disposed || generation != _generation) return;
-            IsPreviewLoading = false; _description.Text = "预览失败：" + ex.Message; PreviewError?.Invoke(ex.Message);
+            IsPreviewLoading = false; _description.Text = Localization.UiText.Get("预览失败：" + ex.Message); PreviewError?.Invoke(ex.Message);
         }
+    }
+    private void SetPresentedFrame(ImageFrame? next)
+    {
+        var old = _presentedFrame;
+        if (old is null && next is null) return;
+        _presentedFrame = next;
+        old?.Dispose();
+        PresentationChanged?.Invoke();
     }
     public Task WaitForPreviewAsync() => _previewTask;
     public Task WaitForTilesAsync() => _tileTask;
@@ -242,7 +283,7 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
     public void ClearPreviewCache()
     {
         _previewCancellation?.Cancel(); _tileCancellation?.Cancel(); ++_tileGeneration;
-        _bitmap = null; _visibleRequests = []; _cache.Clear(); _tiles.Clear(); IsTileLoading = false; IsPreviewLoading = false;
+        _bitmap = null; SetPresentedFrame(null); _visibleRequests = []; _cache.Clear(); _tiles.Clear(); IsTileLoading = false; IsPreviewLoading = false;
         _canvas.InvalidateVisual(); UpdateDescription();
     }
 
@@ -308,18 +349,19 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         catch (Exception ex)
         {
             if (_disposed || generation != _tileGeneration) return;
-            IsTileLoading = false; _description.Text = "瓦片失败：" + ex.Message; PreviewError?.Invoke(ex.Message);
+            IsTileLoading = false; _description.Text = Localization.UiText.Get("瓦片失败：" + ex.Message); PreviewError?.Invoke(ex.Message);
         }
     }
 
     private void UpdateDescription()
     {
         if (_description is null) return;
-        if (_frame is null) { _description.Text = "尚未导入图像"; return; }
-        var sampling = IsTileLoading ? " · 视口瓦片加载中（背景为预览）" : IsNativeResolutionReady ? " · L0 原始像素瓦片"
-            : _visibleRequests.Length > 0 ? $" · L{CurrentPyramidLevel} 瓦片" : " · 缩略预览";
+        var text = Localization.UiText.Current;
+        if (_frame is null) { _description.Text = text["NoImage"]; return; }
+        var sampling = IsTileLoading ? text["SourceViewportTileLoading"] : IsNativeResolutionReady ? text["SourceViewportNative"]
+            : _visibleRequests.Length > 0 ? string.Format(text["SourceViewportPyramid"], CurrentPyramidLevel) : text["SourceViewportOverview"];
         _description.Text = $"{_frame.Width}×{_frame.Height} {_frame.PixelFormat} · {ViewTransform.Zoom:P1}" +
-            (IsPreviewLoading ? " · 后台生成预览…" : sampling);
+            (IsPreviewLoading ? text["SourceViewportPreparing"] : sampling);
     }
     private Point2D ClampPoint(Point2D point)
     {
@@ -388,7 +430,7 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         if (action is DragAction.Create or DragAction.Move or DragAction.Resize or DragAction.Rotate && proposal is not null)
         {
             try { RoiChanged?.Invoke(proposal); InteractionMode = ImageInteractionMode.Select; }
-            catch (Exception ex) { _description.Text = "ROI 未应用：" + ex.Message; PreviewError?.Invoke(ex.Message); }
+            catch (Exception ex) { _description.Text = Localization.UiText.Get("ROI 未应用：" + ex.Message); PreviewError?.Invoke(ex.Message); }
         }
         _canvas.InvalidateVisual(); e.Handled = true;
     }
@@ -399,20 +441,24 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         _canvas.InvalidateVisual(); UpdateDescription(); e.Handled = true;
     }
 
-    private void ShowPixel(Point2D point)
+    internal void ShowPixel(Point2D point)
     {
-        var image = _frame!;
+        if ((_presentedFrame ?? _frame) is not { } image) return;
         var x = (int)Math.Floor(point.X - image.CoordinateSpace.OriginX); var y = (int)Math.Floor(point.Y - image.CoordinateSpace.OriginY);
         if ((uint)x >= (uint)image.Width || (uint)y >= (uint)image.Height) return;
+        _inspectedPixel = point;
         using var pixels = image.Lease(); var row = pixels.GetRowSpan(y);
         var value = image.PixelFormat switch
         {
             VisionPlatform.Contracts.Images.PixelFormat.RGB8 => $"RGB=({row[x * 3]},{row[x * 3 + 1]},{row[x * 3 + 2]})",
             VisionPlatform.Contracts.Images.PixelFormat.BGR8 => $"BGR=({row[x * 3]},{row[x * 3 + 1]},{row[x * 3 + 2]})",
-            VisionPlatform.Contracts.Images.PixelFormat.BayerRG8 or VisionPlatform.Contracts.Images.PixelFormat.BayerGB8 => $"RAW={row[x]}（原始 Bayer）",
-            _ => $"灰度={row[x]}"
+            VisionPlatform.Contracts.Images.PixelFormat.BayerRG8 or VisionPlatform.Contracts.Images.PixelFormat.BayerGB8 =>
+                string.Format(Localization.UiText.Current["BayerPixelValue"], row[x]),
+            _ => string.Format(Localization.UiText.Current["GrayPixelValue"], row[x])
         };
-        _coordinates.Text = $"原图 X={image.CoordinateSpace.OriginX + x:F0}, Y={image.CoordinateSpace.OriginY + y:F0} · {value} · 显示缓存 {DisplayCacheBytes / 1048576.0:F1}/{MaxDisplayCacheBytes / 1048576} MiB";
+        _coordinates.Text = string.Format(Localization.UiText.Current["SourcePixelReadout"],
+            image.CoordinateSpace.OriginX + x, image.CoordinateSpace.OriginY + y, value,
+            DisplayCacheBytes / 1048576.0, MaxDisplayCacheBytes / 1048576);
     }
     private Point RotationHandle(RotatedRectRoi roi)
     {
@@ -426,15 +472,17 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         drawing.DrawRectangle(Palette("StudioImageCanvas"), null, new Rect(size));
         if (_frame is null)
         {
-            DrawText(drawing, "导入图像或运行节点以查看结果", new(24, 24), Palette("StudioMutedForeground")); return;
+            DrawText(drawing, Localization.UiText.Current["ImageEmptyCanvas"], new(24, 24), Palette("StudioMutedForeground")); return;
         }
         if (_bitmap is not null)
             drawing.DrawImage(_bitmap, new Rect(ViewTransform.PanX, ViewTransform.PanY, _frame.Width * ViewTransform.Zoom, _frame.Height * ViewTransform.Zoom));
-        else DrawText(drawing, IsPreviewLoading ? "正在后台生成图像预览…" : "无可用预览", new(24, 24), Palette("StudioMutedForeground"));
-        foreach (var request in _visibleRequests)
-            if (_tiles.TryGet(_frame, request.Region, request.Level, out var tile))
-                drawing.DrawImage(tile!.Bitmap, new Rect(ViewTransform.ToScreen(new(request.Region.X, request.Region.Y)),
-                    new Size(request.Region.Width * ViewTransform.Zoom, request.Region.Height * ViewTransform.Zoom)));
+        else DrawText(drawing, Localization.UiText.Current[IsPreviewLoading ? "ImagePreviewLoading" : "ImagePreviewUnavailable"],
+            new(24, 24), Palette("StudioMutedForeground"));
+        if (!StableCameraPreview || _presentedFrame?.FrameId == _frame.FrameId)
+            foreach (var request in _visibleRequests)
+                if (_tiles.TryGet(_frame, request.Region, request.Level, out var tile))
+                    drawing.DrawImage(tile!.Bitmap, new Rect(ViewTransform.ToScreen(new(request.Region.X, request.Region.Y)),
+                        new Size(request.Region.Width * ViewTransform.Zoom, request.Region.Height * ViewTransform.Zoom)));
         if (Overlays is { } overlays)
         {
             foreach (var overlay in overlays)
@@ -467,7 +515,7 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
     {
         if (_frame is null || RecognitionOverlays is null) return;
         var brush = Palette("StudioPrimary"); var pen = new Pen(brush, 1.5); var budget = 8192;
-        foreach (var overlay in RecognitionOverlays.Take(256))
+        foreach (var overlay in RecognitionOverlays.Take(RecognitionOverlayLimit))
         {
             if (budget <= 0) break;
             if (overlay.CoordinateSpaceId != _frame.CoordinateSpace.Id || overlay.Points is null) continue;
@@ -524,7 +572,8 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         using (var builder = geometry.Open()) { builder.BeginFigure(points[0], false, true); builder.PolyLineTo(points.Skip(1).ToArray(), true, true); }
         geometry.Freeze(); var pen = new Pen(color, 1.5); if (invalid) pen.DashStyle = DashStyles.Dash;
         drawing.DrawGeometry(null, pen, geometry);
-        DrawText(drawing, invalid ? label + "（失效）" : label, new(points[0].X + 4, points[0].Y - 17), color);
+        DrawText(drawing, invalid ? string.Format(Localization.UiText.Current["InvalidOverlay"], label) : label,
+            new(points[0].X + 4, points[0].Y - 17), color);
     }
     private void DrawText(DrawingContext drawing, string text, Point point, Brush brush)
     {
@@ -536,11 +585,13 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; ++_generation; _previewCancellation?.Cancel(); _previewCancellation?.Dispose(); _previewCancellation = null;
+        _disposed = true;
+        System.ComponentModel.PropertyChangedEventManager.RemoveHandler(Localization.UiText.Current, LanguageChanged, nameof(Localization.UiText.Language));
+        ++_generation; _previewCancellation?.Cancel(); _previewCancellation?.Dispose(); _previewCancellation = null;
         ++_tileGeneration; _tileCancellation?.Cancel(); _tileCancellation?.Dispose(); _tileCancellation = null;
         ViewTransform.Changed -= ViewChanged; _visibleRequests = []; VisibleImageRegion = null; IsTileLoading = false;
         IsPreviewLoading = false;
-        _frame?.Dispose(); _frame = null; _bitmap = null; _cache.Dispose(); _tiles.Dispose();
+        _frame?.Dispose(); _frame = null; _bitmap = null; SetPresentedFrame(null); _cache.Dispose(); _tiles.Dispose();
         _canvas.ReleaseMouseCapture(); _canvas.InvalidateVisual();
     }
     private sealed class ImageCanvas(ImageViewportControl owner) : FrameworkElement

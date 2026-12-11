@@ -1,8 +1,8 @@
 using System.Text.Json;
-using VisionPlatform.Contracts.Geometry;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Editor.Core.Models;
 using VisionPlatform.Editor.Core.Persistence;
+using VisionPlatform.Plugins.Builtin;
 using VisionPlatform.Runtime.Projects;
 
 namespace VisionPlatform.Editor.Core.Session;
@@ -10,7 +10,7 @@ namespace VisionPlatform.Editor.Core.Session;
 /// <summary>Configuration only: never contains execution values, native buffers or device sessions.</summary>
 public sealed record EditorClipboard(Guid ProjectId, string ResourceRoot,
     IReadOnlyList<NodeSpecification> Nodes, IReadOnlyList<NodeConnection> Connections,
-    IReadOnlyList<EditorNodeLayout> Locations, IReadOnlyList<RotatedRectRoi> Roi,
+    IReadOnlyList<EditorNodeLayout> Locations,
     IReadOnlyList<TemplateResourceReference> Templates, IReadOnlyDictionary<string, string> Algorithms);
 
 public sealed partial class EditorSession
@@ -18,6 +18,7 @@ public sealed partial class EditorSession
     private sealed record EditSnapshot(ProjectDocument Document, EditorNodeLayout[] Layout, string Root, string? InspectionId);
     private readonly List<(string Name, EditSnapshot State)> _undo = [], _redo = [];
     private EditSnapshot? _editStart;
+    private EditSnapshot _savedState;
     private string _editName = "编辑";
     private int _editDepth;
     private bool _restoringHistory;
@@ -38,12 +39,31 @@ public sealed partial class EditorSession
         public void Dispose() { var session = Interlocked.Exchange(ref _owner, null); session?.EndEdit(); }
     }
     private EditSnapshot CaptureEdit() => new(SnapshotProject(), Nodes.Select(n => new EditorNodeLayout(n.NodeId, n.X, n.Y)).ToArray(), ResourceRoot, SelectedNode?.NodeId);
-    private static string EditKey(EditSnapshot state) => JsonSerializer.Serialize(new { state.Document, state.Layout }, JsonDefaults.Options);
+    private static bool SamePersistedContent(EditSnapshot left, EditSnapshot right) =>
+        left.Layout.SequenceEqual(right.Layout) &&
+        JsonElement.DeepEquals(
+            JsonSerializer.SerializeToElement(left.Document with { ProjectName = "" }, JsonDefaults.Options),
+            JsonSerializer.SerializeToElement(right.Document with { ProjectName = "" }, JsonDefaults.Options));
+
+    private void MarkSavedState()
+    {
+        _savedState = CaptureEdit();
+        _savedProjectName = ProjectName;
+        _hasChanges = false;
+        Notify(nameof(HasChanges));
+    }
+
+    // The name has a separate saved baseline because project management can persist only the name.
+    private void RefreshChanges(EditSnapshot current) =>
+        Set(ref _hasChanges, !SamePersistedContent(_savedState, current), nameof(HasChanges));
     private void EndEdit()
     {
         if (_editDepth <= 0 || --_editDepth != 0) return;
         var before = _editStart; _editStart = null;
-        if (_disposed || before is null || EditKey(before) == EditKey(CaptureEdit())) return;
+        if (_disposed || before is null) return;
+        var current = CaptureEdit();
+        RefreshChanges(current);
+        if (SamePersistedContent(before, current)) return;
         _undo.Add((_editName, before)); if (_undo.Count > HistoryLimit) _undo.RemoveAt(0);
         _redo.Clear(); NotifyHistory();
     }
@@ -60,11 +80,12 @@ public sealed partial class EditorSession
         try
         {
             Cancel();
-            var snapshot = Rebase(entry.State.Document, entry.State.Root, ResourceRoot);
+            var snapshot = ProjectResourcePaths.Rebase(entry.State.Document, entry.State.Root, ResourceRoot)
+                with { ProjectName = ProjectName };
             var currentSources = JsonSerializer.Serialize(Nodes.Where(n => n.TypeId is "ImageInput" or "VirtualCamera" or "CameraInput").Select(n => n.Specification), JsonDefaults.Options);
             var restoredSources = JsonSerializer.Serialize(snapshot.Nodes.Where(n => n.NodeTypeId is "ImageInput" or "VirtualCamera" or "CameraInput"), JsonDefaults.Options);
             if (currentSources != restoredSources) ReleaseSource();
-            _document = snapshot; _projectName = snapshot.ProjectName;
+            _document = snapshot;
             ReplaceGraph(snapshot, new(1, snapshot.ProjectId, entry.State.Layout));
             SelectedNode = Nodes.FirstOrDefault(n => n.NodeId == entry.State.InspectionId) ?? Nodes.FirstOrDefault();
             SetEditedRoi(snapshot.ROI.FirstOrDefault());
@@ -98,13 +119,16 @@ public sealed partial class EditorSession
         if (selected.Any(n => !Nodes.Contains(n))) throw new ArgumentException("复制对象不属于当前工程。");
         var ids = selected.Select(n => n.NodeId).ToHashSet(StringComparer.Ordinal);
         var specs = selected.Select(n => n.Specification with { Parameters = n.Parameters.Clone() }).ToArray();
-        var templatePaths = specs.Where(n => n.NodeTypeId == "TemplateMatching")
-            .Select(n => n.Parameters.TryGetProperty("TemplatePath", out var p) ? p.GetString() : null).Where(p => p is not null).ToHashSet();
+        var matchers = specs.Where(n => n.NodeTypeId == "TemplateMatching").ToArray();
+        var matchingIds = matchers.Select(n => n.NodeId).ToHashSet(StringComparer.Ordinal);
+        var settings = matchers.Select(n => n.Parameters.Deserialize<TemplateMatchingParameters>(JsonDefaults.Options)!).ToArray();
+        var templatePaths = settings.Select(p => p.TemplatePath).ToHashSet(StringComparer.Ordinal);
+        var algorithmIds = settings.Select(p => p.AlgorithmId).ToHashSet(StringComparer.Ordinal);
         return new(_document.ProjectId, ResourceRoot, specs,
             Connections.Where(c => ids.Contains(c.Source.Node.NodeId) && ids.Contains(c.Target.Node.NodeId)).Select(c => c.ToContract()).ToArray(),
-            selected.Select(n => new EditorNodeLayout(n.NodeId, n.X, n.Y)).ToArray(), _document.ROI.ToArray(),
-            _document.TemplateResources.Where(r => ids.Contains(r.ResourceId) || templatePaths.Contains(r.Path)).ToArray(),
-            new Dictionary<string, string>(_document.AlgorithmVersion, StringComparer.Ordinal));
+            selected.Select(n => new EditorNodeLayout(n.NodeId, n.X, n.Y)).ToArray(),
+            _document.TemplateResources.Where(r => matchingIds.Contains(r.ResourceId) || templatePaths.Contains(r.Path)).ToArray(),
+            _document.AlgorithmVersion.Where(pair => algorithmIds.Contains(pair.Key)).ToDictionary(StringComparer.Ordinal));
     }
     public IReadOnlyList<EditorNode> PasteNodes(EditorClipboard clipboard, double offsetX = 40, double offsetY = 40)
     {
@@ -135,9 +159,7 @@ public sealed partial class EditorSession
             var resource = template with { ResourceId = ids.GetValueOrDefault(template.ResourceId) ?? template.ResourceId };
             if (!_document.TemplateResources.Any(r => r.ResourceId == resource.ResourceId)) _document.TemplateResources.Add(resource);
         }
-        if (crossProject)
-            foreach (var roi in clipboard.Roi) if (!_document.ROI.Contains(roi)) _document.ROI.Add(roi);
-        foreach (var pair in clipboard.Algorithms) _document.AlgorithmVersion[pair.Key] = pair.Value;
+        foreach (var pair in clipboard.Algorithms) _document.AlgorithmVersion.TryAdd(pair.Key, pair.Value);
         SelectedNode = pasted.First(); Invalidate("配置节点已粘贴；新 ID 和内部连线已生成，未复制执行结果、图像缓冲或设备连接。");
         return pasted;
     }

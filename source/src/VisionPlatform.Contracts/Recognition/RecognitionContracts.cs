@@ -23,6 +23,12 @@ public sealed record CodeReadResult(bool Success, IReadOnlyList<CodeReading> Cod
     public string Text => Codes.FirstOrDefault()?.Text ?? "";
     public string Format => Codes.FirstOrDefault()?.Format ?? "";
 }
+public static class YoloExecutionBackends
+{
+    public const string ExternalCpu = "onnx-cpu";
+    public const string BuiltInCpu = "onnx-native-cpu";
+}
+
 public sealed record YoloDetection(int ClassId, string Label, double Confidence, RectRoi Bounds);
 public sealed record YoloInferenceResult(bool Success, IReadOnlyList<YoloDetection> Detections,
     string CoordinateSpaceId, TimeSpan ExecutionTime, IReadOnlyList<RecognitionOverlay> Overlays,

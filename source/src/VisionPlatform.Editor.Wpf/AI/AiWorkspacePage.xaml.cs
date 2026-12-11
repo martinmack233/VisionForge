@@ -6,6 +6,7 @@ using System.Windows.Input;
 using Microsoft.Win32;
 using VisionPlatform.AI;
 using VisionPlatform.Editor.Core.Session;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.AI;
 
@@ -16,9 +17,10 @@ public partial class AiWorkspacePage : UserControl, IAsyncDisposable
     public AiWorkspacePage(IEditorSession session, IAiWorkspaceClient client, AiServiceSettings settings)
     {
         ViewModel = new(session, client, settings); InitializeComponent(); DataContext = ViewModel;
-        // Keep a usable image/annotation surface at small windows and large text scales.
-        // The outer page scrolls when necessary instead of compressing the image area to zero.
-        SizeChanged += (_, args) => AiPageBody.Height = Math.Max(720, args.NewSize.Height - 32);
+        // Bound the tabs for gallery virtualization. Expanded guides grow the
+        // outer scroll area once the tabs reach their minimum usable height.
+        foreach (var element in new FrameworkElement[] { AiPageScroll, AiHeader, AiControls, AiFooter })
+            element.SizeChanged += (_, _) => FitTabs();
         AnnotationCanvas.EditStarted += ViewModel.BeginAnnotationEdit;
         AnnotationCanvas.Edited += ViewModel.AnnotationEdited;
         AnnotationCanvas.UndoRequested += ViewModel.UndoAnnotation;
@@ -36,7 +38,22 @@ public partial class AiWorkspacePage : UserControl, IAsyncDisposable
             target.BringIntoView(); target.Focus(); if (target is TextBox box) box.SelectAll();
         }), System.Windows.Threading.DispatcherPriority.Loaded);
         ViewModel.TestPageRequested += () => AiTabs.SelectedIndex = 4;
+        ViewModel.StarterProjectReady += () =>
+        {
+            AiTabs.SelectedIndex = 0;
+            StarterGuide.IsExpanded = false;
+            AiPageScroll.ScrollToTop();
+        };
         ViewModel.TrainingPageRequested += () => { AiTabs.SelectedIndex = 3; Dispatcher.BeginInvoke(new Action(() => TrainingDatasetInput.BringIntoView()), System.Windows.Threading.DispatcherPriority.Loaded); };
+    }
+    private void FitTabs()
+    {
+        static double HeightWithMargin(FrameworkElement element) =>
+            element.ActualHeight + element.Margin.Top + element.Margin.Bottom;
+        var available = AiPageScroll.ActualHeight - AiPageBody.Margin.Top - AiPageBody.Margin.Bottom
+            - HeightWithMargin(AiHeader) - HeightWithMargin(AiControls) - HeightWithMargin(AiFooter);
+        var height = Math.Max(AiTabs.MinHeight, Math.Floor(available));
+        if (AiTabs.Height != height) AiTabs.Height = height;
     }
     public Task InitializeAsync() => ViewModel.InitializeAsync();
     public Task<bool> PrepareCloseAsync(Func<string, Task<AiCloseChoice>> confirm) => ViewModel.PrepareCloseAsync(confirm);
@@ -56,18 +73,18 @@ public partial class AiWorkspacePage : UserControl, IAsyncDisposable
     }
     private void LinkProject_Click(object sender, RoutedEventArgs e) => Run(ViewModel.LinkProjectToInspectionAsync);
     private void ChooseYoloRoot_Click(object sender, RoutedEventArgs e) => ChooseFolder(path => { ViewModel.YoloRoot = path; ViewModel.PythonPath = Path.Combine(path, ".venv", "Scripts", "python.exe"); });
-    private void ChoosePython_Click(object sender, RoutedEventArgs e) => ChooseFile("Python 解释器 (*.exe)|*.exe", path => ViewModel.PythonPath = path);
+    private void ChoosePython_Click(object sender, RoutedEventArgs e) => ChooseFile(UiText.Current["AiPythonPickerFilter"], path => ViewModel.PythonPath = path);
     private void ChooseDataHome_Click(object sender, RoutedEventArgs e) => ChooseFolder(path => ViewModel.DataHome = path);
     private void ChooseFolder(Action<string> accept)
-    { var dialog = new OpenFolderDialog { Title = "选择文件夹", Multiselect = false }; if (dialog.ShowDialog(Owner) == true) { accept(dialog.FolderName); RefreshEditableBindings(); } }
+    { var dialog = new OpenFolderDialog { Title = UiText.Current["AiFolderPicker"], Multiselect = false }; if (dialog.ShowDialog(Owner) == true) { accept(dialog.FolderName); RefreshEditableBindings(); } }
     private void ChooseFile(string filter, Action<string> accept)
     { var dialog = new OpenFileDialog { Filter = filter, CheckFileExists = true }; if (dialog.ShowDialog(Owner) == true) { accept(Path.GetFullPath(dialog.FileName)); RefreshEditableBindings(); } }
     private void RefreshEditableBindings() { var context = DataContext; DataContext = null; DataContext = context; }
     private void ImportFiles_Click(object sender, RoutedEventArgs e)
     { var dialog = ImageDialog(true); if (dialog.ShowDialog(Owner) == true) Run(() => ViewModel.ImportAsync(dialog.FileNames, false)); }
     private void ImportFolder_Click(object sender, RoutedEventArgs e)
-    { var dialog = new OpenFolderDialog { Title = "选择导入图片文件夹" }; if (dialog.ShowDialog(Owner) == true) Run(() => ViewModel.ImportAsync([dialog.FolderName], RecursiveImport.IsChecked == true)); }
-    private static OpenFileDialog ImageDialog(bool multi) => new() { Title = "选择原始图片", Multiselect = multi, Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff|所有文件|*.*" };
+    { var dialog = new OpenFolderDialog { Title = UiText.Current["AiImportFolderPicker"] }; if (dialog.ShowDialog(Owner) == true) Run(() => ViewModel.ImportAsync([dialog.FolderName], RecursiveImport.IsChecked == true)); }
+    private static OpenFileDialog ImageDialog(bool multi) => new() { Title = UiText.Current["AiImagePicker"], Multiselect = multi, Filter = UiText.Current["ImageFileFilter"] };
     private AiImageItem[] GallerySelection() => ImageGallery.SelectedItems.Cast<AiImageItem>().ToArray();
     private void ImageSelection_Changed(object sender, SelectionChangedEventArgs e)
     { if (ImageGallery.SelectedItem is AiImageItem image) ViewModel.SelectedImage = image; }
@@ -103,14 +120,14 @@ public partial class AiWorkspacePage : UserControl, IAsyncDisposable
     private void ImportLabels_Click(object sender, RoutedEventArgs e) => ChooseFolder(path => Run(() => ViewModel.TransferLabelsAsync(path, true)));
     private void ExportLabels_Click(object sender, RoutedEventArgs e) => ChooseFolder(path => Run(() => ViewModel.TransferLabelsAsync(path, false)));
     private void Analyze_Click(object sender, RoutedEventArgs e) => Run(() => ViewModel.AnalyzeAsync());
-    private void ChooseTrainingDataset_Click(object sender, RoutedEventArgs e) => ChooseFile("YOLO 数据集 (*.yaml;*.yml)|*.yaml;*.yml", path => ViewModel.TrainingDataset = path);
-    private void ChooseTrainingModel_Click(object sender, RoutedEventArgs e) => ChooseFile("PyTorch 权重 (*.pt)|*.pt", path => ViewModel.TrainingModel = path);
+    private void ChooseTrainingDataset_Click(object sender, RoutedEventArgs e) => ChooseFile(UiText.Current["AiDatasetPickerFilter"], path => ViewModel.TrainingDataset = path);
+    private void ChooseTrainingModel_Click(object sender, RoutedEventArgs e) => ChooseFile(UiText.Current["AiWeightsPickerFilter"], path => ViewModel.TrainingModel = path);
     private void Train_Click(object sender, RoutedEventArgs e) => Run(() => ViewModel.StartTrainingAsync(false));
     private void StopTraining_Click(object sender, RoutedEventArgs e) => Run(ViewModel.StopTrainingAsync);
     private void ResumeTraining_Click(object sender, RoutedEventArgs e) => Run(() => ViewModel.StartTrainingAsync(true));
     private void ChooseTestModel_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Title = "选择已有检测模型", Filter = "检测模型 (*.pt;*.onnx)|*.pt;*.onnx", CheckFileExists = true,
+        var dialog = new OpenFileDialog { Title = UiText.Current["AiModelPicker"], Filter = UiText.Current["AiModelPickerFilter"], CheckFileExists = true,
             InitialDirectory = ViewModel.ModelBrowseDirectory, ClientGuid = new Guid("caef8179-d4c1-435d-985f-07d69ab56ce1") };
         if (dialog.ShowDialog(Owner) == true) Run(async () => { ViewModel.TestModelPath = Path.GetFullPath(dialog.FileName); ViewModel.TestBackend = Path.GetExtension(dialog.FileName).Equals(".onnx", StringComparison.OrdinalIgnoreCase) ? "onnx" : "pt"; await ViewModel.InspectTestModelAsync(); });
     }

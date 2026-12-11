@@ -1,0 +1,79 @@
+{
+  "SchemaVersion": 1,
+  "Model": "opencv-pinhole-k1-k2-p1-p2-k3",
+  "Width": 960,
+  "Height": 720,
+  "Fx": 739.384049660012,
+  "Fy": 758.7495458403502,
+  "Cx": 482.14646666221097,
+  "Cy": 360.09785025590185,
+  "Distortion": [
+    0.10604012384346743,
+    -0.10457164331519139,
+    0.0012124106689759882,
+    0.0019067067473810806,
+    0.14048374217478912
+  ],
+  "Conditions": {
+    "Camera": "Synthetic area camera",
+    "Lens": "Synthetic fixed lens",
+    "CaptureNotes": "Nine rendered views at 960\u00D7720, 10 mm square"
+  },
+  "ReprojectionRmsPixels": 0.1909214219286476,
+  "Reviews": [
+    {
+      "Sample": "board-01.png",
+      "Included": true,
+      "Reason": "",
+      "ReprojectionRmsPixels": 0.09010272627560764
+    },
+    {
+      "Sample": "board-02.png",
+      "Included": true,
+      "Reason": "",
+      "ReprojectionRmsPixels": 0.3005691573152887
+    },
+    {
+      "Sample": "board-03.png",
+      "Included": true,
+      "Reason": "",
+      "ReprojectionRmsPixels": 0.12699876177955283
+    },
+    {
+      "Sample": "board-04.png",
+      "Included": true,
+      "Reason": "",
+      "ReprojectionRmsPixels": 0.20680493062782068
+    },
+    {
+      "Sample": "board-05.png",
+      "Included": true,
+      "Reason": "",
+      "ReprojectionRmsPixels": 0.11511145644948338
+    },
+    {
+      "Sample": "board-06.png",
+      "Included": true,
+      "Reason": "",
+      "ReprojectionRmsPixels": 0.23578920519847438
+    },
+    {
+      "Sample": "board-07.png",
+      "Included": true,
+      "Reason": "",
+      "ReprojectionRmsPixels": 0.1717597406849935
+    },
+    {
+      "Sample": "board-08.png",
+      "Included": true,
+      "Reason": "",
+      "ReprojectionRmsPixels": 0.23790340323726342
+    },
+    {
+      "Sample": "board-09.png",
+      "Included": true,
+      "Reason": "",
+      "ReprojectionRmsPixels": 0.12552408249737917
+    }
+  ]
+}

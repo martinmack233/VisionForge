@@ -8,22 +8,56 @@ using VisionPlatform.Algorithms.Results;
 using VisionPlatform.Algorithms.Measurement;
 using VisionPlatform.Algorithms.Recognition;
 using VisionPlatform.Algorithms.AI;
+using VisionPlatform.Algorithms.CameraCalibration;
 using VisionPlatform.Communication.Serial;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Plugins.Builtin;
+using VisionPlatform.Runtime.Graph;
 
 namespace VisionPlatform.Editor.Core.Catalog;
 
 public sealed record NodeAuthoringDefinition(string TypeId, string DisplayName, string Category,
-    Type ParameterType, JsonElement DefaultParameters);
+    Type ParameterType, JsonElement DefaultParameters)
+{
+    public string? EnglishDisplayName { get; init; }
+    public IReadOnlyList<string> SearchAliases { get; init; } = [];
+    public IReadOnlyList<NodeSearchOperation> SearchOperations { get; init; } = [];
+}
+
+/// <summary>An actual selectable parameter value and its common search terms.</summary>
+public sealed record NodeSearchOperation(string ParameterPath, string Value, params string[] Aliases);
 
 /// <summary>Editor-only metadata. Runtime registration and serialization contracts stay unchanged.</summary>
-public sealed class NodeAuthoringCatalog
+public sealed partial class NodeAuthoringCatalog
 {
     private readonly Dictionary<string, NodeAuthoringDefinition> _items = new(StringComparer.Ordinal);
-    public IReadOnlyList<NodeAuthoringDefinition> Items => _items.Values.ToArray();
-    public NodeAuthoringCatalog()
+    private readonly NodeRegistry? _registry;
+    private event EventHandler? CatalogChanged;
+    public event EventHandler? Changed
     {
+        add { CatalogChanged += value; if (_registry is not null) _registry.Changed += value; }
+        remove { CatalogChanged -= value; if (_registry is not null) _registry.Changed -= value; }
+    }
+    public IReadOnlyList<NodeAuthoringDefinition> Items => _items.Keys
+        .Concat((_registry?.RegisteredTypeIds ?? []).Where(id => !_items.ContainsKey(id))).Select(Get).ToArray();
+    public NodeAuthoringCatalog() : this(null) { }
+    public NodeAuthoringCatalog(NodeRegistry? registry)
+    {
+        _registry = registry;
+        Register<LoadColorCalibrationOptions>("LoadColorCalibration", "加载颜色校准", "颜色与相机标定");
+        Register<ColorCorrectionOptions>("ColorCorrection", "颜色校正", "颜色与相机标定");
+        Register<BoardDetectionOptions>("DetectCalibrationBoard", "标定板检测", "颜色与相机标定");
+        Register<CameraCalibrationResourceOptions>("LoadCameraCalibration", "加载相机标定", "颜色与相机标定");
+        Register<EyeToHandResourceOptions>("LoadEyeToHandCalibration", "加载相机外参", "颜色与相机标定");
+        Register<FrameRobotPoseOptions>("LoadFrameRobotPose", "按照片读取实际位姿", "颜色与相机标定");
+        Register<CameraPointToBaseOptions>("CameraPointToBase", "相机三维点转基座", "颜色与相机标定");
+        Register<PixelToBasePlaneOptions>("PixelToBasePlane", "像素投影到基座工作平面", "颜色与相机标定");
+        Register<CameraUndistortionOptions>("UndistortImage", "图像去畸变", "颜色与相机标定");
+        Register<CameraPointUndistortionOptions>("UndistortPoints", "点集去畸变", "颜色与相机标定");
+        Register<Ros2SessionParameters>("Ros2ReadState", "ROS 2 读取机械臂状态", "机器人");
+        Register<Ros2WaitParameters>("Ros2WaitState", "ROS 2 等待机械臂状态", "机器人");
+        Register<Ros2CandidateParameters>("Ros2SimulationCandidate", "ROS 2 发布仿真候选", "机器人");
+        Register<Ros2DisconnectParameters>("Ros2Disconnect", "ROS 2 断开机械臂会话", "机器人");
         Register<TcpCommunicationOptions>("TcpCommunication", "TCP通信（统一入口）", "通信");
         Register<ModbusCommunicationOptions>("ModbusCommunication", "Modbus通信", "通信");
         Register<ModbusDecodeOptions>("ModbusDecode", "Modbus寄存器解码", "通信");
@@ -79,12 +113,15 @@ public sealed class NodeAuthoringCatalog
         Register<VisionPlatform.Contracts.Collections.CollectionDisplayOptions>("CollectionDisplay", "集合结果显示", "集合与子流程");
         Register<VirtualCameraParameters>("VirtualCamera", "虚拟相机采集", "图像输入");
         Register<CameraInputParameters>("CameraInput", "工业相机采集", "图像输入");
-        Register<ImageInputParameters>("ImageInput", "图像输入", "图像输入");
+        Register<ImageInputParameters>("ImageInput", "图像输入", "图像输入", "读取图像", "Read image");
+        Register<GenerateImageOptions>("GenerateImage", "生成图像", "图像输入");
+        Register<SaveImageOptions>("SaveImage", "保存图像", "数据与文件");
+        Register<GenerateExcelOptions>("GenerateExcel", "生成 Excel", "数据与文件", "生成Excel", "导出 Excel");
         Register<PixelFormatConvertParameters>("PixelFormatConvert", "像素格式转换", "图像预处理");
-        Register<GaussianBlurParameters>("GaussianBlur", "高斯滤波", "图像预处理");
-        Register<MedianBlurOptions>("MedianBlur", "中值滤波", "图像预处理");
-        Register<ThresholdOptions>("Threshold", "固定阈值分割", "图像分割");
-        Register<MorphologyOptions>("Morphology", "形态学处理", "图像预处理");
+        Register<GaussianBlurParameters>("GaussianBlur", "高斯滤波", "图像预处理", "高斯", "高斯模糊", "高滤", "Gaussian", "Gaussian filter");
+        Register<MedianBlurOptions>("MedianBlur", "中值滤波", "图像预处理", "中值", "中值模糊", "Median", "Median filter");
+        Register<ThresholdOptions>("Threshold", "固定阈值分割", "图像分割", "二值化", "binarize", "binarization", "binary threshold");
+        Register<MorphologyOptions>("Morphology", "形态学处理", "图像预处理", "形态学", "morph", "开闭运算");
         Register<CropImageOptions>("CropImage", "图像裁切", "图像变换");
         Register<RotatedCropOptions>("RotatedCrop", "旋转裁切", "图像变换");
         Register<TemplateMatchingParameters>("TemplateMatching", "模板匹配", "模板匹配");
@@ -134,9 +171,32 @@ public sealed class NodeAuthoringCatalog
         Register<CircleFitOptions>("CircleFit", "圆形拟合", "几何测量");
         Register<DistanceMeasureOptions>("DistanceMeasure", "距离测量", "几何测量");
         Register<AngleMeasureOptions>("AngleMeasure", "夹角测量", "几何测量");
+        AddSearchOperations();
     }
-    public void Register<T>(string typeId, string name, string category) where T : new()
-        => _items.Add(typeId, new(typeId, name, category, typeof(T), JsonDefaults.Element(new T())));
-    public NodeAuthoringDefinition Get(string id) => _items.TryGetValue(id, out var value) ? value
-        : throw new KeyNotFoundException("没有参数元数据: " + id);
+    public void Register<T>(string typeId, string name, string category, params string[] searchAliases) where T : new()
+        => Register(new NodeAuthoringDefinition(typeId, name, category, typeof(T), JsonDefaults.Element(new T()))
+        { SearchAliases = Array.AsReadOnly(searchAliases.ToArray()) });
+
+    public void Register(NodeAuthoringDefinition definition)
+    {
+        _items.Add(definition.TypeId, definition);
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public NodeAuthoringDefinition Get(string id)
+    {
+        var descriptor = _registry?.FindDescriptor(id);
+        if (_items.TryGetValue(id, out var value))
+            return descriptor is null || (descriptor.SearchAliases.Count == 0 && descriptor.EnglishDisplayName is null) ? value : value with
+            {
+                EnglishDisplayName = value.EnglishDisplayName ?? descriptor.EnglishDisplayName,
+                SearchAliases = [.. value.SearchAliases, .. descriptor.SearchAliases]
+            };
+        if (descriptor is null) throw new KeyNotFoundException("没有参数元数据: " + id);
+        return new(id, descriptor.DisplayName ?? id, "插件", typeof(object), JsonDefaults.Element(new { }))
+        {
+            EnglishDisplayName = descriptor.EnglishDisplayName,
+            SearchAliases = descriptor.SearchAliases
+        };
+    }
 }

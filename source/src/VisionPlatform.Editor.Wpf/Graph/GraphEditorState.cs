@@ -7,7 +7,9 @@ using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Editor.Core.Catalog;
 using VisionPlatform.Editor.Core.Common;
 using VisionPlatform.Editor.Core.Models;
+using VisionPlatform.Editor.Core.Persistence;
 using VisionPlatform.Editor.Core.Session;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.Graph;
 
@@ -31,16 +33,10 @@ public sealed class GraphNodeViewModel : ObservableObject, IDisposable
     private bool _selected;
     private readonly bool _multiSelection;
     public EditorNode Node { get; }
-    public string DisplayName
-    {
-        get
-        {
-            if (Node.Name != Node.TypeId) return Node.Name;
-            try { return _session.Catalog.Get(Node.TypeId).DisplayName; }
-            catch (KeyNotFoundException) { return Node.Name; }
-        }
-    }
+    private readonly string? _defaultName;
+    public string DisplayName => NodeLabels.Chinese(Node.Name, Node.TypeId, _defaultName);
     public IReadOnlyList<GraphPortViewModel> Inputs { get; }
+    public string EnglishDisplayName => NodeLabels.English(Node.Name, Node.TypeId, _defaultName);
     public IReadOnlyList<GraphPortViewModel> Outputs { get; }
     public Point Location { get => new(Node.X, Node.Y); set { if (value == Location) return; _session.MoveNode(Node, value.X, value.Y); Notify(); } }
     public bool IsSelected
@@ -56,6 +52,7 @@ public sealed class GraphNodeViewModel : ObservableObject, IDisposable
     public GraphNodeViewModel(EditorNode node, IEditorSession session, bool multiSelection = false)
     {
         Node = node; _session = session; _multiSelection = multiSelection;
+        _defaultName = NodeLabels.DefaultName(session.Catalog, node.TypeId);
         Inputs = node.AllInputs.Select(p => new GraphPortViewModel(p)).ToArray();
         Outputs = node.AllOutputs.Select(p => new GraphPortViewModel(p)).ToArray();
         node.PropertyChanged += NodeChanged;
@@ -63,7 +60,7 @@ public sealed class GraphNodeViewModel : ObservableObject, IDisposable
     private void NodeChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(EditorNode.X) or nameof(EditorNode.Y)) Notify(nameof(Location));
-        if (e.PropertyName == nameof(EditorNode.Name)) Notify(nameof(DisplayName));
+        if (e.PropertyName == nameof(EditorNode.Name)) { Notify(nameof(DisplayName)); Notify(nameof(EnglishDisplayName)); }
         if (e.PropertyName == nameof(EditorNode.IsEnabled))
             foreach (var port in Inputs.Concat(Outputs)) port.RefreshEnabled();
     }
@@ -100,7 +97,7 @@ public sealed class GraphEditorState : ObservableObject, IDisposable
     private static EditorClipboard? _clipboard;
     private int _pasteCount;
     public IReadOnlyList<GraphNodeViewModel> SelectedNodes => Nodes.Where(n => n.IsSelected).ToArray();
-    public bool HasToolboxResults => Toolbox.Count > 0;
+    public bool HasToolboxResults => ToolboxResults.Count > 0;
     private static readonly string[] CategoryOrder = ["图像输入", "图像预处理", "图像分割", "图像变换", "目标检测", "模板匹配", "ROI 工具", "逻辑控制", "通信", "结果显示"];
     public ObservableCollection<GraphNodeViewModel> Nodes { get; } = [];
     public ObservableCollection<GraphConnectionViewModel> Connections { get; } = [];
@@ -113,23 +110,42 @@ public sealed class GraphEditorState : ObservableObject, IDisposable
     public string SearchText
     {
         get => _searchText;
-        set { if (Set(ref _searchText, value ?? "")) { Notify(nameof(Toolbox)); Notify(nameof(HasToolboxResults)); } }
+        set { if (Set(ref _searchText, value ?? "")) RefreshToolbox(); }
     }
     public string SelectedCategory
     {
         get => _selectedCategory;
-        set { if (Set(ref _selectedCategory, value ?? "全部算法")) { Notify(nameof(Toolbox)); Notify(nameof(HasToolboxResults)); } }
+        set { if (Set(ref _selectedCategory, value ?? "全部算法")) RefreshToolbox(); }
     }
-    public IReadOnlyList<NodeAuthoringDefinition> Toolbox => (_session?.Catalog.Items ?? [])
-        .Where(item => _allowedTypes is null || _allowedTypes.Contains(item.TypeId))
-        .Where(item => SelectedCategory == "全部算法" || item.Category == SelectedCategory)
-        .Where(item => string.IsNullOrWhiteSpace(SearchText) ||
-            item.DisplayName.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase) ||
-            item.TypeId.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
-        .OrderBy(item => CategoryIndex(item.Category)).ThenBy(item => item.DisplayName).ToArray();
+    private ToolboxSearchIndex _toolboxIndex = new([]);
     private HashSet<string>? _allowedTypes;
+    public IReadOnlyList<ToolboxSearchResult> ToolboxResults { get; private set; } = [];
+    public IReadOnlyList<NodeAuthoringDefinition> Toolbox => ToolboxResults.Select(row => row.Definition).ToArray();
+
     public void RestrictToolbox(IEnumerable<string> types)
-    { _allowedTypes = types.ToHashSet(StringComparer.Ordinal); Notify(nameof(Toolbox)); Notify(nameof(HasToolboxResults)); }
+    {
+        _allowedTypes = types.ToHashSet(StringComparer.Ordinal);
+        RefreshToolbox();
+    }
+
+    private void CatalogChanged(object? sender, EventArgs e)
+    {
+        _toolboxIndex = new(_session?.Catalog.Items ?? []);
+        Notify(nameof(Categories));
+        if (!Categories.Contains(SelectedCategory)) SelectedCategory = "全部算法";
+        else RefreshToolbox();
+    }
+
+    private void RefreshToolbox()
+    {
+        ToolboxResults = _toolboxIndex.Find(SearchText, SelectedCategory, _allowedTypes)
+            .OrderBy(hit => hit.Rank).ThenBy(hit => CategoryIndex(hit.Result.Category))
+            .ThenBy(hit => hit.Result.DisplayName, StringComparer.Ordinal).ThenBy(hit => hit.Result.TypeId, StringComparer.Ordinal)
+            .Select(hit => hit.Result).ToArray();
+        Notify(nameof(ToolboxResults));
+        Notify(nameof(Toolbox));
+        Notify(nameof(HasToolboxResults));
+    }
     private static int CategoryIndex(string category)
     {
         var index = Array.IndexOf(CategoryOrder, category);
@@ -199,6 +215,7 @@ public sealed class GraphEditorState : ObservableObject, IDisposable
         _moveEdit?.Dispose(); _moveEdit = null;
         if (_session != null)
         {
+            _session.Catalog.Changed -= CatalogChanged;
             _session.Nodes.CollectionChanged -= StructureChanged;
             _session.Connections.CollectionChanged -= ConnectionsChanged;
             _session.PropertyChanged -= SessionChanged;
@@ -211,14 +228,14 @@ public sealed class GraphEditorState : ObservableObject, IDisposable
         _session = session;
         if (session != null)
         {
+            session.Catalog.Changed += CatalogChanged;
             session.Nodes.CollectionChanged += StructureChanged;
             session.Connections.CollectionChanged += ConnectionsChanged;
             session.PropertyChanged += SessionChanged;
         }
         RefreshNodes();
-        Notify(nameof(HasToolboxResults));
-        if (!Categories.Contains(SelectedCategory)) SelectedCategory = "全部算法";
-        Notify(nameof(Categories)); Notify(nameof(Toolbox)); Notify(nameof(AllInputPorts)); Notify(nameof(AllOutputPorts));
+        CatalogChanged(this, EventArgs.Empty);
+        Notify(nameof(AllInputPorts)); Notify(nameof(AllOutputPorts));
     }
     private void StructureChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshNodes();
     private void ConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshConnections();
@@ -302,13 +319,12 @@ public sealed class GraphEditorState : ObservableObject, IDisposable
     {
         if (_session is null) return;
         using var edit = _session.BeginEdit("整理布局");
-        // Stable topological levels; disconnected nodes retain deterministic list order.
-        var levels = Nodes.ToDictionary(n => n.Node.NodeId, _ => 0);
-        for (var pass = 0; pass < Nodes.Count; pass++)
-            foreach (var edge in Connections)
-                levels[edge.Target.Port.Node.NodeId] = Math.Max(levels[edge.Target.Port.Node.NodeId], levels[edge.Source.Port.Node.NodeId] + 1);
-        foreach (var group in Nodes.GroupBy(n => levels[n.Node.NodeId]))
-        { var row = 0; foreach (var node in group) _session.MoveNode(node.Node, 50 + group.Key * 370, 50 + row++ * 220); }
+        var byId = _session.Nodes.ToDictionary(node => node.NodeId, StringComparer.Ordinal);
+        foreach (var position in GraphLayout.Arrange(_session.Nodes, _session.Connections.Select(connection => connection.ToContract())))
+        {
+            var node = byId[position.NodeId];
+            if (node.X != position.X || node.Y != position.Y) _session.MoveNode(node, position.X, position.Y);
+        }
     }
     public void Dispose() => Attach(null);
 }

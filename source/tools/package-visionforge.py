@@ -1,15 +1,48 @@
 """Stage/ZIP VisionForge from current source. No dependency on previous install directories."""
 from pathlib import Path
-import argparse,hashlib,json,os,shutil,subprocess,xml.etree.ElementTree as ET,zipfile
+import argparse,hashlib,json,os,re,shutil,subprocess,xml.etree.ElementTree as ET,zipfile
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--stage-only',action='store_true');parser.add_argument('--zip-only',action='store_true');parser.add_argument('--dotnet-root',default=os.environ.get('DOTNET_ROOT',''));parser.add_argument('--evidence-root',help='Opt in to staging local acceptance evidence. Omit for customer packages.');args=parser.parse_args()
+parser.add_argument('--stage-only',action='store_true');parser.add_argument('--zip-only',action='store_true');parser.add_argument('--dotnet-root',default=os.environ.get('DOTNET_ROOT',''));parser.add_argument('--evidence-root',help='Opt in to staging local acceptance evidence. Omit for customer packages.');parser.add_argument('--publish-root',type=Path,help='Root of four independent dotnet publish directories named after their projects.');parser.add_argument('--variant',help='Name an independent package of the same product version.');args=parser.parse_args()
 root=Path(__file__).resolve().parent.parent;props=ET.parse(root/'build/Version.props');version=props.find('.//VisionProductVersion').text;name=props.find('.//VisionProductName').text
-folder=f'VisionForge-{version}-win-x64';target=root/'artifacts'/folder
-assert (target/'VisionStudio.exe').is_file(),'Publish to a new VisionForge directory first'
+if args.variant and not re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*',args.variant):parser.error('Invalid package variant')
+variant='-'+args.variant if args.variant else ''
+folder=f'VisionForge-{version}{variant}-win-x64';target=root/'artifacts'/folder
 def sha(p):
  with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+
+def assemble_publish_outputs(publish_root):
+ desktop=publish_root/'VisionPlatform.Editor.Wpf'
+ console=publish_root/'VisionPlatform.Console'
+ host=publish_root/'VisionPlatform.RuntimeHost'
+ worker=publish_root/'VisionPlatform.BoqWorker'
+ assert not target.exists(),'Refuse to overwrite an existing release directory'
+ assert not (target.parent/(folder+'.zip')).exists(),'Refuse to overwrite an existing release archive'
+ for directory,launcher in ((desktop,'VisionStudio'),(console,'VisionPlatform.Console'),(host,'VisionPlatform.RuntimeHost'),(worker,'VisionPlatform.BoqWorker')):
+  assert (directory/(launcher+'.exe')).is_file(),f'Missing published launcher: {directory}/{launcher}.exe'
+ shared=desktop/'WindowsBase.dll'
+ assert shared.is_file(),'Missing WindowsDesktop WindowsBase.dll'
+ files={file.relative_to(desktop):file for file in desktop.rglob('*') if file.is_file()}
+ for directory in (console,host):
+  for file in directory.rglob('*'):
+   if not file.is_file():continue
+   path=file.relative_to(directory)
+   if path not in files:
+    files[path]=file
+   elif sha(file)!=sha(files[path]):
+    # The headless runtime publishes a smaller WindowsBase facade. The desktop loader needs its implementation.
+    assert path==Path('WindowsBase.dll') and file.stat().st_size<shared.stat().st_size,f'Conflicting publish file: {path}'
+ for path,file in files.items():
+  destination=target/path
+  destination.parent.mkdir(parents=True,exist_ok=True)
+  shutil.copy2(file,destination)
+ shutil.copytree(worker,target/'CameraAdapters/Boq',dirs_exist_ok=True)
+
 identity=json.loads((root/'build/source-manifest.json').read_text(encoding='utf-8-sig'))
 for row in identity['files']:assert sha(root/row['path'])==row['sha256'],'Source changed after build: '+row['path']
+if args.publish_root:
+ assert not args.zip_only,'--publish-root cannot be combined with --zip-only'
+ assemble_publish_outputs(args.publish_root.resolve())
+assert (target/'VisionStudio.exe').is_file(),'Publish to a new VisionForge directory first'
 runtime_config=json.loads((target/'VisionStudio.runtimeconfig.json').read_text(encoding='utf-8'))['runtimeOptions']
 included_frameworks={framework['name']:framework['version'] for framework in runtime_config['includedFrameworks']}
 runtime_version=included_frameworks['Microsoft.NETCore.App']
@@ -17,6 +50,9 @@ assert included_frameworks['Microsoft.WindowsDesktop.App']==runtime_version,'Mis
 if not args.zip_only:
  shutil.copy2(target/'VisionStudio.exe',target/'VisionForge.exe')
  for source,dest in [('Examples','Examples'),('samples','Samples'),('AIExamples','AIExamples'),('docs','docs'),('components','components'),('third_party/licenses','licenses'),('licenses/phase4b','licenses/phase4b')]:shutil.copytree(root/source,target/dest,dirs_exist_ok=True)
+ gateway=target/'tools/ros2_gateway';gateway.mkdir(parents=True,exist_ok=True)
+ for file in ('gateway.py','ros_provider.py','verify_simulation.py'):
+  shutil.copy2(root/'tools/ros2_gateway'/file,gateway/file)
  for component in ['CvInspect','Nodify']:shutil.copy2(root/'third_party'/component/'LICENSE',target/'licenses'/(component+'-LICENSE.txt'))
  shutil.copy2(root/'third_party/CvInspect/THIRD-PARTY-NOTICES.md',target/'licenses/CvInspect-THIRD-PARTY-NOTICES.md')
  nuget_cache=Path(os.environ.get('NUGET_PACKAGES') or Path.home()/'.nuget/packages')
@@ -25,10 +61,22 @@ if not args.zip_only:
   notices.mkdir(parents=True,exist_ok=True)
   for filename in ['LICENSE.TXT','THIRD-PARTY-NOTICES.TXT']:
    shutil.copy2(nuget_cache/package.lower()/package_version/filename,notices/filename)
+ versions=json.loads((root/'src/VisionPlatform.Algorithms/packages.lock.json').read_text(encoding='utf-8'))['dependencies']['net10.0']
+ for package,license_file,notice_file in [('Microsoft.ML.OnnxRuntime','LICENSE','ThirdPartyNotices.txt'),('Microsoft.ML.OnnxRuntime.Managed','LICENSE.txt','ThirdPartyNotices.txt'),('System.Numerics.Tensors','LICENSE.TXT','THIRD-PARTY-NOTICES.TXT')]:
+  package_version=versions[package]['resolved']
+  notices=target/'licenses'/f'{package}-{package_version}'
+  notices.mkdir(parents=True,exist_ok=True)
+  for filename in (license_file,notice_file):
+   shutil.copy2(nuget_cache/package.lower()/package_version/filename,notices/filename)
  sdk=Path(args.dotnet_root);assert (sdk/'LICENSE.txt').is_file(),'Specify --dotnet-root for .NET notices; no SDK is installed automatically'
  (target/'licenses/dotnet10').mkdir(parents=True,exist_ok=True)
  for f in ['LICENSE.txt','ThirdPartyNotices.txt']:shutil.copy2(sdk/f,target/'licenses/dotnet10'/f)
  shutil.copy2(root/'build/source-manifest.json',target/'source-manifest.json')
+ provenance=json.loads((root/'resources/tessdata/provenance.json').read_text(encoding='utf-8-sig'))
+ for model in (provenance['model'],provenance['simplifiedChineseModel']):
+  data=target/'tessdata'/model['file']
+  assert data.stat().st_size==model['bytes'] and sha(data)==model['sha256'],f'Invalid packaged OCR language file: {data}'
+ shutil.copy2(root/'resources/tessdata/provenance.json',target/'tessdata/provenance.json')
  bom=json.loads((root/'build/component-baseline.json').read_text(encoding='utf-8-sig'));bom.update(product_name=name,product_version=version,source_identity=identity['sha256'],source_state=identity['sourceState'])
  for c in bom['components']:
   if c['id'] in ['visionstudio.core','visionstudio.boq-adapter']:c['version']=version
@@ -38,10 +86,12 @@ if not args.zip_only:
    c['worker_runtime']=next(f['version'] for f in worker_config['includedFrameworks'] if f['name']=='Microsoft.NETCore.App')
  for package in bom['third_party']:
   if package['name']=='.NET runtime':package['version']=runtime_version
+  if package['name'] in ('Microsoft.ML.OnnxRuntime','Microsoft.ML.OnnxRuntime.Managed','System.Numerics.Tensors'):
+   package['version']=versions[package['name']]['resolved']
  bom['brand_compatibility']=dict(primary_launcher='VisionForge.exe',legacy_launcher='VisionStudio.exe',internal_assemblies_renamed=False,configuration_root_unchanged='%LOCALAPPDATA%/VisionStudio',project_schema_changed=False)
  (target/'component-manifest.json').write_text(json.dumps(bom,ensure_ascii=False,indent=2),encoding='utf-8')
  packages=target/'ProjectPackages';packages.mkdir(exist_ok=True)
- for example in ['operators-contrast-edges','operators-matrix-warp','operators-random-logic','operators-file-read','operators-tcp-request','operators-modbus-tcp','collection-multi-ocr','collection-blob-measure','template-follow','image-filter-methods','contour-envelope-geometry']+[p.name for p in sorted((root/'Examples').glob('beginner-*')) if p.is_dir()]:
+ for example in ['operators-contrast-edges','operators-matrix-warp','operators-random-logic','operators-file-read','operators-tcp-request','operators-modbus-tcp','collection-multi-ocr','collection-blob-measure','template-follow','calibration-color','calibration-camera','calibration-workbench','ros2-simulation','image-filter-methods','contour-envelope-geometry','image-management-roundtrip','ocr-chinese-excel']+[p.name for p in sorted((root/'Examples').glob('beginner-*')) if p.is_dir()]:
   output=packages/(example+'.vspkg')
   if output.exists():continue
   p=subprocess.run([str(target/'VisionPlatform.Console.exe'),'package-export',str(target/'Examples'/example/'project.json'),str(output)],cwd=target,capture_output=True,text=True,encoding='utf-8',timeout=30)
@@ -49,12 +99,14 @@ if not args.zip_only:
  (target/'README.txt').write_text(f'''{name} {version} / Windows x64 / .NET {runtime_version} self-contained
 启动本目录 VisionForge.exe。VisionStudio.exe为兼容启动名，内部DLL与配置目录保持原标识。
 先读 docs/使用与接入/00-文档入口与能力边界.md。运行不需要旁边放源码目录。
-核心传统视觉与文件夹虚拟相机不需要Python/GPU/厂商SDK。AI需显式配置现有合法环境与匹配部署模型。
+核心传统视觉与文件夹虚拟相机不需要Python/GPU/厂商SDK。YOLO节点可使用内置ONNX CPU运行用户导入的兼容检测模型。
 不会自动pip、下载模型、训练、连接硬件或发送生产通信。
-不含PT/ONNX模型、Python环境、YOLO引擎、博峤SDK/驱动或业务数据库，授权义务分别确认。
+PT/ONNX模型、训练用YOLOStudio/Python环境、博峤SDK/驱动及业务数据库由用户按需准备。
 方案示例的通信需显式本机测试；静态通信包端口为1，默认Modbus示例只读。
 新旧启动名共用原有 %LOCALAPPDATA%\\VisionStudio 设置，不搬移或清空用户数据。
-通过 GitHub 发行页查看本版本的验收范围与 SHA256。组件及许可证见 component-manifest.json 和 licenses。
+工作区 → 视觉标定：相机内参或眼在手外标定；设备管理 → 相机 / 机械臂：采图或读取状态。操作与现场复验见 docs/视觉标定现场操作.md。
+组件及许可证见 component-manifest.json 和 licenses。
+0.6.5 图像管理、Excel 与离线中英文 OCR 见 docs/0.6.5-图像管理与中文OCR.md。
 ''',encoding='utf-8')
 if args.evidence_root:
  verify=target/'verification/brand-release';verify.mkdir(parents=True,exist_ok=True);evidence=root/args.evidence_root

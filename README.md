@@ -1,110 +1,72 @@
 # 视构 VisionForge
 
-[Read in English](#english) · [源码快照](source/) · [许可证](source/licenses/) · [快速开始](docs/quick-start.md) · [开发者接入](docs/integration.md) · [AI 辅助写算法](docs/ai-assisted-development.md) · [0.6.3 发行资料](release-info/v0.6.3/) · [发行下载](https://github.com/martinmack233/VisionForge/releases)
+VisionForge 是面向 Windows x64 的工业视觉工作台。你可以在桌面编辑器里把图像输入、预处理、定位、测量和判定连成一条流程，逐步查看结果；调试完成后，同一份工程可以从命令行运行，也可以由上位机调用。第一次试用只需示例图片，无需连接相机或机械臂。
 
-视构是一款面向 **Windows 11 x64** 的工业视觉工作台。用可视化节点编排图像采集、预处理、定位、测量、检测和结果输出。算法流程可以在桌面调试，也可以交给 Console、RuntimeHost 或 .NET 程序执行。
+[Windows 发行下载](https://github.com/martinmack233/VisionForge/releases) · [图文快速开始](docs/quick-start.md) · [开发者接入](docs/integration.md) · [English](#english)
 
-公开源码现已加入「图像滤波」和「轮廓包围几何」。支持多方式 ROI 滤波、Float32 方框邻域和、外接矩形与旋转矩形、最小外接圆及基于二值掩膜的像素近似最大内接圆。从当前快照构建后，可在「方案示例」运行两份合成工程。[参数、端口与示例说明](source/docs/0.6.4-滤波与轮廓几何.md)
+## 开发者的话
 
-![VisionForge 逐项检测实际界面](docs/images/foreach-inspection.png)
+VisionForge 是我一个人和 Codex 一起写出来的。里面的大部分算法，我已经用在了实际项目里，包括几何拟合、相机内外参标定和模板匹配。我做这个工具，主要是想让做轻量级视觉项目的开发者和刚接触机器视觉的学生都能用现成的算子搭起检测流程，少花一些从头开发算法的时间和费用。
 
-## 可用功能和特点
+对我来说，最方便的是可以让 Codex 这样的编程智能体直接参与开发。要加一个新算子，我先说清楚它接收什么、要输出什么，再让智能体搭好后端代码框架、补上接口，并把参数设置和结果预览接到前端界面上。省下反复写接口和界面的时间，我就能多拿几组现场图片，看看拟合稳不稳、标定误差有多大、换一批图还能不能匹配。[AI 辅助编写算子指南](docs/ai-assisted-development.md)
 
-| 能力 | 能做什么 |
-|---|---|
-| 可视化流程 | 带类型的节点端口、拖拽连线、参数编辑、单次执行和输出检查。支持流程分支、节点禁用与撤销，还能把参数和资源打包成便携工程。 |
-| 传统视觉 | 灰度与颜色处理、滤波、阈值、形态学、边缘和有符号梯度、轮廓、Blob、模板定位、卡尺与几何测量。 |
-| ROI 与图像变换 | 矩形及旋转裁切、ROI 跟随和局部预览，支持仿射与透视映射。裁切坐标和原图坐标可以按变换显式关联。 |
-| 集合与逐项子流程 | 筛选、排序或索引选择目标。用 ForEach 对每个 ROI 或集合项重复同一子流程，查看每一项的数值、状态及原图关联。 |
-| 识别与结果显示 | 英文 OCR、条码、二维码，图像叠加、文本、布尔和结果表格。执行状态与业务 OK/NG 分开显示。 |
-| 图像来源 | 可读离线图片和文件夹虚拟相机。博峤相机通过选配的厂商 SDK 和驱动配置，实体相机需要现场验收。 |
-| 工程部署 | 工程可保存、复制及导入导出。便携项目包记录依赖和哈希，模型默认保留外部引用，机器配置与工程资源分别管理。 |
+## 五分钟跑通一个检测流程
 
-传统视觉、英文 OCR 和文件夹虚拟相机可以离线使用。核心包随附 .NET 10.0.15，自带的示例可用合成图片练习，无需真实相机或外部模型。
+1. 在 [Releases](https://github.com/martinmack233/VisionForge/releases) 下载 Windows x64 便携 ZIP 和对应的 SHA256 文件。完整解压 ZIP，运行 `VisionForge.exe`。便携包自带 .NET 运行时。
+2. 打开 **方案示例 → 从第 1 课开始 → 一键运行**。程序会创建一份可编辑副本。第一课的结果图会叠加三个目标框，可以对照图像和输出列表检查结果。
+3. 继续打开「矩形裁切」课，查看裁出的 **80 × 60** 局部图；修改裁切参数，点击「应用」，再按 **F5** 重跑当前副本。要看多个目标如何分别处理，可以打开「逐项循环」课。[五个入门案例及预期输出](docs/quick-start.md)
 
-## SDK / 开发接口
+![逐项检测示例：编辑器中的节点流程与检测结果](docs/images/foreach-inspection.png)
 
-| 接入方式 | 适合 |
-|---|---|
-| **Console** | 从脚本或其他程序执行本地工程、指定目标节点和导出结果。 |
-| **RuntimeHost** | 从上位机通过 TCP/JSON 加载工程、发起运行、查询状态、取结果及取消。支持 `--once` 单次运行。 |
-| **.NET C# 接口** | 使用发行包中的 `VisionPlatform.Contracts.dll`、Runtime 等组件做同进程集成。用 `IExecutableNode` 开发自定义算法，将可信 DLL 显式加载到 RuntimeHost。 |
+## 0.6.7 的编辑器与标定操作
 
-这里的 SDK 指随版本提供的 .NET 开发接口与宿主。接入时使用同版本依赖。示例演示了从灰度图统计亮像素占比并输出实际数值。[开发者接入指南](docs/integration.md) · [可编译 C# 算子示例](examples/dotnet-brightness/)
+以下操作适用于 **0.6.7**。在「设置 → 关于」查看已安装版本。[v0.6.7 Windows 下载与 SHA256](https://github.com/martinmack233/VisionForge/releases/tag/v0.6.7) · [标定操作指南](source/docs/视觉标定现场操作.md)
 
-## YOLO 与 AI 工作区
+| 你想做什么 | 在 0.6.7 中怎么做 |
+| --- | --- |
+| 找开运算、闭运算等常用操作 | 在工具箱输入 `闭运算`、`closing` 或 `形态学 close`，搜索结果会提示「形态学处理 → 形态学操作 → 闭运算」。添加节点后按提示选择操作。也可以用 `高斯 blur` 查找高斯滤波。 |
+| 看某一步改变了哪些像素 | 运行一次流程，在图像旁的「算子结果」列表依次选择原图、滤波和阈值节点。若节点有多个输出，可切换端口查看本次运行保留的结果。 |
+| 做完内参后继续做外参 | 在「工作区 → 视觉标定」完成内参求解，点击「使用此内参，继续外参标定」。按现场安装选择「眼在手外」或「眼在手上」，再配对照片和机器人位姿。 |
+| 判断 TCP 偏移要不要填 | 控制器已经给出工具 TCP 实际位姿时，选「固定 TCP」；控制器给出法兰位姿、且需要换算到工具点时，再录入工具相对法兰的偏移。 |
 
-- **模型训练工作流**支持在已配置的 YOLOStudio 环境中管理数据集、图片标注、线扫切片、训练、评估及模型部署。配置向导提供环境检查，训练由用户启动。
-- **部署推理**使用 ONNX CPU 后端，可按工程会话复用模型。部署需准备兼容的 ONNX 模型、对应部署契约和 Python 组件，模型与环境按需配置。
-- **混合检测**可在同一流程中组合传统定位、裁切和 AI 推理，再用集合整理结果并输出业务判断。[配置与接入](docs/integration.md#yolo)
+三维手眼标定需要采到绕两个非平行轴旋转的有效姿态。末端只能绕竖直轴旋转的四轴工位，增加同方向照片无法满足这项条件。棋盘格按**内角点**填写行列；对称和非对称圆点板按各自的点阵几何填写。标定精度应使用独立的现场样本验证。
 
-## 工业通信
+## 检测与部署能力
 
-| 接口 | 当前能力 |
-|---|---|
-| TCP/IP | 客户端与服务端，文本及二进制消息，连接、监听、发送、接收和请求响应。 |
-| 串口 | 按设备配置端口和串口参数，使用独立会话执行通信。 |
-| Modbus TCP / RTU | TCP 客户端和 RTU 主站、线圈和寄存器读写、寄存器解码以及字节序/字序配置。 |
-| 上位机控制 | RuntimeHost 自有 TCP/JSON 工程控制协议，与流程内发送业务消息的 TCP 节点分别使用。 |
+| 任务 | 可用功能 |
+| --- | --- |
+| 预处理、定位与测量 | 滤波、阈值、形态学、边缘、轮廓、Blob、模板匹配、卡尺和几何测量。可裁切或旋转 ROI，并将局部检测结果映射回原图。 |
+| 多目标检测 | 将检测结果组织成集合，按面积等字段筛选、排序，再用 ForEach 为每个目标执行同一段检测流程。 |
+| 字符与条码 | 离线识别英文、简体中文和中英混排文本，也可读取条码和二维码。可以先裁出标签区域，再把识别值传给判定或导出节点。 |
+| 图像来源与设备 | 从本地图片或文件夹虚拟相机运行。实体相机按型号配置驱动和 SDK；机器人位姿可来自控制器导出记录或已配置的 ROS 2 接口。 |
+| 可选 AI 工作区 | 配置 YOLOStudio 与相应 Python 环境后，可进行标注、训练和模型部署。工程中的 YOLO 节点支持兼容的 ONNX 模型和 CPU 推理。 |
 
-正式验收覆盖本机 TCP、Modbus TCP 与 RTU 协议模拟。实体串口、PLC 和真实产线接入需要现场验证。[通信及调用说明](docs/integration.md#communication)
+## 从桌面调试到上位机调用
 
-## AI 辅助写算法
+- **脚本与批处理**：用 Console 执行保存的工程，读取节点摘要和业务判定。例如在发行包目录运行 `.\VisionPlatform.Console.exe run .\Examples\beginner-05-loop\project.json`。[命令行示例](docs/integration.md)
+- **上位机控制**：通过 RuntimeHost 的 TCP/JSON 接口加载工程、启动或取消运行、查询状态并读取结果。工程内部与 PLC 或仪器交换业务数据时，可使用 TCP、串口或 Modbus TCP/RTU 节点。[通信接入说明](docs/integration.md#communication)
+- **扩展算法**：在 .NET 程序中复用运行时，或实现 `IExecutableNode` 添加自定义算子。仓库中的亮像素统计示例展示了图像输入、参数和数值输出的完整关系。[可编译的 C# 示例](examples/dotnet-brightness/) · [AI 辅助编写算子指南](docs/ai-assisted-development.md)
 
-可以把检测目标、输入输出、阈值和预期结果交给外部 AI 编程助手，请它先设计节点流程，或起草实现 `IExecutableNode` 的 C# 算子。审核并编译代码后，用 RuntimeHost 在离线样例上验证，再接入自己的业务流程。
-
-当前提供的是可供外部 AI 辅助开发的契约、工程格式和调用入口。桌面端尚无内置对话生成并自动执行算法的功能。[工作流程与提示词示例](docs/ai-assisted-development.md)
-
-## 开始使用
-
-1. 从 [Releases](https://github.com/martinmack233/VisionForge/releases) 获取 Windows x64 ZIP，完整解压后启动 `VisionForge.exe`。
-2. 从 **方案示例 → 从第1课开始 → 一键运行** 打开可编辑副本。
-3. 看图像与文字输出，再练习矩形裁切、旋转裁切、集合筛选选择和多 ROI 循环。[快速开始与截图](docs/quick-start.md)
-
-0.6.3 正式构建通过 850 项自动化测试，公开包解压后通过 25 个 Console 和 RuntimeHost 离线示例。桌面端验证了五个新手案例及保存重开。公开仓库提供 0.6.3 源码快照、使用文档、接入示例及发行资料。下载包内的 `component-manifest.json` 和 `licenses` 提供第三方组件和许可信息。
-
----
+公开源码快照位于 [source/](source/)，快照版本可查 [Version.props](source/build/Version.props)。从源码构建前请查看快照内的 [构建说明](source/README.md)。发行包中的第三方组件和可选厂商 SDK 按各自许可使用。[第三方许可资料](source/licenses/)
 
 ## English
 
-[Source snapshot](source/) · [License notices](source/licenses/) · [Quick start](docs/quick-start.md) · [Developer integration](docs/integration.md) · [AI-assisted development](docs/ai-assisted-development.md) · [0.6.3 release information](release-info/v0.6.3/) · [Release downloads](https://github.com/martinmack233/VisionForge/releases)
+VisionForge is a Windows x64 machine vision workbench. Build a workflow in the visual editor, inspect intermediate images and measurements, then run the saved project from the command line or a supervisory application.
 
-VisionForge is an industrial machine vision workbench for **Windows 11 x64**. Its visual editor lets you connect acquisition, preprocessing, alignment, measurement, inspection, and result output. You can debug a workflow in the desktop app and run it through Console, RuntimeHost, or a .NET application.
+**A note from the developer.** I built VisionForge as a solo developer working with Codex. I already use most of its algorithms in real projects, including geometric fitting, intrinsic and extrinsic camera calibration, and template matching. I made this tool for developers working on small-scale vision projects and for students getting started with machine vision, so they can build an inspection workflow from existing operators and spend less time and money developing algorithms from scratch. What helps me most is being able to bring a coding agent into the development process. Once I define a new operator’s inputs and outputs, the agent can build its backend, add the interfaces, and wire its settings and results into the UI. That leaves me more time to test on real images and check whether a fit is stable, how large the calibration error is, and whether a template still matches on the next batch of images.
 
-The public source snapshot now includes `ImageFilter` and `ContourEnvelope`. They cover ROI filtering, Float32 neighborhood sums, upright and rotated bounding rectangles, minimum enclosing circles, and mask-based approximate largest inscribed circles. Build the current snapshot to run the two synthetic examples from Example Projects. [Operator and example guide](source/docs/0.6.4-滤波与轮廓几何.md)
+**First run.** Download the Windows x64 ZIP, extract the entire archive, and start `VisionForge.exe`. Open **Examples → Start with Lesson 1 → Run**. The first lesson draws three boxes on the result image. Apply a parameter change and press **F5** to run your edited copy. [Windows releases](https://github.com/martinmack233/VisionForge/releases) · [Quick start with screenshots](docs/quick-start.md)
 
-### Features
+**In 0.6.7**, type `closing` to find Morphology and its Closing setting. After a run, select a node in **Operator results** to inspect its output. The calibration workbench can carry a solved intrinsic calibration into eye-to-hand or eye-in-hand calibration. Both 3D hand–eye modes require motion about two non-parallel rotation axes. Check the release tag when downloading a build.
 
-| Area | Capabilities |
-|---|---|
-| Visual workflows | Typed node ports, drag-and-drop wiring, editable parameters, individual runs, and output inspection. Supports branching, disabling nodes, undo, and portable project packages. |
-| Classical vision | Grayscale and color operations, filtering, thresholding, morphology, edges and signed gradients, contours, blobs, template matching, calipers, and geometric measurements. |
-| ROI and geometry | Rectangular and rotated crops, ROI tracking, local previews, affine and perspective transforms, and explicit mapping back to source-image coordinates. |
-| Collections and subflows | Filter, sort, or select detections by index. Use ForEach to run a subflow per ROI or item and inspect its values, status, and source regions. |
-| Recognition and display | English OCR, barcodes, QR codes, image overlays, text, Booleans, and result tables. Execution state and the inspection decision are shown separately. |
-| Image acquisition | Offline images, a folder-based virtual camera, and an optional Boq camera adapter. Physical cameras require vendor software and on-site testing. |
-| Deployment | Save or copy projects and import or export packages with dependency and hash checks. Models are external references by default, and machine settings stay separate. |
+### Inspect a result and find an operator
 
-Core offline inspection runs without external models or a physical camera. The Windows package includes .NET 10.0.15 and five guided lessons using synthetic images.
+After running the workflow, select **Measure parts** in **Operator results** and choose **BlobResults**. The two boxes mark the components detected in this image. You can select **Grayscale** or **Segment parts** in the same list to inspect an earlier step.
 
-### SDK and developer integration
+![Operator results in the English editor, with two detected parts outlined](docs/images/operator-results-en.png)
 
-**Console** executes local projects from a script, with support for selecting a target node and exporting outputs. **RuntimeHost** provides a TCP/JSON interface for loading and running projects, polling status, retrieving results, and cancelling runs. It also supports a one-shot mode. The **.NET interfaces** shipped with the same release allow in-process integration, and `IExecutableNode` is the extension point for algorithm plugins. RuntimeHost explicitly loads trusted plugin DLLs. [Integration guide](docs/integration.md) · [Buildable C# plugin example](examples/dotnet-brightness/)
+Type `closing` in the toolbox. The **Morphology** card shows the matching parameter. Add the node and choose **Closing** in its parameters to apply the operation.
 
-### YOLO and the AI workspace
+![English toolbox search for closing, showing the Morphology operator and its operation hint](docs/images/toolbox-search-en.png)
 
-The optional YOLOStudio-backed workspace supports dataset management, annotation, line-scan image tiling, training, evaluation, and deployment. Inspection nodes run ONNX inference on CPU and can reuse a model within a project session. Configure the compatible model, deployment contract, and Python component for your machine. Combine AI inference with classical vision and collection operations in a single inspection workflow. [YOLO setup](docs/integration.md#yolo)
-
-### Communication
-
-Workflow nodes support TCP client and server roles, text and binary messages, request/response, serial communication, and Modbus TCP and RTU. Modbus includes coil and register operations and configurable byte and word order for decoding. RuntimeHost exposes a separate TCP/JSON control protocol for supervisory applications. Validation covers loopback TCP and Modbus TCP plus RTU protocol simulation. Physical serial devices and PLCs require on-site testing. [Communication details](docs/integration.md#communication)
-
-### AI-assisted algorithm development
-
-An external coding assistant can help design a visual workflow, draft a C# implementation of `IExecutableNode`, and prepare test inputs and expected results. Review and compile the code, then run it with RuntimeHost on offline samples. The desktop app currently provides the execution and plugin interfaces for this workflow. Built-in conversational code generation and automatic execution are outside the current feature set. [Workflow and prompt example](docs/ai-assisted-development.md)
-
-### Get started
-
-Download the Windows x64 ZIP from [Releases](https://github.com/martinmack233/VisionForge/releases), extract the full directory, and run `VisionForge.exe`. Open **Examples → Start with Lesson 1 → Run** to create an editable project copy and inspect the results. [Quick start with screenshots](docs/quick-start.md)
-
-The 0.6.3 build passed 850 automated tests. The extracted public package was checked with 25 Console and RuntimeHost offline examples. Desktop validation covered the five beginner projects and saving and reopening projects. Component and third-party notices ship in `component-manifest.json` and `licenses`.
+Use Console for batch inspection, RuntimeHost for TCP/JSON integration, or implement `IExecutableNode` for a custom .NET operator. [Developer guide](docs/integration.md) · [C# plugin example](examples/dotnet-brightness/) · [Source snapshot](source/)

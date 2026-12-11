@@ -16,6 +16,7 @@ public enum WorkspacePage { Dashboard, Projects, Editor, Examples, Devices, Moni
 public sealed record NavigationItem(WorkspacePage Page, string Icon, string Title);
 public sealed record WorkspaceRunRecord(DateTimeOffset Time, string Project, string Status, double Milliseconds, int NodeCount, string Decision);
 public sealed record WorkspaceLogEntry(DateTimeOffset Time, string Message);
+public sealed record ExamplesDirectoryState(string? Active, string Requested, bool Pending, string? Error);
 
 public sealed class WorkspaceCommand(Action<object?> action, Func<bool>? canExecute = null) : ICommand
 {
@@ -32,7 +33,7 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     private readonly Func<Task<bool>> _confirmDiscard;
     private readonly List<RecentProjectEntry> _recent = [];
     private WorkspacePage _currentPage;
-    private bool _expanded = true, _working, _disposed, _runCandidate;
+    private bool _expanded = true, _working, _disposed;
     private string _search = "", _notice = "", _projectCopyName = "", _rename = "";
     private RecentProjectEntry? _selectedProject;
     private readonly SemaphoreSlim _persistGate = new(1, 1);
@@ -45,6 +46,7 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     public IEditorSession Session { get; }
     public IReadOnlyList<NavigationItem> Navigation { get; } = [new(WorkspacePage.Dashboard, "⌂", "首页"), new(WorkspacePage.Projects, "▣", "工程管理"), new(WorkspacePage.Editor, "⌘", "算法编辑器"), new(WorkspacePage.Examples, "◈", "方案示例"), new(WorkspacePage.Devices, "▤", "设备管理"), new(WorkspacePage.AI, "◇", "AI 工作区"), new(WorkspacePage.Monitor, "◉", "运行监控"), new(WorkspacePage.Settings, "⚙", "设置")];
     public ObservableCollection<RecentProjectEntry> RecentProjects { get; } = [];
+    public ObservableCollection<RecentProjectEntry> FilteredProjects { get; } = [];
     public ObservableCollection<WorkspaceRunRecord> RunHistory { get; } = [];
     public ObservableCollection<WorkspaceLogEntry> Logs { get; } = [];
     public WorkspaceSettings Settings => _settings;
@@ -52,14 +54,14 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     public string PageTitle => Navigation.First(n => n.Page == CurrentPage).Title;
     public bool NavigationExpanded { get => _expanded; set { if (Set(ref _expanded, value)) Notify(nameof(NavigationWidth)); } }
     public double NavigationWidth => NavigationExpanded ? 184 : 64;
-    public string ProjectSearch { get => _search; set { if (Set(ref _search, value)) RefreshRecent(); } }
+    public string ProjectSearch { get => _search; set { if (Set(ref _search, value)) RefreshFilteredProjects(); } }
     public string Notice { get => _notice; private set => Set(ref _notice, value); }
     public bool IsWorking { get => _working; private set { if (Set(ref _working, value)) RefreshCommands(); } }
-    public RecentProjectEntry? SelectedProject { get => _selectedProject; set { if (Set(ref _selectedProject, value)) { RenameText = value?.Name ?? ""; Notify(nameof(ProjectInformation)); RefreshCommands(); } } }
+    public RecentProjectEntry? SelectedProject { get => _selectedProject; set { if (Set(ref _selectedProject, value)) { RenameText = value?.Name ?? ""; RefreshCommands(); } } }
     public string RenameText { get => _rename; set => Set(ref _rename, value); }
     public string CopyName { get => _projectCopyName; set => Set(ref _projectCopyName, value); }
-    public string ProjectInformation => SelectedProject is { } p ? $"{p.Name}\n{p.Path}\n最后打开：{p.LastOpened.LocalDateTime:g}\n状态：{p.Availability}" : "选择最近工程查看位置和基本信息。";
-    public string RuntimeStatus => Session.IsBusy ? "正在运行或加载" : Session.Results.Any(r => r.Status == "Cancelled") ? "已取消" : Session.Results.Any(r => r.Status == "Failed") ? "执行失败" : "就绪";
+    public string RuntimeStatus => Session.IsBusy ? "正在运行或加载" : "就绪";
+    public string LastRunStatus => RunHistory.FirstOrDefault()?.Status ?? "尚未运行";
     public string CurrentDecision => Session.CurrentOutputs.Values.SelectMany(v => v.Values).OfType<InspectionReport>().LastOrDefault() is { } r ? r.IsOk ? "OK" : "NG" : "尚无判定输出";
     public string CommunicationStatus => Session.CurrentOutputs.Values.SelectMany(v => v.Values).OfType<CommunicationStatus>().LastOrDefault() is { } c ? c.State + " · " + c.Description : "本次没有通信结果";
     public bool IsTemplateProject => Session.ProjectPath is { } path && IsExamplePath(path);
@@ -82,7 +84,7 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     public bool LogEnabled { get => _logEnabled; set => Set(ref _logEnabled, value); }
     public int ResultImageBudgetMiB { get => _resultBudget; set { if (Set(ref _resultBudget, value)) ResultImageBudgetText = value.ToString(CultureInfo.InvariantCulture); } }
     public string ResultImageBudgetText { get => _resultBudgetText; set => Set(ref _resultBudgetText, value); }
-    public string ActiveCacheDescription => $"当前会话结果图像预算：{Session.ResultImageBudgetBytes / 1048576} MiB；每个视口显示像素缓存：64 MiB（编辑器与设备页分别计，合计上限128 MiB）。新预算下次启动生效。";
+    public long ActiveResultImageBudgetMiB => Session.ResultImageBudgetBytes / (1024 * 1024);
     public WorkspaceCommand NavigateCommand { get; }
     public WorkspaceCommand ToggleNavigationCommand { get; }
     public WorkspaceCommand NewCommand { get; }
@@ -92,6 +94,14 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     public WorkspaceCommand RenameProjectCommand { get; }
     public WorkspaceCommand SaveSettingsCommand { get; }
     public WorkspaceCommand ShowExamplesCommand { get; }
+    public WorkspaceCommand RetryExamplesDirectoryCommand { get; }
+    public ExamplesDirectoryState? ExamplesDirectoryStatus { get; private set; }
+    public void ReportExamplesDirectory(ExamplesDirectoryState state)
+    {
+        ExamplesDirectoryStatus = state;
+        Notify(nameof(ExamplesDirectoryStatus));
+        RetryExamplesDirectoryCommand.Refresh();
+    }
     public Func<Task>? OpenDialogAction { get; set; }
     public Func<string, Task<string>>? PrepareOpenProject { get; set; }
     public Func<string, bool>? AdditionalTemplatePathCheck { get; set; }
@@ -109,7 +119,9 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         RenameProjectCommand = new(_ => Run(RenameSelectedProjectAsync), () => Ready() && SelectedProject?.Exists == true);
         SaveSettingsCommand = new(_ => Run(SaveSettingsAsync), () => !IsWorking);
         ShowExamplesCommand = new(_ => CurrentPage = WorkspacePage.Examples);
-        ApplySettings(_settings); Session.PropertyChanged += SessionChanged; Session.Results.CollectionChanged += ResultsChanged;
+        RetryExamplesDirectoryCommand = new(_ => ExamplesDirectoryChanged?.Invoke(this, EventArgs.Empty),
+            () => ExamplesDirectoryStatus is { Pending: false, Error: not null });
+        ApplySettings(_settings); Session.PropertyChanged += SessionChanged; Session.RunCompleted += RecordRun;
     }
     private bool Ready() => !IsWorking && !Session.IsBusy;
     private void RefreshCommands()
@@ -126,7 +138,7 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         try
         {
             var state = await _store.LoadAsync(); ApplySettings(state.Settings);
-            _recent.Clear(); _recent.AddRange(state.RecentProjects); RefreshRecent();
+            _recent.Clear(); _recent.AddRange(state.RecentProjects.OrderByDescending(project => project.LastOpened)); RefreshRecent();
         }
         catch (Exception ex) { Notice = "设置未加载，使用当前默认值；原文件未覆盖：" + ex.Message; }
     }
@@ -166,7 +178,18 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     }
     private void RefreshRecent()
     {
-        RecentProjects.Clear(); foreach (var entry in _recent.Where(p => string.IsNullOrWhiteSpace(ProjectSearch) || p.Name.Contains(ProjectSearch, StringComparison.OrdinalIgnoreCase) || p.Path.Contains(ProjectSearch, StringComparison.OrdinalIgnoreCase))) RecentProjects.Add(entry);
+        RecentProjects.Clear();
+        foreach (var entry in _recent) RecentProjects.Add(entry);
+        RefreshFilteredProjects();
+    }
+    private void RefreshFilteredProjects()
+    {
+        var selectedPath = SelectedProject?.Path;
+        FilteredProjects.Clear();
+        foreach (var entry in _recent.Where(p => string.IsNullOrWhiteSpace(ProjectSearch) ||
+            p.Name.Contains(ProjectSearch, StringComparison.OrdinalIgnoreCase) || p.Path.Contains(ProjectSearch, StringComparison.OrdinalIgnoreCase)))
+            FilteredProjects.Add(entry);
+        SelectedProject = FilteredProjects.FirstOrDefault(p => string.Equals(p.Path, selectedPath, StringComparison.OrdinalIgnoreCase));
     }
     private ProjectStore ProjectStore() => new(Session.Registry, new Dictionary<string, string> { ["cvinspect.pattern"] = "0.34.0+0eddfbaa" });
     public async Task CopySelectedProjectAsync()
@@ -179,36 +202,24 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         // Preserve external references via absolute paths; this is a project copy, not an asset export.
         var store = ProjectStore(); var source = await store.LoadAsync(selected.Path);
         var sourceRoot = Path.GetDirectoryName(selected.Path)!;
-        var nodes = source.Nodes.Select(n => n.NodeTypeId is "ImageInput" or "TemplateMatching" ? RebaseNode(n, sourceRoot) : n).ToList();
-        var copy = source with { ProjectId = Guid.NewGuid(), ProjectName = name, Nodes = nodes, TemplateResources = source.TemplateResources.Select(t => t with { Path = VisionPlatform.Runtime.Projects.ProjectStore.ResolveResourcePath(sourceRoot, t.Path) }).ToList() };
+        var copy = ProjectResourcePaths.Rebase(source, sourceRoot, targetDirectory, useAbsolutePaths: true)
+            with { ProjectId = Guid.NewGuid(), ProjectName = name };
         var layout = await EditorLayoutStore.LoadAsync(selected.Path, source.ProjectId);
         var target = Path.Combine(targetDirectory, "project.json"); await store.SaveAsync(target, copy);
         if (layout is not null) await EditorLayoutStore.SaveAsync(target, layout with { ProjectId = copy.ProjectId });
         await RememberProjectAsync(target, name); SelectedProject = _recent.First(p => p.Path == target);
         Notice = "已创建独立工程副本。资源保持原有效位置；源工程未修改。";
     }
-    private static NodeSpecification RebaseNode(NodeSpecification n, string root)
-    {
-        var values = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(n.Parameters.GetRawText(), JsonDefaults.Options)!;
-        var key = n.NodeTypeId == "ImageInput" ? "Path" : "TemplatePath";
-        if (values.TryGetValue(key, out var path) && path.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(path.GetString()))
-            values[key] = JsonDefaults.Element(VisionPlatform.Runtime.Projects.ProjectStore.ResolveResourcePath(root, path.GetString()!));
-        return n with { Parameters = JsonDefaults.Element(values) };
-    }
     public async Task RenameSelectedProjectAsync()
     {
         var selected = SelectedProject ?? throw new InvalidOperationException("请选择工程。"); var name = RenameText.Trim();
         if (IsExamplePath(selected.Path)) throw new InvalidOperationException("内置示例是只读模板，请先复制为新工程。");
         if (name.Length is 0 or > 120) throw new ArgumentException("工程名长度必须为1..120。");
-        if (string.Equals(Session.ProjectPath, selected.Path, StringComparison.OrdinalIgnoreCase))
-        {
-            Session.ProjectName = name; await Session.SaveAsync(selected.Path);
-        }
-        else
-        {
-            var store = ProjectStore(); var project = await store.LoadAsync(selected.Path); await store.SaveAsync(selected.Path, project with { ProjectName = name });
-        }
-        await RememberProjectAsync(selected.Path, name); SelectedProject = _recent.First(p => p.Path == selected.Path);
+        await Session.RenameSavedProjectAsync(selected.Path, name);
+        var index = _recent.FindIndex(p => string.Equals(p.Path, selected.Path, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0) _recent[index] = _recent[index] with { Name = name };
+        RefreshRecent();
+        await PersistAsync();
         Notice = "工程名称已更新；文件位置和资源引用保持有效。";
     }
     private async Task PersistAsync()
@@ -217,19 +228,13 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         try { await _store.SaveAsync(new(1, _settings, _recent.ToArray())); }
         finally { _persistGate.Release(); }
     }
-    private void ResultsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
-    { if (Session.IsBusy && Session.Results.Count > 0) _runCandidate = true; }
     private void SessionChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_disposed) return;
         // Examples open through the same Session, without passing the ordinary file dialog.
         if (e.PropertyName == nameof(IEditorSession.ProjectPath) && Session.ProjectPath is { } opened && !IsExamplePath(opened))
             _pendingRecent = RememberOpenedAsync(opened, Session.ProjectName);
-        if (e.PropertyName == nameof(IEditorSession.IsBusy))
-        {
-            RefreshCommands();
-            if (!Session.IsBusy && _runCandidate) { _runCandidate = false; RecordRun(); }
-        }
+        if (e.PropertyName == nameof(IEditorSession.IsBusy)) RefreshCommands();
         Notify(nameof(RuntimeStatus)); Notify(nameof(CurrentDecision)); Notify(nameof(CommunicationStatus)); Notify(nameof(IsTemplateProject));
     }
     private async Task RememberOpenedAsync(string path, string name)
@@ -243,15 +248,17 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         await _persistGate.WaitAsync();
         _persistGate.Release();
     }
-    private void RecordRun()
+    private void RecordRun(object? sender, EditorRunCompletion run)
     {
-        var status = Session.Results.Any(r => r.Status == "Failed") ? "Failed" : Session.Results.Any(r => r.Status == "Cancelled") ? "Cancelled" : "Success";
-        var item = new WorkspaceRunRecord(DateTimeOffset.Now, Session.ProjectName, status, Session.Results.Sum(r => r.Milliseconds), Session.Results.Count, CurrentDecision);
+        if (_disposed) return;
+        var item = new WorkspaceRunRecord(run.FinishedAt, run.ProjectName, run.Status.ToString(),
+            run.Elapsed.TotalMilliseconds, run.NodeCount, run.Status == NodeExecutionStatus.Success ? CurrentDecision : "尚无判定输出");
         RunHistory.Insert(0, item); while (RunHistory.Count > 50) RunHistory.RemoveAt(RunHistory.Count - 1);
-        var error = string.Join("; ", Session.Results.Where(r => !string.IsNullOrEmpty(r.Error)).Select(r => r.Name + ": " + r.Error));
+        var errors = Session.Results.Where(r => !string.IsNullOrEmpty(r.Error)).Select(r => r.Name + ": " + r.Error);
+        var error = string.Join("; ", errors.DefaultIfEmpty(run.Error ?? ""));
         var message = $"{item.Project} · {item.Status} · {item.Milliseconds:F3} ms · {item.Decision}" + (error.Length == 0 ? "" : " · " + error);
         Logs.Insert(0, new(item.Time, message)); while (Logs.Count > 100) Logs.RemoveAt(Logs.Count - 1);
-        Notify(nameof(LastElapsed));
+        Notify(nameof(LastElapsed)); Notify(nameof(LastRunStatus));
         if (_settings.LogEnabled) _ = WriteLogAsync(new(item.Time, message));
     }
     private async Task WriteLogAsync(WorkspaceLogEntry entry)
@@ -269,7 +276,7 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     }
     public void Dispose()
     {
-        if (_disposed) return; _disposed = true; Session.PropertyChanged -= SessionChanged; Session.Results.CollectionChanged -= ResultsChanged;
+        if (_disposed) return; _disposed = true; Session.PropertyChanged -= SessionChanged; Session.RunCompleted -= RecordRun;
     }
 }
 

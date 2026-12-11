@@ -47,7 +47,10 @@ public sealed class ExampleCatalog(string root, ProjectStore store)
         var errors=new List<string>();
         try
         {
-            if(!Within(Root,entry.Directory))throw new InvalidDataException("示例不属于当前示例目录。");
+            var directory = Path.GetFullPath(entry.Directory);
+            if (!Path.TrimEndingDirectorySeparator(Root).Equals(Path.TrimEndingDirectorySeparator(directory), StringComparison.OrdinalIgnoreCase) &&
+                !Within(Root, directory))
+                throw new InvalidDataException("示例不属于当前示例目录。");
             var manifest=entry.Manifest;
             if(manifest.Files.Count==0||manifest.Files.Count>2000)throw new InvalidDataException("示例资源清单为空或过大。");
             foreach(var (relative,hash) in manifest.Files)
@@ -78,6 +81,8 @@ public sealed class ExampleCatalog(string root, ProjectStore store)
                     "TemplateMatching"=>node.Parameters.Deserialize<TemplateMatchingParameters>(JsonDefaults.Options)?.TemplatePath,
                     _=>null
                 };
+                if (node.NodeTypeId == "ImageInput" && string.IsNullOrWhiteSpace(resource) &&
+                    project.Connections.Any(e => e.TargetNodeId == node.NodeId && e.TargetPort is "Image" or "FilePath")) continue;
                 if(resource is not null)CheckListed(resource);
             }
             foreach(var reference in project.TemplateResources)
@@ -107,8 +112,7 @@ public sealed class ExampleCatalog(string root, ProjectStore store)
         var errors=await ValidateAsync(entry,ct).ConfigureAwait(false);if(errors.Count>0)throw new InvalidDataException(string.Join("；",errors));
         var destination=Path.GetFullPath(destinationDirectory);
         if(destination.Equals(Root,StringComparison.OrdinalIgnoreCase)||Within(Root,destination))throw new InvalidOperationException("不能将用户工程保存到内置示例目录。");
-        System.IO.Directory.CreateDirectory(destination);
-        var target=Path.Combine(destination,"example-"+Guid.NewGuid().ToString("N"));System.IO.Directory.CreateDirectory(target);
+        var target = CreateProjectCopyDirectory(destination);
         // Every copy is new. If interrupted, a clearly identifiable partial folder is left for inspection;
         // the current project is not switched until the copy validates. No user directory is recursively deleted.
         var sourceProject=await store.LoadAsync(entry.ProjectPath,ct).ConfigureAwait(false);
@@ -125,6 +129,9 @@ public sealed class ExampleCatalog(string root, ProjectStore store)
         await store.SaveAsync(path,sourceProject with { ProjectId=Guid.NewGuid(),ProjectName=projectName??entry.Manifest.Name+" · 副本" },ct).ConfigureAwait(false);
         return path;
     }
+
+    internal static string CreateProjectCopyDirectory(string parent) =>
+        Directory.CreateDirectory(Path.Combine(Path.GetFullPath(parent), "example-" + Guid.NewGuid().ToString("N"))).FullName;
 
     public static string SafeFile(string directory,string relative)
     {

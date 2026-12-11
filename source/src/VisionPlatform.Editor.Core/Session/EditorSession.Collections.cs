@@ -12,10 +12,10 @@ public sealed partial class EditorSession
     private VisionItem? _collectionSelection;
     public CollectionDisplayResult? CollectionDisplay => _collectionDisplay;
     public VisionItem? CollectionSelection => _collectionSelection;
-    private void RefreshCollectionDisplay(object? selected = null)
+    private void RefreshCollectionDisplay(object? selected = null, bool useNodeOutputs = true)
     {
         _collectionSelection = null; Notify(nameof(CollectionSelection));
-        var values = SelectedOutputs.Select(o => o.Value);
+        var values = useNodeOutputs ? SelectedOutputs.Select(o => o.Value) : [];
         _collectionDisplay = selected as CollectionDisplayResult ?? (selected is VisionCollection c ? new(c, new()) :
             values.OfType<CollectionDisplayResult>().FirstOrDefault() ?? (values.OfType<VisionCollection>().FirstOrDefault() is { } collection ? new(collection, new()) : null));
         Notify(nameof(CollectionDisplay));
@@ -42,6 +42,6 @@ public sealed partial class EditorSession
         await NewAsync(); _document = new ProjectDocument { ProjectName = "逐项子流程", Nodes = body.Nodes, Connections = body.Connections };
         _projectName = _document.ProjectName; _resourceRoot = Path.GetFullPath(resourceRoot); ReplaceGraph(_document, null);
         foreach (var node in Nodes) if (body.NodeLocations.TryGetValue(node.NodeId, out var point)) { node.X = point.X; node.Y = point.Y; }
-        SetChanges(false); NotifyProjectProperties();
+        MarkSavedState(); NotifyProjectProperties();
     }
 }

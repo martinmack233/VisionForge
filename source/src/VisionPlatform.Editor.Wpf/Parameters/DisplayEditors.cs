@@ -6,6 +6,7 @@ using System.Windows.Media;
 using VisionPlatform.Editor.Core.Models;
 using VisionPlatform.Editor.Core.Parameters;
 using VisionPlatform.Editor.Core.Session;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.Parameters;
 
@@ -17,9 +18,13 @@ public sealed class DisplayFieldSelector : StackPanel
     private bool _updating;
     public IReadOnlyList<string> AvailableKeys { get; private set; } = [];
     public DisplayFieldSelector(ParameterValue field, IEditorSession session, EditorNode node)
+        : this(field, () => DisplayFieldCatalog.Available(session, node),
+            "勾选显示内容；↑↓调整顺序。字段来自本次输入或已连接类型。") { }
+
+    public DisplayFieldSelector(ParameterValue field, Func<IReadOnlyList<DisplayFieldChoice>> available, string hint)
     {
-        _field = field; _available = () => DisplayFieldCatalog.Available(session, node);
-        Children.Add(new TextBlock { Text = "勾选显示内容；↑↓调整顺序。字段来自本次输入或已连接类型。", TextWrapping = TextWrapping.Wrap });
+        _field = field; _available = available;
+        Children.Add(new TextBlock { Text = hint, TextWrapping = TextWrapping.Wrap });
         var refresh = new Button { Content = "更新可用字段", HorizontalAlignment = HorizontalAlignment.Left, Margin = new(0, 5, 0, 5) };
         refresh.Click += (_, _) => Refresh(); Children.Add(refresh); Children.Add(_rows);
         field.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(field.Text) && !_updating) Refresh(); }; Refresh();
@@ -105,9 +110,18 @@ public sealed class DisplayNumberEditor : StackPanel
         }
     }
 }
-public sealed record EnumChoice(string Key, string Label, string Description);
+public sealed record EnumChoice(string Key, string Label, string Description)
+{
+    public string EnglishLabel => EnumPresentation.EnglishLabel(Label, Key);
+}
 public static class EnumPresentation
 {
+    internal static string EnglishLabel(string label, string identifier)
+    {
+        var translation = UiText.GetEnglishExact(label);
+        return translation == label ? UiText.EnglishLabel(identifier) : translation;
+    }
+
     public static IReadOnlyList<EnumChoice> Choices(ParameterFieldDescriptor field) => field.Choices.Select(key =>
     {
         var label = (field.ValueType.Name, key) switch
@@ -125,6 +139,14 @@ public static class EnumPresentation
             ("ImageArithmeticOperation", "AbsoluteDifference") => "绝对差分", ("ImageArithmeticOperation", "Add") => "饱和加法", ("ImageArithmeticOperation", "Subtract") => "饱和减法", ("ImageArithmeticOperation", "Weighted") => "加权组合（8位饱和）",
             ("ContourRetrieval", "External") => "仅外边界", ("ContourRetrieval", "List") => "全部边界（无层级）", ("ContourRetrieval", "CComp") => "外边界/孔洞两层", ("ContourRetrieval", "Tree") => "完整轮廓树",
             ("ContourChain", "Simple") => "压缩直线段端点", ("ContourChain", "None") => "保留边界点",
+            ("ThresholdMode" or "BinaryThresholdType", "Binary") => "二值化",
+            ("ThresholdMode" or "BinaryThresholdType", "BinaryInv") => "反相二值化",
+            ("ThresholdMode", "Trunc") => "截断阈值",
+            ("ThresholdMode", "ToZero") => "低于阈值置零",
+            ("ThresholdMode", "ToZeroInv") => "高于阈值置零",
+            ("FlipDirection", "Horizontal") => "水平翻转",
+            ("FlipDirection", "Vertical") => "垂直翻转",
+            ("FlipDirection", "Both") => "水平和垂直翻转",
             ("YoloExecutionMode", "Resident") => "会话常驻（复用模型）", ("YoloExecutionMode", "PerRequest") => "逐次进程（兼容对照）",
             ("YoloImageChannel", "Png") => "受控PNG文件", ("YoloImageChannel", "UncompressedTiff") => "受控无压缩TIFF文件",
             ("YoloQueuePolicy", "Wait") => "有界等待（每帧检测）", ("YoloQueuePolicy", "Reject") => "队列满明确拒绝",

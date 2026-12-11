@@ -4,6 +4,7 @@ using System.Text.Json;
 using VisionPlatform.Acquisition;
 using VisionPlatform.Contracts.Geometry;
 using VisionPlatform.Contracts.Images;
+using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Contracts.Acquisition;
 using VisionPlatform.Contracts.Results;
 using VisionPlatform.Contracts.Measurement;
@@ -17,9 +18,15 @@ namespace VisionPlatform.Editor.Core.Session;
 
 public enum EditorRunMode { All, ToSelected, Single }
 
+public sealed record EditorRunCompletion(DateTimeOffset FinishedAt, string ProjectName,
+    NodeExecutionStatus Status, TimeSpan Elapsed, int NodeCount, string? Error);
+
 /// <summary>Dispatcher-neutral editor boundary. Session is UI-thread-affine; native work runs off that thread.</summary>
 public interface IEditorSession : INotifyPropertyChanged, IDisposable
 {
+    /// <summary>Raised once after a started execution ends, even when no outputs are published.</summary>
+    event EventHandler<EditorRunCompletion>? RunCompleted;
+    Task RenameSavedProjectAsync(string path, string name);
     CameraSession? CameraSession => null;
     long AcquisitionRevision => 0;
     NodeRegistry Registry { get; }
@@ -52,6 +59,8 @@ public interface IEditorSession : INotifyPropertyChanged, IDisposable
     bool IsBusy { get; }
     bool HasChanges { get; }
     long Revision { get; }
+    /// <summary>Changes when a project is opened or replaced, including reopening the same document.</summary>
+    long ProjectGeneration { get; }
     long RetainedImageBytes { get; }
     long ResultImageBudgetBytes { get; }
     void AddNode(string typeId, double x = 0, double y = 0);

@@ -1,0 +1,109 @@
+{
+  "SchemaVersion": 3,
+  "ProjectId": "ae1ad6e8-43f8-4aa8-9e58-a9adf6208640",
+  "ProjectName": "\u9762\u9635\u6807\u5B9A\u4E0E\u70B9\u56FE\u53BB\u7578\u53D8",
+  "Nodes": [
+    {
+      "NodeId": "image",
+      "NodeTypeId": "ImageInput",
+      "Name": "ImageInput",
+      "Parameters": {
+        "Path": "views/board-01.png"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "board",
+      "NodeTypeId": "DetectCalibrationBoard",
+      "Name": "DetectCalibrationBoard",
+      "Parameters": {
+        "Columns": 9,
+        "Rows": 6,
+        "SquareSize": 10
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "calibration",
+      "NodeTypeId": "LoadCameraCalibration",
+      "Name": "LoadCameraCalibration",
+      "Parameters": {
+        "Path": "camera.json",
+        "ExpectedSha256": "6F42202E9C7DFD9F3001E19B90739D68B3B675F076CF966AB046AB01E5AA9C9F"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "undistort",
+      "NodeTypeId": "UndistortImage",
+      "Name": "UndistortImage",
+      "Parameters": {
+        "Alpha": 0,
+        "CropValidRegion": false
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "points",
+      "NodeTypeId": "UndistortPoints",
+      "Name": "UndistortPoints",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "display",
+      "NodeTypeId": "ImageDisplay",
+      "Name": "ImageDisplay",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "image",
+      "SourcePort": "Image",
+      "TargetNodeId": "board",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "image",
+      "SourcePort": "Image",
+      "TargetNodeId": "undistort",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "calibration",
+      "SourcePort": "Calibration",
+      "TargetNodeId": "undistort",
+      "TargetPort": "Calibration"
+    },
+    {
+      "SourceNodeId": "board",
+      "SourcePort": "Corners",
+      "TargetNodeId": "points",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "undistort",
+      "SourcePort": "Geometry",
+      "TargetNodeId": "points",
+      "TargetPort": "Geometry"
+    },
+    {
+      "SourceNodeId": "undistort",
+      "SourcePort": "CorrectedImage",
+      "TargetNodeId": "display",
+      "TargetPort": "Image"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {},
+  "AiProject": null
+}

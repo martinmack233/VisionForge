@@ -1,0 +1,157 @@
+# Stable key	Simplified Chinese	English
+barcode.Name	一维条码识别	1D barcode recognition
+barcode.Description	本地合成图真实识别 VP12345678；Text 进入文本显示，Success 进入条件分支。	Read VP12345678 from a synthetic image and route Text and Success to the result and conditional nodes.
+barcode.Instructions	一键运行，选择识别节点的 Result 查看结构化字段及定位 Overlay。绘制轴对齐 ROI 并绑定可限制区域；其他格式先显式转换成 Mono8。可选空白图验证无旧结果。	Quick run, then inspect Result for structured fields and the location overlay. Bind an axis-aligned ROI to limit the search. Convert other formats explicitly to Mono8. A blank image should clear the previous result.
+basic.Name	基础图像处理	Basic image processing
+basic.Description	高斯滤波、固定阈值和图像预览。可调整ThresholdValue观察边缘变化。	Apply a Gaussian blur and fixed threshold, then preview the image.
+basic.Instructions	选择打开查看完整流程，或一键运行；修改参数后应用并重新运行。	Open the flow or select Quick run. Change ThresholdValue, apply the parameters, and run again to observe the edges.
+beginner-01-display.Name	01 看懂图像、数字与布尔显示	01 Display images, numbers, and booleans
+beginner-01-display.Description	目标数量：3；数量等于3：True；原图320×240且有3个目标框。	Find three objects. Show True for the count check and three boxes on the 320×240 source image.
+beginner-01-display.Instructions	1. 点击“一键运行”，软件会创建可写副本。\n2. 选“③ 看图像和目标框”，查看Image输出及3个目标框；点击图像输出端口可预览。\n3. 选“④ 看数字转文字”和“⑥ 看布尔结果”，查看节点摘要和右侧“执行结果”。\n4. 选“⑤ 数量是否等于3”，在参数面板查看比较目标值。图像端口不能直接连接文字端口。	1. Select Quick run to create a writable copy.\n2. Select image output ③ to see the source and three boxes.\n3. Select text nodes ④ and ⑥ to inspect the summaries and execution results.\n4. Select comparison node ⑤ to see the number being compared. Image and text ports have different types.
+beginner-02-crop.Name	02 矩形裁切：只取需要的区域	02 Crop a rectangular region
+beginner-02-crop.Description	裁切图80×60；局部(0,0)对应原图(30,30)，原图仍320×240。	The crop is 80×60. Its local point (0,0) maps to source point (30,30). The source remains 320×240.
+beginner-02-crop.Instructions	1. 一键运行后，分别选择“② 查看原图”和“④ 查看裁切后的新图”的Image输出。\n2. 选裁切节点，查看左上角(30,30)、宽80、高60；参数单位是原图像素。\n3. 点击CoordinateTransform输出，查看OffsetX=30、OffsetY=30；裁切图(0,0)映射回原图(30,30)。\n4. 图像窗口1:1/适应/平移只改变显示，不改变上述坐标。	1. Select Quick run and compare image outputs ② and ④.\n2. Inspect the crop at (30,30), width 80 and height 60, in source pixels.\n3. Inspect CoordinateTransform for OffsetX=30 and OffsetY=30.\n4. Zoom and pan without changing the source coordinates.
+beginner-03-rotated-crop.Name	03 旋转裁切：把倾斜区域摆正	03 Straighten a tilted region
+beginner-03-rotated-crop.Description	裁切图120×60；倾斜区域被摆正；坐标矩阵保留30°旋转。	The crop is 120×60 and the transform retains the 30° angle.
+beginner-03-rotated-crop.Instructions	1. 一键运行，比较原图倾斜面板与裁切后的水平面板。\n2. 选旋转裁切节点：中心(160,120)、宽120、高60、角度30°（图像Y向下，正角顺时针）。\n3. 查看CroppedImage与CoordinateTransform：变换方向是裁切局部像素中心→原图。\n4. 本例通过参数给定位置，不需要模板或模型。已有ROI/Pose输入连接时会覆盖相应几何参数。	1. Select Quick run and compare the tilted input with the horizontal crop.\n2. Inspect center (160,120), width 120, height 60, and angle 30° clockwise with Y increasing downward.\n3. Inspect CroppedImage and CoordinateTransform, which maps local pixel centers to the source.\n4. This example uses explicit parameters. Connected ROI or Pose inputs take precedence.
+beginner-04-collection.Name	04 集合：筛选、排序和选择一项	04 Filter, sort, and select collection items
+beginner-04-collection.Description	检测4项 → 筛选3项；索引1选中第二个矩形，裁切图30×20。	Four objects become three. Index 1 selects the second rectangle, producing a 30×20 crop.
+beginner-04-collection.Instructions	1. 一键运行；原图有3个矩形和1个小点。\n2. 查看筛选参数Area≥100，再看排序参数X升序，小点被滤掉。\n3. 选“⑫ 看全部筛选结果”，打开“集合/逐项”面板，点击列表行以高亮并查看局部。\n4. 索引1是第二项，裁切预览应为30×20。选择单项不会改变原集合。\n5. 在集合显示参数中勾选字段、改变颜色/字号，再应用并重新运行。	1. Quick run finds three rectangles and a dot.\n2. Inspect Area≥100 and ascending X to see how the dot is removed and the rectangles ordered.\n3. Select result node ⑫, then select a row in Collections / iterations to highlight or zoom to it.\n4. Check that index 1 produces the 30×20 crop.\n5. Try the display fields, color, and font size.
+beginner-05-loop.Name	05 逐项循环：三个ROI分别检测	05 Run the same inspection for three ROIs
+beginner-05-loop.Description	完成3项，Complete=True；索引0/1/2分别返回Number=1/2/3、NG/OK/OK。NG项也完成执行。	All three iterations complete. Their Number values are 1, 2, and 3 and their decisions are NG, OK, and OK.
+beginner-05-loop.Instructions	1. 一键运行，选“④ 查看3次循环的完整结果”，打开右侧“集合/逐项”。\n2. 三行依次是索引0/1/2，Number为1/2/3，状态NG/OK/OK；全部节点可以执行成功，同时某项业务NG。\n3. 选逐项节点，在参数中点击“编辑逐项子流程”。当前项是本次ROI，Index从0开始，Image是同一张共享原图。\n4. 子流程中Blob的ROI线必须来自当前项；IterationOutput明确收集文字、数量、判定和原图ROI。\n5. 运行后可在逐项调试下拉框选择某次迭代和中间节点/端口。只保留3次调试，切换/重跑后旧结果失效。	1. Select Quick run and view node ④ in Collections / iterations.\n2. Check indices 0–2, counts 1–3, and decisions NG/OK/OK. The NG item completed execution.\n3. Select the per-item node and choose Edit per-item subflow. Item is the current ROI, Index is zero-based, and Image is the shared source.\n4. The Blob ROI comes from the current item. IterationOutput collects the text, count, decision, and source ROI.\n5. Inspect a retained iteration and port. Three traces are retained, and a rerun replaces them.
+blob-filter.Name	Blob 缺陷筛选	Filter Blob defects
+blob-filter.Description	正常图有2个大目标，异常图有3个；形态学去除微小噪点，面积筛选后得到真实OK/NG。	Morphology removes small specks. Area filtering leaves two targets in the normal image and three in the NG image.
+caliper.Name	卡尺亚像素边缘测量	Subpixel caliper edge measurement
+caliper.Description	投影灰度剖面、梯度峰值抛物线拟合定位非整数边缘，再最小二乘拟合直线；输出像素坐标。	Find a grayscale gradient peak, refine its position with a parabolic fit, then fit a line in pixel coordinates.
+calibration-workbench.Name	视觉标定与相机点转基座	Calibrate a camera and map points to the robot base
+calibration-workbench.Description	用四组合成照片练习内参与眼在手外，再使用真实拟合导出的外参在工程中转换相机三维点。	Practice intrinsic and eye-to-hand calibration with four synthetic image sets, then use the fitted extrinsics to map a 3D camera point to the robot base.
+calibration-workbench.Instructions	先进入工作区 → 视觉标定练习。可直接运行方案，查看去畸变及基座坐标（毫米）。	Open Visual calibration to practice. Run this example to see the undistorted image and base coordinates in millimetres.
+calibration-workbench.Flow	合成光学点 → 文件字段 → 相机三维点转基座 → 文本显示；原图 + 内参 → 去畸变。	Read a 3D optical point, map it to the robot base, and display its coordinates. The image and intrinsics feed a separate undistortion branch.
+calibration-workbench.LearningGoals	分清原图像素与相机光学三维坐标，观察基座坐标及外参资源。	Identify source pixels, 3D optical coordinates, the extrinsic resource, and the coordinates in the robot base frame.
+calibration-workbench.ExpectedSummary	输出三项基座坐标（mm）并显示 960×720 的去畸变原图。	Display the three base coordinates in millimetres and the undistorted 960×720 image.
+calibration-workbench.TryIt	用标定页重新求解并导出同组外参，再替换本工程的资源引用。	Recompute and export the extrinsics in the calibration workspace, then point this project copy at the new file.
+calibration-workbench.Verification	四组合成照片通过特征检测、内参、外参求解与独立验证。工程输出由保存的外参实际计算。	Four synthetic datasets passed feature detection, intrinsic and extrinsic calibration, and independent validation. The flow computes its output from saved extrinsics.
+calibration-workbench.Tags	视觉标定 · 眼在手外 · 棋盘格 · 圆点阵列	Visual calibration · Eye-to-hand · Checkerboard · Circle grid
+calibration-workbench.Category	相机标定	Camera calibration
+circle.Name	圆形尺寸测量	Measure a circular feature
+circle.Description	沿预设圆周使用径向卡尺提取真实边缘点，再抗离群圆拟合，显示圆心、半径、直径和误差。	Radial calipers supply edge points for a robust fit. Inspect center, radius, diameter, and error.
+collection-blob-measure.Name	多Blob · 筛选排序与逐项测量	Measure filtered Blobs one at a time
+collection-blob-measure.Description	真实Blob集合筛选排序，逐项测量并汇总OK/NG。	Filter and sort a Blob collection, then measure each result and collect OK/NG decisions.
+collection-blob-measure.Instructions	复制并运行。BlobDetection真实输出四个连通域；集合按Area>=100筛除小点，按X稳定排序，再逐项把当前Blob转ROI，用原DistanceMeasure计算ROI中心到右边中点距离，并以>=12像素判定。结果应为10/15/25像素，对应NG/OK/OK。参数面板可改变筛选和判定，旧结果会失效。	Copy and run. Filter the four components by Area≥100 and sort by X. The subflow measures from the ROI center to the right edge midpoint. Distances of 10, 15, and 25 pixels produce NG, OK, and OK at the 12-pixel minimum.
+collection-multi-ocr.Name	多区域英文OCR · 集合逐项	Read several ROIs with OCR
+collection-multi-ocr.Description	三个独立ROI顺序识别，保留每项来源、索引、文本及置信度。无需YOLO权重。	Recognize three regions in order, preserving each source ROI, index, text, and confidence. YOLO weights are optional for other examples only.
+collection-multi-ocr.Instructions	打开后先复制为用户工程，再运行。图中三个英文/数字区域使用正式RoiCollection参数，ForEach按0、1、2顺序调用原OCR节点。选择集合结果显示节点，在集合/逐项面板选择结果可高亮及查看局部；选择逐项节点可查看保留迭代端口。参数面板可编辑ROI集合和子流程，OCR文本布局可选择单行、多行块或自动。	Copy and run with the configured OCR engine. Select a result row to highlight its ROI or inspect the crop. Use Edit per-item subflow to review the OCR node and its single-line, text-block, and automatic layout options.
+host-tcp.Name	上位机TCP调用检测	Call inspection from a host over TCP
+host-tcp.Description	显式启动Loopback Host，由版本化长度前缀TCP客户端加载、运行、轮询并取回真实结果。	A length-prefixed loopback protocol loads, runs, and retrieves inspection results.
+host-tcp.Instructions	一键运行仅执行离线检测图，不自动启动监听。独立模式：VisionPlatform.RuntimeHost.exe --project Examples/host-tcp/project.json --once。TCP模式：启动VisionPlatform.RuntimeHost.exe --port 0，记录输出地址与端口，再使用python tools/runtimehost_client.py --port 实际端口 --project 本工程绝对路径加载并运行。完整参数和消息见Host协议文档。	Quick run executes the offline flow. To test TCP, explicitly run VisionPlatform.RuntimeHost.exe --port 0 and use tools/runtimehost_client.py with the reported port and an absolute project path. For the single-run form, use --project and --once. See the host protocol guide.
+inspection-aligned-difference.Name	已对齐图像 · 差分缺陷检测	Detect differences in aligned images
+inspection-aligned-difference.Description	先复制为用户工程，再运行。两幅图由同一坐标网格合成，已经对齐；本例不执行自动配准。显式允许参考图跨帧，尺寸/格式/坐标仍须完全相同。应找到2个差异目标，业务判定NG，节点执行成功。可查看原始差分与真实区域统计。	The two synthetic images already share a coordinate grid. Expect two changed regions and an NG decision.
+inspection-color-shapes.Name	颜色区域 · HSV与全部轮廓	Segment HSV colors and measure every contour
+inspection-color-shapes.Description	复制并运行。HSV H=0..179，S/V=0..255；绿色范围得到2个区域，红/蓝区域不通过。工作颜色数据不当作BGR显示，Preview是显式还原的显示图。轮廓分析每个目标，保留旋转角度及来源。	The green HSV interval selects two shapes. Red and blue are excluded.
+inspection-hough-measure.Name	多几何目标 · 霍夫与逐项测量	Detect Hough geometry and measure each item
+inspection-hough-measure.Description	复制并运行。Canny真实边缘→概率霍夫线段→长度筛选/排序→顺序子流程使用原DistanceMeasure测量端点距离。另有独立霍夫圆输出口。算法不是亚像素拟合。线段数受OpenCV边缘/投票影响，不把重复边缘线段当物理目标去重。	Canny edges feed probabilistic Hough segments, followed by length filtering and per-item measurement.
+logic.Name	条件分支判断	Conditional branch
+logic.Description	根据真实Blob数量选择True/False分支；未选择的分支在调用前即Skipped。	Compare real Blob counts. The branch not selected by the condition is skipped before execution.
+ocr.Name	OCR 英文数字识别	Recognize English letters and digits
+ocr.Description	本地合成图真实识别 VISION 12345；Text 进入文本显示，Success 进入条件分支。	Read VISION 12345 from a synthetic image. Text feeds display and Success feeds a branch.
+ocr-chinese-excel.Name	OCR · 中文、英文与混排	OCR: Chinese, English, and mixed text
+ocr-chinese-excel.Description	同一张合成标签，用三个 ROI 分别识别纯中文、英文数字和中英混排。结果可在节点中查看，混排行导出 Excel。	Use three ROIs on one synthetic label to read Chinese, English with digits, and mixed text. Inspect the node outputs and export the mixed line to Excel.
+ocr-chinese-excel.Instructions	1. 点击“一键运行”，会创建可写副本。\n2. 在画布选择 ocr、ocr-zh、ocr-en，查看参数中的语言和原图像素 ROI。选择 Result 查看置信度和识别框。\n3. 分别选择 text、text-zh、text-en 查看三行文字。Excel 节点的 Path 指向副本 outputs 目录中的工作簿。	1. Select Quick run to create a writable copy.\n2. Select ocr, ocr-zh, or ocr-en and inspect its language and source-pixel ROI. Use Result to view confidence and recognition boxes.\n3. View the three strings in text, text-zh, and text-en. Find the workbook under outputs using the Excel node’s Path.
+ocr-chinese-excel.Flow	原图 → 三路 OCR（混排、中文、英文）→ 三个文本结果；混排行 → Excel。	Source image → three OCR branches (mixed, Chinese, English) → three text displays. The mixed line also feeds Excel.
+ocr-chinese-excel.LearningGoals	用同一原图比较三种语言设置，区分可显示的 Text 与包含置信度和识别框的 Result。	Compare three language settings on the same source image. Text is the recognized string. Result includes confidence and recognition boxes.
+ocr-chinese-excel.ExpectedSummary	从上到下：产品编号 A0123、产品编号、VISION 12345。Excel 保存混排行与源图路径，并以数值写入置信度。	Top to bottom: 产品编号 A0123, 产品编号, and VISION 12345. The workbook stores the mixed text, a numeric confidence, and the image path.
+ocr-chinese-excel.TryIt	在副本中选 ocr-en，把 ROI 的 Y 从 442 改为 12，语言改为“简体中文＋英文”，应用后按 F5。另外两路仍使用各自的 ROI。	In the copy, select ocr-en. Change ROI Y from 442 to 12, select Simplified Chinese + English, apply, and press F5. The other branches keep using their own ROIs.
+ocr-chinese-excel.Verification	使用随包离线 Tesseract 与 eng、chi_sim。示例核对三路识别文本和单行 Excel 写入。	Uses the bundled offline Tesseract engine with eng and chi_sim. Quick run checks the three text outputs and the one-row workbook.
+ocr-chinese-excel.Tags	OCR · 离线 · 中英文 · Excel	OCR · Offline · Chinese and English · Excel
+operators-contrast-edges.Name	低对比增强与真实梯度	Enhance low contrast and inspect gradients
+operators-contrast-edges.Description	先复制到可写目录并运行。原图灰度110/120/130，经线性α=2、β=-220和0..40拉伸得到0/128/255，再Canny及全部轮廓。预期2个目标。点击raw_display.Image与stretch.ProcessedImage作同图对照；gradient_x.Derivative是真实Float32，Preview仅8位绝对值。	Stretch grayscale values 110/120/130 to 0/128/255, then run Canny and extract two contours.
+operators-file-read.Name	受控文件读取与字段选择	Read local files and select fields
+operators-file-read.Description	运行后检查text/json/csv/binary的Result，FileValue分别选择全文、JSON指针、CSV行列和二进制字节。CSV含逗号、双引号转义和引号内换行；JSON指针/a~1b/~0key演示标准转义。资源全部工程相对路径，仅只读，不访问网络、密钥或用户业务文件。	Read text, JSON, CSV, and binary resources using project-relative paths.
+operators-matrix-warp.Name	矩阵与仿射/透视映射	Map images and geometry with matrices
+operators-matrix-warp.Description	复制后运行。仿射和透视各生成独立图像；mapped_roi把原ROI映射为真实四边形，来源键保留，不能当作旋转矩形。mapped_point给出(80,80)的正向映射，InverseTransform可还原。estimate使用明确配对点，不自动注册或标定。matrix/inverse/element展示真实数学矩阵；precision_matrix用于高精度表格编辑。	Compare affine and perspective outputs, including the mapped ROI quadrilateral and original point identity.
+operators-modbus-tcp.Name	Modbus TCP本机只读	Read Modbus TCP on loopback
+operators-modbus-tcp.Description	先复制到可写目录，点击‘启动本地通信测试’：仅动态Loopback教学端口。普通F5的默认端口1不会自动寻找设备。示例只读，测试工具另有明确模拟写入验证。RTU通过‘RTU协议模拟’按钮或Console operator-rtu-sim验证，不打开COM、不等于硬件验收。	The example performs read-only requests against a local simulator.
+operators-random-logic.Name	随机数与统一布尔判定	Compare seeded random values with Boolean logic
+operators-random-logic.Description	固定种子生成4个[0,10)整数，以0基索引2显式选取；分别比较≥0和<10，接统一AND后业务判定OK。没有偷偷选择第一项；新会话复现，同会话再次运行推进随机流。预览是静态示意图，不是运行随机值或缺陷真值。	Generate four integers in [0,10), select zero-based index 2, and check both bounds with AND.
+operators-tcp-request.Name	统一TCP本机请求响应	TCP request and response on loopback
+qr-code.Name	二维码识别	Read a QR code
+qr-code.Description	本地合成图真实识别 VISIONSTUDIO-QR-2026；Text 进入文本显示，Success 进入条件分支。	Read VISIONSTUDIO-QR-2026 from a synthetic image and route Text and Success.
+rotated-crop.Name	旋转裁切	Crop a located rotated target
+rotated-crop.Description	模板定位倾斜目标，输出标准方向裁切图及从裁切图到原图的坐标变换。	Template matching locates a tilted target and determines a crop and its source-coordinate transform.
+runtime-host.Name	RuntimeHost独立检测	Run an inspection in RuntimeHost
+runtime-host.Description	同一工程通过独立RuntimeHost执行，无需启动WPF。	Run the same project independently of the desktop editor.
+runtime-host.Instructions	一键运行仅执行离线检测图，不自动启动监听。独立模式：VisionPlatform.RuntimeHost.exe --project Examples/runtime-host/project.json --once。TCP模式：启动VisionPlatform.RuntimeHost.exe --port 0，记录输出地址与端口，再使用python tools/runtimehost_client.py --port 实际端口 --project 本工程绝对路径加载并运行。完整参数和消息见Host协议文档。	Quick run uses the offline image. To run independently, use VisionPlatform.RuntimeHost.exe --project Examples/runtime-host/project.json --once. See the host protocol guide for the explicit TCP option.
+tcp-loopback.Name	TCP 本地通信	Send inspection results over local TCP
+tcp-loopback.Description	显式启动一次本机回环测试，检测结果经真实TCP字节流发送并与接收值核对；普通打开不监听、不连接、不发送。	An explicit loopback test compares the TCP bytes with the expected result.
+tcp-loopback.Instructions	点击“启动本地 TCP 测试”，由程序建立临时Loopback接收服务；普通运行的gate默认关闭。勿将此教学发送标识用于生产业务。	Select Start local communication test to start the temporary receiver. The normal run leaves the send gate closed.
+template-follow.Name	模板匹配与 ROI 跟随	Template matching and ROI following
+template-follow.Description	两张平移/旋转图验证定位真正改变Blob搜索区域，失配图验证旧姿态失效。	Two translated or rotated inputs move the Blob search region. An unmatched image clears the previous pose.
+virtual-camera.Name	虚拟相机定位检测	Inspect images from a virtual camera
+virtual-camera.Description	从本地文件夹采集真实帧，经原模板定位、ROI跟随、Blob检测和OK/NG。	Use a local folder as the frame source and run matching, ROI following, and Blob inspection.
+virtual-camera.Instructions	打开或一键运行。首次图像为+10度，下一次为平移/-10度，再下一次无目标；循环回到首帧。第三帧应匹配失败并跳过ROI/Blob，不沿用旧姿态。设备页可从当前节点同步配置，预览与运行分开；运行前停止预览，节点采集下一帧。	The first frame is rotated +10°, the second translated and rotated −10°, and the third has no target. Verify the last frame skips ROI and Blob work. Stop live preview before running the flow.
+yolo-external.Name	YOLO 外部模型推理	YOLO inference with an external model
+yolo-external.Description	调用既有 YOLOStudio 推理及 Tile。未配置外部依赖时明确失败，不生成演示框。	Run tiled inference through the configured YOLOStudio backend and a local deployment model.
+yolo-external.Instructions	创建副本，配置 PythonExecutable、YoloStudioRoot、ModelPath（匹配的 deployment.json 必须存在），替换为自有授权图像后运行。可启用原系统 Tiled。默认不下载或加载模型。	Copy the project and configure PythonExecutable, YoloStudioRoot, and ModelPath with matching deployment.json. Use images and weights you have permission to process. The example does not download weights.
+beginner-01-display.LearningGoals	区分图像、整数、Boolean端口；知道节点执行成功和业务判断True是两回事。	Distinguish image, integer, and Boolean ports. An execution can succeed regardless of its Boolean business result.
+beginner-01-display.Flow	图片 → Blob检测 → 图像显示\n目标数量 → 文本显示；数量比较 → 布尔显示	Image → Blob detection → image display\nCount → text display. Count comparison → Boolean display.
+beginner-01-display.TryIt	把比较目标值3改成2，应用后重新运行：布尔显示应False，图像与目标数量仍为3。	Change the expected count from 3 to 2, apply, and rerun. The Boolean becomes False while the three objects remain.
+beginner-01-display.Verification	一键运行会核对本次真实输出。下面技术预期用于复核；修改参数后应以新参数结果为准，不要求原示例固定预期仍通过。	Quick run compares the observed output with the checks below. After a parameter change, use the expectations for your new settings.
+beginner-02-crop.LearningGoals	理解左上角X/Y、宽高和原图/裁切局部坐标；原图不会被裁切覆盖。	Use top-left X/Y, width, and height to relate crop-local pixels to source pixels.
+beginner-02-crop.Flow	图片 → 矩形裁切 → 图像显示（同时保留原图显示）	Image → rectangle crop → image display; keep the source preview alongside it.
+beginner-02-crop.TryIt	把X改成40：输出仍80×60，但局部图会右移。将宽度改为0会提示非法参数；超出原图边界会报错。请在副本中修改。	Change X to 40 to move the 80×60 crop right. A width of zero or a crop beyond the source boundary produces an error.
+beginner-03-rotated-crop.LearningGoals	理解旋转中心、顺时针角度和输出尺寸；输出局部坐标可映射回原图。	Relate the rotation center, clockwise angle, and output size to the source coordinates.
+beginner-03-rotated-crop.Flow	图片 → 旋转裁切 → 图像显示（同时保留原图显示）	Image → rotated crop → image display; keep the tilted source preview alongside it.
+beginner-03-rotated-crop.TryIt	把角度30改成0再运行，输出会保留倾斜；改回30可恢复。越界填充按参数执行，预览缩放不参与计算。	Set the angle to 0° to keep the tilt, then restore 30°. The border setting applies when the crop extends beyond the image.
+beginner-04-collection.LearningGoals	理解集合与单项的区别；筛选保留来源，索引从0开始。	Distinguish a collection from one item. Filtering preserves origin and indices begin at zero.
+beginner-04-collection.Flow	Blob → 集合 → 筛选 → 排序 → 选择第2项 → ROI → 裁切\n筛选集合 → 列表显示 / 数量显示	Blobs → collection → filter → sort → second item → ROI → crop\nFiltered collection → table and count display
+beginner-04-collection.TryIt	把索引1改成0/2查看第1/3项；改成3会明确越界。把面积下限改为2000会得到空集合，选择节点报错而非沿用旧项。	Try index 0 or 2, then verify that index 3 is out of range. Area≥2000 returns an empty collection.
+beginner-05-loop.LearningGoals	理解当前Item、0基Index、显式共享Image与收集输出；学习查看每次迭代。	Use the current Item, zero-based Index, shared source Image, and collection output. Inspect retained iterations.
+beginner-05-loop.Flow	ROI集合 + 共享原图 → 逐项子流程 → 结果集合 → 列表与叠加显示\n子流程：当前项 → ROI → Blob计数 → 比较 → 收集本项结果	ROI collection + shared image → per-item subflow → results table and overlays\nSubflow: current ROI → Blob count → comparison → collect result
+beginner-05-loop.TryIt	在子流程把比较目标值2改成3，保存子流程后重新运行，预期NG/NG/OK。删除一个ROI后只循环2次。空集合返回0项；执行异常按“停止/记录继续”策略处理，NG不是执行异常。循环有数量预算，不支持无限或嵌套循环。	Change the subflow comparison from 2 to 3 for NG/NG/OK. Remove one ROI to run two iterations. An empty collection returns zero results. The configured failure policy handles exceptions; business NG still completes the iteration.
+ExampleCategory0	字符与条码	Text and barcodes
+ExampleCategory1	图像处理	Image processing
+ExampleCategory2	新手入门	Getting started
+ExampleCategory3	目标检测	Object detection
+ExampleCategory4	几何测量	Geometry measurement
+ExampleCategory5	集合与子流程	Collections and subflows
+ExampleCategory6	独立运行	Standalone execution
+ExampleCategory7	传统视觉检测	Traditional inspection
+ExampleCategory8	逻辑控制	Logic
+ExampleCategory9	本轮算子扩充	Operator extensions
+ExampleCategory10	通信与数据	Communication and data
+ExampleCategory11	图像变换	Image transforms
+ExampleCategory12	通信	Communication
+ExampleCategory13	模板匹配	Template matching
+ExampleCategory14	图像采集	Image acquisition
+ExampleCategory15	AI 推理	AI inference
+ExampleCategory16	基础	Basic
+ExampleCategory17	进阶	Advanced
+ExampleCategory18	入门 · 约3分钟	Beginner · ~3 min
+ExampleCategory19	入门 · 约5分钟	Beginner · ~5 min
+collection-multi-ocr.Dependency	随包已审核Tesseract x64与eng语言模型；仅英文/数字能力。	The desktop package includes Tesseract x64 with English language data for Latin text and digits.
+host-tcp.Dependency	TCP演示需用户显式启动本包RuntimeHost和测试客户端；默认仅Loopback，一键运行不创建服务器。	Start the bundled RuntimeHost and a test client explicitly to try TCP. Quick run does not start a server. The default address is loopback.
+yolo-external.Dependency	必需外部依赖：YOLOStudio 原工程、其 Python 环境、授权 ONNX 模型及 deployment.json。请在参数面板配置；本发行包不附带这些资源。	Requires an existing YOLOStudio Python environment, an authorized local ONNX model, and its deployment.json. Configure these in the node parameter panel.
+barcode.Tags	BarcodeReader · 第四阶段B	Barcode reader
+basic.Tags	图像处理 · 离线 · 合成图	Image processing 路 Offline 路 Synthetic images
+beginner-01-display.Tags	新手 · 离线 · 显示 Display	Getting started 路 Offline 路 Display
+beginner-02-crop.Tags	新手 · 离线 · 裁切 Crop	Getting started 路 Offline 路 Crop
+beginner-05-loop.Tags	新手 · 离线 · 循环 ForEach	Getting started 路 Offline 路 ForEach
+blob-filter.Tags	目标检测 · 离线 · 合成图	Object detection 路 Offline 路 Synthetic images
+caliper.Tags	几何测量 · 离线 · 合成图	Geometry measurement 路 Offline 路 Synthetic images
+collection-blob-measure.Tags	只读集合 · 逐项 · Blob · 合成样本	Read-only collections 路 Iterations 路 Blob 路 Synthetic images
+collection-multi-ocr.Tags	只读集合 · 逐项 · OCR · 合成样本	Read-only collections 路 Iterations 路 OCR 路 Synthetic images
+host-tcp.Tags	RuntimeHost · TCP · 第四阶段C	RuntimeHost 路 TCP
+inspection-aligned-difference.Tags	自制合成 · 集合 · 已对齐差分	Synthetic data 路 Collections 路 Aligned differences
+inspection-color-shapes.Tags	自制合成 · 集合 · HSV/Lab	Synthetic data 路 Collections 路 HSV/Lab
+inspection-hough-measure.Tags	自制合成 · 集合 · 霍夫几何	Synthetic data 路 Collections 路 Hough geometry
+logic.Tags	逻辑控制 · 离线 · 合成图	Logic 路 Offline 路 Synthetic images
+ocr.Tags	OCR · 第四阶段B	OCR
+operators-contrast-edges.Tags	自制资源 · 离线 · 图像与矩阵	Synthetic data 路 Offline 路 Images and matrices
+operators-file-read.Tags	自制资源 · 离线 · 数据与逻辑	Synthetic data 路 Offline 路 Data and logic
+qr-code.Tags	QRCodeReader · 第四阶段B	QR code reader
+rotated-crop.Tags	图像变换 · 离线 · 合成图	Image transforms 路 Offline 路 Synthetic images
+tcp-loopback.Tags	通信 · 离线 · 合成图	Communication 路 Offline 路 Synthetic images
+template-follow.Tags	模板匹配 · 离线 · 合成图	Template matching 路 Offline 路 Synthetic images
+virtual-camera.Tags	VirtualCamera · 模板匹配 · ROI · 第四阶段C	VirtualCamera 路 Template matching 路 ROI
+yolo-external.Tags	YoloInference · 第四阶段B	YOLO inference

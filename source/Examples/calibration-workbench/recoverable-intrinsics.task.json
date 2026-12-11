@@ -1,0 +1,232 @@
+{
+  "Version": 1,
+  "Mode": "Intrinsics",
+  "Board": {
+    "Kind": "Chessboard",
+    "Columns": 11,
+    "Rows": 8,
+    "SquareSize": 10,
+    "PitchSource": "measured"
+  },
+  "NominalPitch": 10,
+  "MeasuredPitch": 10,
+  "Conditions": {
+    "Camera": "Synthetic A batch",
+    "Lens": "Synthetic fixed lens",
+    "CaptureNotes": "Original 960×720"
+  },
+  "Samples": [
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-01.png",
+        "Sha256": "CFDD99569B1E4EE80D7FF644E6588DD97BBA10940FCCAF43E0D4F865373AE897"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-02.png",
+        "Sha256": "2092C9217F627B2510CD3B1EF35AB2CBB59C590907B9E99B3141D79D090CC0D5"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-03.png",
+        "Sha256": "272BE87DE3996236F1CCE79BA817F88E43C68359B2B967F2854562CD6DCC4A99"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-04.png",
+        "Sha256": "C1974F3FF9059FFB160833954DF70EFDC3BF26F3D50FE73630BC9B41B300FD00"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-05.png",
+        "Sha256": "86CA7FC1C82BAA596B44D177F8976ACFECDF807434F17E8D68769EDA3D2A7E6A"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-06.png",
+        "Sha256": "796A68D25294E7FADB2AFFE24AEDDAF4E2CD6A5FFCEACB1BF9CE0A43D370B157"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-07.png",
+        "Sha256": "8E0A67249E8A0FEA05EEB2D8C0DCF0891D143B0AB30CAD3FDC69A238E2159C5B"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-08.png",
+        "Sha256": "6435BA026530B52C0A915FD49BF308D08F96E6E96E0A8CFC385DBA1ABB065CF3"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-09.png",
+        "Sha256": "139986C06E45BAA6737988714F0B244B2DA9022906C3718E75A1828187C05A48"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-10.png",
+        "Sha256": "46385D70E7395EFD31A02226C901540B38A5F5261C0267156187B021A6BB01E2"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-11.png",
+        "Sha256": "234A0C64DADA7E1EEECF4E62714321C46416768B17E5F18FF954531244E5106A"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-12.png",
+        "Sha256": "2F9EB29096E9F43D54878631587D407733ADEAE97B85788233F89D3EE8695185"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-13.png",
+        "Sha256": "0AACEC6D0EE451278EF42D46ACC72700AB033890672ADF00DAC7E87D452926CF"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-14.png",
+        "Sha256": "7A76463E7D4814110878E92EA16E20A89DF92F04745B49E6E806F12AFF5358F5"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-15.png",
+        "Sha256": "DFBD7D31535AA833B2B519C5150E739FE60BF1FCC41F0F12C00D2D3205CA3CD8"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-16.png",
+        "Sha256": "A5EC7418C933131F965D33628B0479403892103CEF04B9C5687FE7BDAACA691D"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-17.png",
+        "Sha256": "B1A5697009C3C2C886822BAE2B0FBF8F5CD5B59F08C4EE647682DC2F4294B5E4"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-18.png",
+        "Sha256": "D67B0B07F1B6809D24314E2448E9D293C1DB060C25B8F642F8A5645E8CAD69F7"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-19.png",
+        "Sha256": "2F53ABA5B04549A45B90B5F4FCCA456BB1163A39C6D016D1B06AA32DD4069CC1"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    },
+    {
+      "Image": {
+        "Path": "validation-066/checker-11x8/A/A-20.png",
+        "Sha256": "E8B90CAB153182A19483BC0306E0EB35C7F874817D564BEE703891FBABE1BBB6"
+      },
+      "Group": "Fit",
+      "Orientation": "Detected",
+      "OrientationConfirmed": false,
+      "Exclusion": ""
+    }
+  ],
+  "Intrinsics": null,
+  "IntrinsicsFingerprint": null,
+  "Poses": null,
+  "Convention": null,
+  "ConventionSource": null,
+  "Limits": {
+    "ReprojectionPixels": 1.5,
+    "TranslationMillimetres": 5,
+    "RotationDegrees": 2
+  },
+  "GeometryNotes": "",
+  "GeometryConfirmed": false
+}

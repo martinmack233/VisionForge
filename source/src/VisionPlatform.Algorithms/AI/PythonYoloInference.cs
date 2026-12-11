@@ -45,6 +45,8 @@ public sealed class PythonYoloInference : IYoloInference
         cancellationToken.ThrowIfCancellationRequested();
         var errors = YoloInferenceValidation.Validate(options);
         if (errors.Count > 0) throw new ArgumentException(string.Join(" ", errors));
+        if (options.ExecutionBackend != YoloExecutionBackends.ExternalCpu)
+            throw new ArgumentException("外部 YOLOStudio 推理需要选择外部 CPU 后端。");
         if (image.PixelFormat.IsBayer()) throw new ArgumentException("Bayer input requires an explicit PixelFormatConvert node to RGB8/BGR8 before YOLO inference.");
         var python = RequiredFile(options.PythonExecutable, "Configure an existing PythonExecutable; no environment is installed automatically.");
         if (string.IsNullOrWhiteSpace(options.YoloStudioRoot) || !Directory.Exists(options.YoloStudioRoot))

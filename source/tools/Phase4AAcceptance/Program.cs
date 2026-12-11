@@ -135,7 +135,7 @@ internal static class Program
         Check(session.Results.All(r => r.Status == "Success") && window.Workspace.RunHistory.Count > 0, "Monitor did not observe the same background Runtime.");
         await Capture(window, evidence, "monitor.png");
         await session.SaveAsync();
-        var oldProjects = new[] { "tests/Fixtures/legacy-editor-project.json", "samples/phase3a/flow1.json", "samples/phase3a/flow2.json", "samples/phase3a/flow3.json", "samples/phase3b/flow1.json", "samples/phase3c/flow6-enhance-transform.json" };
+        var oldProjects = new[] { "test-results/phase2/ui/interactive.json", "samples/phase3a/flow1.json", "samples/phase3a/flow2.json", "samples/phase3a/flow3.json", "samples/phase3b/flow1.json", "samples/phase3c/flow6-enhance-transform.json" };
         foreach (var old in oldProjects)
         {
             await window.OpenProjectAsync(Path.Combine(root, old), discardChanges: true); await session.RunAsync();

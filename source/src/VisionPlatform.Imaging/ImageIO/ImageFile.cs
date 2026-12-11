@@ -10,6 +10,11 @@ public static class ImageFile
     {
         if (!File.Exists(path)) throw new FileNotFoundException("Image resource is missing.", path);
         using var decoded = Cv2.ImRead(path, ImreadModes.Unchanged);
+        return ConvertDecoded(decoded, path, desired);
+    }
+
+    private static ImageFrame ConvertDecoded(Mat decoded, string path, PixelFormat? desired)
+    {
         if (decoded.Empty()) throw new InvalidDataException($"Unable to decode image: {path}");
         if (decoded.Depth() != MatType.CV_8U || decoded.Channels() is not (1 or 3))
             throw new NotSupportedException("Only 8-bit mono or three-channel images are supported.");
@@ -23,6 +28,49 @@ public static class ImageFile
         if (desired is null || desired == sourceFormat) return source.Share();
         using var conversion = PixelFormatConverter.Convert(source, desired.Value);
         return conversion.Image.Share();
+    }
+
+    public const int DefaultMaximumPixels = 100_000_000;
+
+    public static ImageFrame LoadBounded(string path, PixelFormat? desired = null,
+        int maximumPixels = DefaultMaximumPixels, CancellationToken ct = default)
+    {
+        if (maximumPixels is < 1 or > DefaultMaximumPixels) throw new ArgumentOutOfRangeException(nameof(maximumPixels));
+        if (OperatingSystem.IsWindows() && Path.GetFullPath(path).StartsWith(@"\\", StringComparison.Ordinal))
+            throw new ArgumentException("读取图像需要本地路径。");
+        ct.ThrowIfCancellationRequested();
+        // Open once and pass bytes to OpenCV, including on Windows paths outside the ANSI code page.
+        using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (file.Length is < 4) throw new InvalidDataException("图像文件为空或已损坏。");
+        if (file.Length > 256L * 1024 * 1024) throw new InvalidDataException("图像文件超出 256 MiB 编码预算。");
+        var dimensions = ImageHeader.Read(file, path, ct);
+        CheckSize(dimensions.Width, dimensions.Height);
+        file.Position = 0;
+        var encoded = new byte[checked((int)file.Length)];
+        for (var offset = 0; offset < encoded.Length;)
+        {
+            ct.ThrowIfCancellationRequested();
+            var count = Math.Min(1024 * 1024, encoded.Length - offset);
+            file.ReadExactly(encoded.AsSpan(offset, count));
+            offset += count;
+        }
+        using var pixels = Cv2.ImDecode(encoded, ImreadModes.Unchanged);
+        ct.ThrowIfCancellationRequested();
+        if (!pixels.Empty())
+        {
+            CheckSize(pixels.Width, pixels.Height);
+            if (pixels.Width != dimensions.Width || pixels.Height != dimensions.Height)
+                throw new InvalidDataException("解码尺寸与文件头不一致。");
+            if (pixels.Depth() != MatType.CV_8U || pixels.Channels() is not (1 or 3))
+                throw new NotSupportedException("仅支持 8 位单通道或三通道图像，不自动丢弃 Alpha 或降低位深。");
+        }
+        return ConvertDecoded(pixels, path, desired);
+
+        void CheckSize(long width, long height)
+        {
+            if (width <= 0 || height <= 0) throw new InvalidDataException("图像尺寸无效。");
+            if (width > maximumPixels / height) throw new InvalidDataException($"图像 {width}×{height} 超出 {maximumPixels} 像素预算。");
+        }
     }
 
     /// <summary>RGB is encoded with correct channel order. Bayer is saved as the original single-channel mosaic.</summary>
@@ -42,5 +90,20 @@ public static class ImageFile
             using var pixels = new OpenCvImageLease(image);
             if (!Cv2.ImWrite(path, pixels.Mat)) throw new IOException($"Image save failed: {path}");
         }
+    }
+
+    public static void Save(ImageFrame image, Stream destination, string extension, int jpegQuality = 95,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (extension is not (".png" or ".bmp" or ".jpg" or ".jpeg")) throw new NotSupportedException("可保存 PNG、BMP 或 JPEG。");
+        if (jpegQuality is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(jpegQuality));
+        ct.ThrowIfCancellationRequested();
+        using var converted = image.PixelFormat == PixelFormat.RGB8 ? PixelFormatConverter.Convert(image, PixelFormat.BGR8).Image : null;
+        using var pixels = new OpenCvImageLease(converted ?? image);
+        int[] options = extension is ".jpg" or ".jpeg" ? [(int)ImwriteFlags.JpegQuality, jpegQuality] : [];
+        if (!Cv2.ImEncode(extension, pixels.Mat, out var bytes, options)) throw new IOException("OpenCV 图像编码失败。");
+        ct.ThrowIfCancellationRequested();
+        destination.Write(bytes);
     }
 }
