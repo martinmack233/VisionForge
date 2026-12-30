@@ -287,7 +287,7 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
         var preview = SelectedNode?.TypeId == "CropImage" && Math.Abs(roi.AngleDegrees) <= 1e-8
             ? SnapRectangle(roi) : null;
         Invalidate(preview is not null
-            ? $"参考框尚未绑定。预计裁切 ({preview.X}, {preview.Y})，{preview.Width} × {preview.Height} px。选择「绑定 ROI 到节点」后生效。"
+            ? $"参考框尚未绑定。预计裁切 ({preview.X}, {preview.Y})，{preview.Width} × {preview.Height} px。点图像区右上角「ROI → 绑定 ROI 到节点」后生效。"
             : SelectedNode?.TypeId == "ROITransform" ? "已更新跟随参考框。请绑定当前模板姿态。"
             : "已绘制参考框。选择目标节点，再点「绑定 ROI 到节点」让它生效。", preserveRoiDraft: true);
     }

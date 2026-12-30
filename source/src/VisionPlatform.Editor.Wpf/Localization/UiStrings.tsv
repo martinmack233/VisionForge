@@ -1480,7 +1480,7 @@ CalScaraWrongPhoto	工件原图 {0} 的尺寸或坐标与内参不符。	Product
 CalScaraFramePending	试算按接触坐标与基座重合计算。接触坐标系与 TCP 仍需核对。	The calculation assumes contacts are in the base frame. Confirm their coordinate frame and TCP.
 CalScaraLimitsExceeded	留出的棋盘格或接触点误差超过当前验收限值。结果供诊断复核。	Held-out board or contact errors exceed the current limits. Review this diagnostic result.
 CalScaraContinuationDiagnostic	已得到四轴外参试算和独立残差，可保存报告。	The 4-axis estimate and held-out errors are available in the diagnostic report.
-PlaneModeHint	用固定定位板标定 XY 和基座方向。验证通过后填写输出 Z。	Calibrate XY and base orientation with a fixed fixture board. Enter output Z after validation.
+PlaneModeHint	先核对原图与内参并勾选确认。固定板先标定 XY，通过验证后再填输出 Z。	Check the original image and intrinsics, then tick the confirmation box. For a fixed board, validate XY before entering output Z.
 PlaneScaraModeHint	输入工件平面的实际基座 Z，使用棋盘格位姿与产品接触点一起试算 XYZR。	Enter the actual base-frame Z of the work plane and combine board poses with product contacts to estimate XYZR.
 PlaneHeightLabel	定位平面的基座 Z（mm）*	Work plane Z in robot base frame (mm) *
 PlaneHeightHint	填写定位点实际所在平面的基座 Z。接近高度、工具长度和 TCP 偏移在抓取流程另行处理。	Enter the base-frame Z of the actual locating plane. Apply approach height, tool length and TCP offsets separately in the pick operation.
@@ -1558,7 +1558,7 @@ PlaneNeedsHeight	请填写工作平面 Z（mm）和基座坐标系名称。	Ente
 PlaneNeedsGeometry	请先确认照片使用与内参一致的原始成像设置。	Confirm that photos use the original capture geometry of the intrinsics.
 PlaneNeedsTolerance	请填写大于零的误差限值（mm）。	Set a positive error limit (mm).
 PlaneStalePoints	有对应点的图像、工作平面或基座发生变化，请逐行重测或移除失效点后再求解。	Some correspondences no longer match the photo, plane or base frame. Remeasure or remove those rows.
-PlaneNeedsFit	请在工作区域四周和中心录入至少四个分散的拟合点，并为正式使用另测独立验证点。	Add at least four well-spread fit points. Measure separate check points for operational use.
+PlaneNeedsFit	先添加四个分散的外侧拟合点，再在它们围成的区域内另测一个独立验证点。	Add four spread-out fit points around the area, then measure an independent check point inside it.
 PlaneVerified	四轴平面标定已通过独立验证。可点击原图试算、保存或导入当前方案。	Independent checks passed. Click the source image to try a point, save the map or import it into the current project.
 PlaneNeedsValidation	当前为诊断试算。请至少添加一个不参与拟合的独立验证点。	Diagnostic result. Add at least one independent check that was not used for fitting.
 PlaneReviewErrors	平面映射未通过验证。请按表格中的点编号检查误差或有效区域。	Validation failed. Check each flagged point in the table for its error or coverage.

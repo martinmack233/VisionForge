@@ -274,7 +274,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[8.0.3, )",
-          "VisionForge.SDK": "[0.7.9, )",
+          "VisionForge.SDK": "[0.7.10, )",
           "VisionPlatform.Contracts": "[0.7.2, )"
         }
       },

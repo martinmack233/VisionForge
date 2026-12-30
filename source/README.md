@@ -1,13 +1,13 @@
-# VisionForge 0.7.9 源码快照 | Source snapshot
+# VisionForge 0.7.10 源码快照 | Source snapshot
 
-[下载 Windows x64 便携包](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.9) · [入门教程](../docs/quick-start.md) · [算子索引](docs/VF-AI/NativeOperators.md) · [开发者接入](../docs/integration.md)
+[下载 Windows x64 便携包](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.10) · [入门教程](../docs/quick-start.md) · [算子索引](docs/VF-AI/NativeOperators.md) · [开发者接入](../docs/integration.md)
 
 ## 源码构建
 
 在 Windows x64 安装 PowerShell 7、Git 和 [global.json](global.json) 指定的 .NET 10 SDK。用 Git 克隆仓库，进入本目录。首次还原需要访问 NuGet 或使用已有的包缓存。构建脚本会读取当前 Git 提交并生成源码清单。
 
 ```powershell
-git clone --branch v0.7.9 https://github.com/martinmack233/VisionForge.git
+git clone --branch v0.7.10 https://github.com/martinmack233/VisionForge.git
 Set-Location .\VisionForge\source
 .\build.ps1 -SkipTests
 ```
@@ -42,4 +42,4 @@ dotnet test .\tests\VisionPlatform.Imaging.Tests -c Release --no-restore --no-bu
 
 ## Build from source
 
-Use a Git checkout on Windows x64, PowerShell 7 and the .NET SDK pinned in [global.json](global.json). Run `./build.ps1 -SkipTests` from this directory for a locked restore and Release build. The full integration suite depends on a working YOLOStudio installation, an extracted runtime and a matching local recipe kit. The optional Python workspace service has separate tests in [tools/ai_workspace_service/tests](tools/ai_workspace_service/tests/). Models, camera SDKs, training environments and site configurations are supplied separately. Use the [portable build](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.9) to try the sample workflows without building.
+Use a Git checkout on Windows x64, PowerShell 7 and the .NET SDK pinned in [global.json](global.json). Run `./build.ps1 -SkipTests` from this directory for a locked restore and Release build. The full integration suite depends on a working YOLOStudio installation, an extracted runtime and a matching local recipe kit. The optional Python workspace service has separate tests in [tools/ai_workspace_service/tests](tools/ai_workspace_service/tests/). Models, camera SDKs, training environments and site configurations are supplied separately. Use the [portable build](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.10) to try the sample workflows without building.

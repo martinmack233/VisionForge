@@ -1,6 +1,6 @@
 # 在 VF 里选出上位机要的结果
 
-把 [HoleSpacing](HoleSpacing) 或 [ReadCode](ReadCode) 整个目录复制到可写位置。在 VF 0.7.9 打开里面的 `project.json`，按 F5 试跑。两套工程只用合成图和内置算子，均无需相机、模型或 Python。
+把 [HoleSpacing](HoleSpacing) 或 [ReadCode](ReadCode) 整个目录复制到可写位置。在 VF 0.7.10 打开里面的 `project.json`，按 F5 试跑。两套工程只用合成图和内置算子，均无需相机、模型或 Python。
 
 ## 第一次试用
 

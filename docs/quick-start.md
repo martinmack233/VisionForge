@@ -2,10 +2,10 @@
 
 ## 下载并校验
 
-下载 [Windows x64 便携版](https://github.com/martinmack233/VisionForge/releases/download/v0.7.9/VisionForge-0.7.9-win-x64.zip) 和 [SHA-256 校验文件](https://github.com/martinmack233/VisionForge/releases/download/v0.7.9/VisionForge-0.7.9-win-x64.zip.sha256)，将两个文件放在同一目录。在此目录打开 PowerShell，运行下面的命令。结果为 `True` 后将 ZIP 完整解压到新目录，双击 `VisionForge.exe`。GitHub 自动生成的 Source code 压缩包用于阅读源码。
+下载 [Windows x64 便携版](https://github.com/martinmack233/VisionForge/releases/download/v0.7.10/VisionForge-0.7.10-win-x64.zip) 和 [SHA-256 校验文件](https://github.com/martinmack233/VisionForge/releases/download/v0.7.10/VisionForge-0.7.10-win-x64.zip.sha256)，将两个文件放在同一目录。在此目录打开 PowerShell，运行下面的命令。结果为 `True` 后将 ZIP 完整解压到新目录，双击 `VisionForge.exe`。GitHub 自动生成的 Source code 压缩包用于阅读源码。
 
 ```powershell
-$file = 'VisionForge-0.7.9-win-x64.zip'
+$file = 'VisionForge-0.7.10-win-x64.zip'
 $expected = ((Get-Content "$file.sha256" -Raw) -split '\s+')[0]
 (Get-FileHash $file -Algorithm SHA256).Hash -eq $expected
 ```
@@ -62,7 +62,7 @@ Open **Examples → Start with Lesson 1 → Run**. Inspect a node's outputs afte
 
 - **交给别人运行**。在亮块练习中恢复 100，F5 确认 3 / OK，再按 Ctrl+S。从「文件 → 导出独立运行程序」导出 ZIP。点「解压并打开自测」，选一个新目录，启动后再按 F5，核对同样的数量和判定。需要继续编辑时改用[工程包](../source/docs/工程换电脑.md)。[独立运行程序详解](../source/docs/独立运行程序.md)
 - **不用模型先看一次漏检**。打开「AI 工作区 → 过杀漏检分析 → 浅划伤漏检」，确认选中 P02 B，勾选案例下限 70 后回放选中，历史 OK 变为 NG。回放全部 8 张，漏检 0/4、过杀 1/4，检查 P04 A 的反光。这里运行内置斑点检测。[复查教程](../source/docs/YOLO/工件复查与流程回放.md)和[自备模型的 YOLO 教程](../source/docs/YOLO/从零配置YOLO.md)是两条独立路线。
-- **不接设备练标定**。首页打开「视觉标定 → 相机内参标定」，保持 9×6 棋盘，依次载入离线示例、检测标定板、求解。应有 12 张有效图。用「使用此内参，继续外参标定」选眼在手外并载入对应示例，核对 8 张拟合、4 张验证。四轴请选择[固定相机平面练习](../source/docs/四轴平面标定.md)，它有单独的五点表。
+- **不接设备练标定**。首页打开「视觉标定 → 相机内参标定」，保持 9×6 棋盘，依次载入离线示例、检测标定板、求解。应有 12 张有效图。用「使用此内参，继续外参标定」选眼在手外并载入对应示例，核对 8 张拟合、4 张验证。四轴请选择[固定相机平面练习](../source/docs/四轴平面标定.md)，选择匹配内参和 view-03.png，确认成像设置，按表录入四个 XY 拟合点和一个独立验证点。固定板模式在验证通过后才显示「手填输出 Z」。
 
 ## 运行结果与排错
 
@@ -75,4 +75,4 @@ Open **Examples → Start with Lesson 1 → Run**. Inspect a node's outputs afte
 | F6 后整体判定仍为 UNKNOWN | F6 只调试局部。先检查通信和其他外部动作，再按 F5 运行完整工程。 |
 | 没有 Python 或显卡 | 可使用普通视觉算子和内置 ONNX CPU 推理。标注、训练和外部推理再单独配置环境。 |
 
-[升级与首检](../source/docs/0.7.9-升级与首检.md) · [四轴定位](../source/docs/四轴平面标定.md) · [YOLO](../source/docs/YOLO/从零配置YOLO.md) · [开发者接入](integration.md) · [AI 辅助开发](ai-assisted-development.md)
+[升级与首检](../source/docs/0.7.10-升级与首检.md) · [四轴定位](../source/docs/四轴平面标定.md) · [YOLO](../source/docs/YOLO/从零配置YOLO.md) · [开发者接入](integration.md) · [AI 辅助开发](ai-assisted-development.md)

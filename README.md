@@ -2,7 +2,7 @@
 
 **在 Windows 上用拖拽和连线搭建工业视觉检测流程。** 打开一张图，框出检测区域，测量孔距、查找缺陷或读取条码。选中任意一步，就能对照图像和数值检查它做了什么。
 
-[**下载 0.7.9 · Windows x64**](https://github.com/martinmack233/VisionForge/releases/download/v0.7.9/VisionForge-0.7.9-win-x64.zip)　[校验与更新说明](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.9)　[图文入门](docs/quick-start.md)　[开发者接入](docs/integration.md)　[English](#english)
+[**下载 0.7.10 · Windows x64**](https://github.com/martinmack233/VisionForge/releases/download/v0.7.10/VisionForge-0.7.10-win-x64.zip)　[校验与更新说明](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.10)　[图文入门](docs/quick-start.md)　[开发者接入](docs/integration.md)　[English](#english)
 
 ![亮块计数示例。上方是读取、筛选、显示和判定节点，下方叠加三个检测框。](source/docs/images/Portable/portable-example.png)
 
@@ -20,11 +20,11 @@
 
 ## 把练习换成自己的图片
 
-| 想做什么 | 在 0.7.9 里怎么做 |
+| 想做什么 | 在 0.7.10 里怎么做 |
 | --- | --- |
-| 从照片开始计数或找圆 | 打开「新手助手」，导入图片。按目标明暗选择计数练习，或沿圆外缘画一个紧贴的正方形。先看阈值建议、搜索环和有效点数，再应用参数。[操作步骤](source/docs/0.7.9-升级与首检.md) |
+| 从照片开始计数或找圆 | 打开「新手助手」，导入图片。按目标明暗选择计数练习，或沿圆外缘画一个紧贴的正方形。先看阈值建议、搜索环和有效点数，再应用参数。[操作步骤](source/docs/0.7.10-升级与首检.md) |
 | 只检测图中的一小块 | 选中图像输入，开启「自动连线」，添加「图像裁切」`CropImage`。画框后选中裁切节点，点图像区右上角「ROI → 绑定 ROI 到节点」。按 F5 核对裁出的宽高。[裁切与排错](docs/quick-start.md#roi) |
-| 把相机坐标换成四轴位置 | 固定相机、固定工作平面时，按图解先用合成棋盘练习四点拟合和第五点验证，现场重测平面基座 Z 和 XY，再核对示教方向和夹具偏心。[四轴图解](source/docs/四轴平面标定.md) · [相机与手眼标定](source/docs/视觉标定现场操作.md) |
+| 把相机坐标换成四轴位置 | 固定相机、固定工作平面时，按图解先用合成棋盘练习四点拟合和第五点验证，现场重测平面与 XY，固定板验证通过后再填输出 Z，再核对示教方向和夹具偏心。[四轴图解](source/docs/四轴平面标定.md) · [相机与手眼标定](source/docs/视觉标定现场操作.md) |
 | 接入 YOLO 检测 | 自备兼容 ONNX 模型，选择内置 CPU 推理。需要标注和训练时再配置 YOLOStudio 与 Python。[YOLO 图文指南](source/docs/YOLO/从零配置YOLO.md) · [复查漏检和误判](source/docs/YOLO/工件复查与流程回放.md) |
 | 交给同事或操作员 | 继续编辑请用工程包，只运行已调好的流程可导出独立程序。[工程换电脑](source/docs/工程换电脑.md) · [独立运行程序](source/docs/独立运行程序.md) |
 
@@ -38,7 +38,7 @@
 - **相机图像已在上位机内存中**可使用 [共享内存传图](source/docs/上位机内存传图.md)，再用 [工位示例](source/samples/StationKit/) 测试换图和返回字段。
 - **添加自定义算法**可以编译 [C# 亮像素统计插件](examples/dotnet-brightness/)，或查看 [AI 辅助编写算子指南](docs/ai-assisted-development.md)。
 
-[0.7.9 发布说明](release-info/v0.7.9/Release-notes.md) · [源码与构建](source/) · [第三方许可](source/third_party/licenses/) · [组件通知](source/licenses/)
+[0.7.10 发布说明](release-info/v0.7.10/Release-notes.md) · [源码与构建](source/) · [第三方许可](source/third_party/licenses/) · [组件通知](source/licenses/)
 
 ## 开发者的话
 
@@ -50,7 +50,7 @@ VisionForge 是我一个人和 Codex 一起写出来的。里面的大部分算�
 
 VisionForge is a visual machine vision workbench for Windows x64. Connect image inputs, detection and measurement nodes, inspect intermediate results, and run your project from the desktop, a script or a host application.
 
-[Download 0.7.9 for Windows x64](https://github.com/martinmack233/VisionForge/releases/download/v0.7.9/VisionForge-0.7.9-win-x64.zip) · [SHA-256 and release notes](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.9) · [Quick start](docs/quick-start.md) · [Build from source](source/README.md)
+[Download 0.7.10 for Windows x64](https://github.com/martinmack233/VisionForge/releases/download/v0.7.10/VisionForge-0.7.10-win-x64.zip) · [SHA-256 and release notes](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.10) · [Quick start](docs/quick-start.md) · [Build from source](source/README.md)
 
 Extract the full archive and launch `VisionForge.exe`. On first launch choose **Go to home → Open practice copy**. Press **F5** or click **Run**. Look for the count under **Results** and the last run decision at the bottom. In **Parameters**, change the minimum area from 100 to 2000, then back to 100. Run after each edit. Expect **3 / OK → 1 / NG → 3 / OK**. Each copy is independent. **F6** only runs part of a workflow. Treat `UNKNOWN` as unresolved.
 

@@ -13,6 +13,6 @@
   </ItemGroup>
   <Target Name="CheckVisionForge" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(VisionForgeDir)/VisionPlatform.Contracts.dll')"
-           Text="Set VisionForgeDir to the complete extracted VisionForge 0.7.9 directory." />
+           Text="Set VisionForgeDir to the complete extracted VisionForge 0.7.10 directory." />
   </Target>
 </Project>
