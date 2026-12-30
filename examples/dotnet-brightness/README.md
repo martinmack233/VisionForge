@@ -2,10 +2,10 @@
 
 这个独立示例展示如何实现 VisionForge 的 `IExecutableNode`。输入为 `Mono8`，将像素与 `Threshold` 比较，输出亮像素数、总像素数及占比。运行使用本地合成图和 RuntimeHost 的单次模式。
 
-Use the .NET 10 SDK and a complete VisionForge 0.6.3 extraction. Open PowerShell in this example's directory, set the release path, and compile.
+Use the .NET 10 SDK and a complete VisionForge 0.7.8 extraction. Open PowerShell in this example's directory, set the release path, and compile.
 
 ```powershell
-$release = 'D:\Apps\VisionForge-0.6.3-win-x64'
+$release = 'D:\Apps\VisionForge-0.7.8-win-x64'
 dotnet build -c Release "-p:VisionForgeDir=$release"
 Copy-Item (Join-Path $release 'Examples\beginner-01-display\input.png') -Destination '.\input.png'
 $dll = (Resolve-Path '.\bin\Release\net10.0\BrightPixelRatio.Plugin.dll').Path

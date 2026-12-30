@@ -1,0 +1,50 @@
+{
+  "version": "0.7.8",
+  "platform": "win-x64",
+  "runtime": "10.0.15",
+  "sourceCommit": "cf6a7b03db391f50795050524c6dbaf4aad42f69",
+  "sourceManifestSha256": "87145336688fb7def98635884bda8776a799553b994b4d085207eb0b4c95bf13",
+  "archive": "VisionForge-0.7.8-win-x64.zip",
+  "bytes": 111798660,
+  "sha256": "6781bab2d897ddea0e22d2355e606d4da14e21c272aa4f60b6b23ce84f70de3b",
+  "verifiedFiles": 1153,
+  "dotnet": {
+    "passed": 1389,
+    "failed": 0,
+    "skipped": 0,
+    "bySuite": {
+      "visionplatform.acquisition.boq.tests": 14,
+      "visionplatform.acquisition.tests": 27,
+      "visionplatform.ai.tests": 35,
+      "visionplatform.algorithms.tests": 658,
+      "visionplatform.editor.core.tests": 176,
+      "visionplatform.editor.wpf.tests": 350,
+      "visionplatform.hosting.tests": 25,
+      "visionplatform.imaging.tests": 50,
+      "visionplatform.runtime.tests": 54
+    }
+  },
+  "pythonWorkspace": {
+    "passed": 55,
+    "failed": 0,
+    "skipped": 0
+  },
+  "smokeTests": {
+    "beginnerProjects": 5,
+    "brightCounts": [
+      3,
+      1,
+      3
+    ],
+    "holeSpacingDecisions": [
+      "OK",
+      "NG",
+      "UNKNOWN"
+    ],
+    "pluginBrightPixels": 4400,
+    "pluginTotalPixels": 76800,
+    "runtimeHost": true,
+    "packageImportAndRun": true
+  },
+  "scope": "Local Windows x64 offline checks with additional test fixtures. No physical hardware or site accuracy qualification."
+}

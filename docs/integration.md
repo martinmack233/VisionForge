@@ -20,7 +20,7 @@ $project = (Resolve-Path '.\Examples\beginner-05-loop\project.json').Path
 .\VisionPlatform.RuntimeHost.exe --project $project --once
 ```
 
-Console 摘要显示节点状态和业务结果。退出码 2 也可能代表执行成功但判定为 NG，请结合摘要判断。RuntimeHost 的 `--once` 将执行成功状态和业务结果分别放在 JSON 中。单次 Host 调用不会开启 TCP 监听。
+Console 摘要显示节点状态和业务结果。使用 run 时，NG 或 UNKNOWN 对应退出码 2。--repeat 会累计整轮判定，最后一帧 OK 也无法抵消前面的异常。--to 用于调试局部流程。RuntimeHost 的 `--once` 将执行成功状态和业务结果分别放在 JSON 中。单次 Host 调用不会开启 TCP 监听。
 
 For an existing packaged project, use `package-inspect` to check dependencies, then import it into a new directory with `package-import`.
 
@@ -47,10 +47,36 @@ RuntimeHost loads managed plugins through the `IExecutableNode` contract. Provid
 
 Workflow communication and host control are separate interfaces. Workflow nodes exchange messages with a device or service. RuntimeHost controls projects and returns structured execution results. Review each flow before running it against a production endpoint.
 
+## 上位机内存传图 | Shared memory
+
+如果上位机已经采集了图像，可以让工位常驻并直接接收内存帧。先在编辑器中选好输出字段和最终判定，使用标准图预热，再换图测试。下图为 160 px 双孔间距练习。用命令行也能复现三个结果。
+
+![工位输出、预热和换图结果](../source/docs/images/Station/host-integration.png)
+
+```powershell
+$sample = '.\Samples\HostOutputs\HoleSpacing'
+foreach ($image in 'good.png', 'wide.png', 'missing.png') {
+    .\VisionPlatform.Console.exe run "$sample\project.json" --image "$sample\$image"
+    Write-Output "$image exit=$LASTEXITCODE"
+}
+```
+
+| 图片 | 孔距 | 判定 | 退出码 |
+| --- | --- | --- | --- |
+| good.png | 160 px | OK | 0 |
+| wide.png | 约 168 px | NG | 2 |
+| missing.png | 无有效孔距 | UNKNOWN | 2 |
+
+缺孔时即使数值端口显示零，也要先检查有效位，再读取距离。工位可开启 `GuardFrames`，校验正式帧的递增序号、宽高和像素格式。默认关闭以兼容变尺寸图像。切换规格或重置序号前，重新加载并预热工位。
+
+Check field validity and the final decision before using a measurement. Enable `GuardFrames` for fixed-size frames with increasing sequence numbers. Reload and warm up after changes to the frame specification or a sequence reset.
+
+[上位机接入](../source/docs/上位机内存传图.md) · [工位 SDK 示例](../source/samples/StationKit/) · [双孔和读码样例](../source/samples/HostOutputs/README.md)
+
 ## YOLO
 
-YOLO 模型需要模型文件和对应的部署契约。先在 **设置 → 首次配置与部署诊断** 核对本机 Python、AI 检测组件和模型路径，然后在流程里设置推理节点。正式版的流程内推理后端为 **ONNX CPU**。部署方需自行配置兼容环境和有权使用的模型。
+已有兼容的 ONNX 检测模型时，选择内置 ONNX CPU 后端，核对输入尺寸、类别和输出格式。该路径无需 Python。连接已有 YOLOStudio 和匹配的 Python 环境后，可进行标注、切片、训练、导出和评估。使用独立测试集核对误判与漏检，保留模型指纹和配置。
 
-训练工作区通过现有 YOLOStudio 环境执行数据集整理、标注、切片、训练及评估。训练及模型部署由用户发起。上位机如果只调用传统视觉流程，可直接通过 Console、RuntimeHost 或 .NET 执行。
+Use the built-in ONNX CPU backend for compatible local detection models without Python. Annotation, training and external inference use a separately configured environment. Review false positives and misses on independent samples before deployment.
 
-YOLO inference requires a compatible ONNX model, its deployment metadata, and a configured Python component. The optional training workspace uses an existing YOLOStudio installation. Core vision runs independently of the training environment.
+[从零配置 YOLO](../source/docs/YOLO/从零配置YOLO.md) · [工件复查与流程回放](../source/docs/YOLO/工件复查与流程回放.md)
