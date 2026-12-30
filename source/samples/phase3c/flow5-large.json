@@ -8,7 +8,7 @@
       "NodeTypeId": "ImageInput",
       "Name": "ImageInput",
       "Parameters": {
-        "Path": "large-8192x10000.bmp"
+        "Path": "large-8192x10000.png"
       },
       "PluginVersion": "1.0.0"
     },

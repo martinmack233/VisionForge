@@ -5,6 +5,10 @@ public sealed record InspectionReport
 {
     public Guid InspectionId { get; init; }
     public bool IsOk { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? IndeterminateReason { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Verdict => IndeterminateReason != null ? "UNKNOWN" : IsOk ? "OK" : "NG";
     public int? BlobCount { get; init; }
     public double? MatchScore { get; init; }
     public double? CenterX { get; init; }

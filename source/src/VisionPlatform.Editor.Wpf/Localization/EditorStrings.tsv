@@ -1,0 +1,896 @@
+# Stable key	Simplified Chinese	English
+WorkflowGuide	新手助手	Quick guide
+WorkflowHint	查看下一步、连接算法、推荐参数并定位问题	Show next steps, connect nodes, suggest parameters and diagnose problems
+WorkflowAuto	自动连线	Auto-connect
+WorkflowAutoHint	双击或拖入算法时，从当前选中节点接入唯一明确的图像、点集、斑点或判定输出	Wire a unique image, point set, blob or decision from the selected node when adding an operator
+Choice_AdaptiveThresholdMethod_Mean	邻域平均值	Local mean
+Choice_BlobSortOrder_None	不排序	Unsorted
+Choice_ResizeInterpolation_Area	像素区域插值	Area interpolation
+Choice_ResultMessageFormat_Csv	逗号分隔文本（CSV）	CSV
+Choice_ResultMessageFormat_Json	JSON 文本	JSON
+Choice_WorkingColorSpace_Hsv8	HSV（色相 0–179，饱和度与明度 0–255）	HSV (H 0–179, S/V 0–255)
+Choice_YoloOnnxOutput_Auto	自动识别	Auto-detect
+EditorColor	选色	Color
+EditorColorApply	使用此颜色	Use this color
+EditorColorTip	可输入 #RRGGBB，透明度单独设置。	Enter #RRGGBB or choose a color. Set opacity separately.
+EditorColumnHint	勾选要导出的列，用箭头调整顺序。当前输入缺少的字段留空并报告。	Select columns and use the arrows to reorder them. Missing values are left blank and reported.
+EditorFieldHint	勾选显示内容，用 ↑↓ 调整顺序。字段来自本次输入或已连接类型。	Select what to display. Use the arrows to reorder fields from this input or the connected type.
+EditorFieldKey	字段标识为 {0}	Field key: {0}
+EditorMissingFields	旧配置中暂不可用的字段包括 {0}。连接对应输入或运行后可更新字段列表。	Unavailable fields in this configuration: {0}. Connect the input or run the workflow and refresh.
+EditorMoveEarlier	向前显示	Move up
+EditorMoveLater	向后显示	Move down
+EditorRefreshFields	更新可用字段	Refresh fields
+EditorRoiEdit	编辑区域集合或加入当前绘制区域…	Edit regions or add the current region…
+Term_A	输入 A	A
+Term_Accepted	已接受	Accepted
+Term_ActiveBranch	当前分支	Active Branch
+Term_Affine	仿射变换	Affine
+Term_AllocatedNewBuffer	已分配新缓冲区	Allocated New Buffer
+Term_Angle	角度	Angle
+Term_AngleDeg	角度（度）	Angle Deg
+Term_AngleDegrees	角度（度）	Angle Degrees
+Term_AngleMeasure	角度测量	Angle Measure
+Term_AngleRad	角度（弧度）	Angle Rad
+Term_Annotation	标注	Annotation
+Term_Approximation	近似结果	Approximation
+Term_Approximations	近似轮廓	Approximations
+Term_Area	面积	Area
+Term_AreaAscending	面积从小到大	Area Ascending
+Term_AreaDescending	面积从大到小	Area Descending
+Term_AreaPixels	面积（像素）	Area Pixels
+Term_AreaPx	面积（像素）	Area Px
+Term_AreaRatio	面积占比	Area Ratio
+Term_AspectRatio	宽高比	Aspect Ratio
+Term_AsymmetricCircles	非对称圆点阵	Asymmetric Circles
+Term_Auto	自动	Auto
+Term_AutoRotate	自动旋转	Auto Rotate
+Term_Available	可用	Available
+Term_Average	平均值	Average
+Term_B	输入 B	B
+Term_BGR8	彩色（BGR8）	BGR8
+Term_BaseFromEnd	末端到基座	Base From End
+Term_BaseRDegrees	基座旋转角 R（度）	Base rotation R (degrees)
+Term_BaseXmm	基座 X（毫米）	Base X mm
+Term_BaseYmm	基座 Y（毫米）	Base Y mm
+Term_BaseZmm	基座 Z（毫米）	Base Z mm
+Term_Batch	批次	Batch
+Term_BayerGB8	拜耳阵列（BayerGB8）	Bayer GB8
+Term_BayerRG8	拜耳阵列（BayerRG8）	Bayer RG8
+Term_Binary	二进制	Binary
+Term_BinaryData	二进制数据	Binary Data
+Term_BinaryImage	二值图像	Binary Image
+Term_Blob	连通域	Blob
+Term_BlobArea	目标面积	Blob Area
+Term_BlobCount	目标数量	Blob Count
+Term_BlobIndex	目标索引	Blob Index
+Term_BlobResults	连通域结果	Blob Results
+Term_Blobs	连通域	Blobs
+Term_Blur	模糊处理	Blur
+Term_BoardObservation	标定板观测	Board Observation
+Term_Boolean	布尔值	Boolean
+Term_Bottom	下方	Bottom
+Term_BoundPort	绑定端口	Bound Port
+Term_BoundingBox	外接矩形	Bounding Box
+Term_BoundingBoxes	外接矩形	Bounding Boxes
+Term_Byte	字节	Byte
+Term_Bytes	字节	Bytes
+Term_BytesSent	已发送字节数	Bytes Sent
+Term_CSV	逗号分隔表格（CSV）	CSV
+Term_CalculatedThreshold	计算阈值	Calculated Threshold
+Term_Calibration	相机标定	Calibration
+Term_Camera	相机	Camera
+Term_CameraCalibrationResource	相机标定资源	Camera Calibration Resource
+Term_CameraFrameInfo	相机帧信息	Camera Frame Info
+Term_CameraUndistortionGeometry	去畸变几何信息	Camera Undistortion Geometry
+Term_CameraX	相机 X	Camera X
+Term_CameraY	相机 Y	Camera Y
+Term_CameraZ	相机 Z	Camera Z
+Term_Canceled	已取消	Canceled
+Term_Cancelled	已取消	Cancelled
+Term_Candidate	候选项	Candidate
+Term_Center	中心	Center
+Term_CenterX	中心 X	Center X
+Term_CenterY	中心 Y	Center Y
+Term_Centers	中心点集	Centers
+Term_Centroids	质心集合	Centroids
+Term_ChannelImage	通道图像	Channel Image
+Term_Channels	通道数	Channels
+Term_Chessboard	棋盘格	Chessboard
+Term_Child	子项	Child
+Term_ChordDeviationPx	弦偏差（像素）	Chord Deviation Px
+Term_Circle	圆	Circle
+Term_CircleFit	圆拟合	Circle Fit
+Term_CircleFitA	圆拟合 A	Circle fit A
+Term_CircleFitB	圆拟合 B	Circle fit B
+Term_CircleGeometry	圆几何	Circle Geometry
+Term_Circles	圆集合	Circles
+Term_Circularity	圆度	Circularity
+Term_Class	类别	Class
+Term_ClassId	类别编号	Class Id
+Term_ClassName	类别名称	Class Name
+Term_ClassScores	类别分数	Class Scores
+Term_Closed	已关闭	Closed
+Term_Codabar	库德巴码（Codabar）	Codabar
+Term_Code	条码	Code
+Term_Code128	128 码	Code128
+Term_Code39	39 码	Code39
+Term_CodeReadResult	读码结果	Code Read Result
+Term_Codes	条码	Codes
+Term_Coils	线圈	Coils
+Term_Collection	集合	Collection
+Term_CollectionDisplayResult	集合显示结果	Collection Display Result
+Term_Color	颜色	Color
+Term_ColorCalibrationResource	颜色标定资源	Color Calibration Resource
+Term_ColorData	颜色数据	Color Data
+Term_ColorPlaneFrame	颜色平面	Color Plane Frame
+Term_Column	列	Column
+Term_Common1D	常用一维码	Common1 D
+Term_Communication	通信	Communication
+Term_CommunicationStatus	通信状态	Communication Status
+Term_CompareOperator	比较运算符	Compare Operator
+Term_Comparison	比较方式	Comparison
+Term_Complete	完成	Complete
+Term_Completed	已完成	Completed
+Term_CompletedCount	完成数量	Completed Count
+Term_Condition	条件	Condition
+Term_Confidence	置信度	Confidence
+Term_ConfidenceScore	置信分数	Confidence Score
+Term_Connected	已连接	Connected
+Term_Connection	连接	Connection
+Term_Constant	常量填充	Constant
+Term_Contains	包含	Contains
+Term_Continuous	连续	Continuous
+Term_Contour	轮廓	Contour
+Term_ContourCount	轮廓数量	Contour Count
+Term_ContourEnvelope	轮廓包络	Contour Envelope
+Term_Contours	轮廓集合	Contours
+Term_Contrast	对比度	Contrast
+Term_Control	控制	Control
+Term_ControlSignal	控制信号	Control Signal
+Term_ConvertedImage	转换后图像	Converted Image
+Term_ConvexHulls	凸包	Convex Hulls
+Term_CoordinateTransform	坐标变换	Coordinate Transform
+Term_CoordinateTransform2D	二维坐标变换	Coordinate Transform 2D
+Term_Corners	角点	Corners
+Term_CorrectedImage	校正后图像	Corrected Image
+Term_Count	数量	Count
+Term_CountOk	合格数量	Count Ok
+Term_Created	已创建	Created
+Term_CropRectangle	裁剪矩形	Crop Rectangle
+Term_CroppedImage	裁剪图像	Cropped Image
+Term_Cross	十字形	Cross
+Term_Csv	CSV 表格	CSV
+Term_Cubic	双三次插值	Cubic
+Term_DarkToLight	由暗到亮	Dark To Light
+Term_Debug	调试信息	Debug
+Term_Decision	判定	Decision
+Term_Defect	缺陷	Defect
+Term_DeliveryKey	交付标识	Delivery Key
+Term_Depth	深度	Depth
+Term_Derivative	导数	Derivative
+Term_Descending	降序	Descending
+Term_Detection	检测目标	Detection
+Term_Detections	检测结果	Detections
+Term_Diameter	直径	Diameter
+Term_DiameterPx	直径（像素）	Diameter Px
+Term_Dimensions	指定宽高	Dimensions
+Term_Direction	方向	Direction
+Term_DirectionValidMask	有效方向掩膜	Direction Valid Mask
+Term_DirectionX	方向 X	Direction X
+Term_DirectionY	方向 Y	Direction Y
+Term_Disabled	已禁用	Disabled
+Term_Disconnected	已断开	Disconnected
+Term_Display	显示	Display
+Term_Distance	距离	Distance
+Term_DistanceMeasure	距离测量	Distance Measure
+Term_DistancePx	距离（像素）	Distance Px
+Term_Double	双精度数	Double
+Term_DuplicateSuppressed	重复发送已抑制	Duplicate Suppressed
+Term_EAN13	商品条码（EAN-13）	EAN13
+Term_EAN8	商品条码（EAN-8）	EAN8
+Term_EdgePointSet	边缘点集	Edge Point Set
+Term_Edges	边缘	Edges
+Term_Either	两种方向	Either
+Term_ElapsedMilliseconds	耗时（毫秒）	Elapsed Milliseconds
+Term_Ellipse	椭圆形	Ellipse
+Term_Empty	空	Empty
+Term_EndToEnd	端到端输出	End To End
+Term_EngineError	引擎错误	Engine Error
+Term_EnhancementStatistics	增强统计	Enhancement Statistics
+Term_Equal	等于	Equal
+Term_Error	错误	Error
+Term_ErrorMessage	错误消息	Error Message
+Term_ErrorReason	错误原因	Error Reason
+Term_ExpandToFit	扩展画布以容纳整图	Expand To Fit
+Term_Extrinsics	外参	Extrinsics
+Term_EyeToHandCalibration	眼在手外标定	Eye To Hand Calibration
+Term_Fail	不通过	Fail
+Term_Failed	失败	Failed
+Term_Failure	失败	Failure
+Term_False	假	False
+Term_FalseControl	假分支	False Control
+Term_FalseValue	假值	False Value
+Term_Field	字段	Field
+Term_File	文件	File
+Term_FileInput	文件输入	File Input
+Term_FilePath	文件路径	File Path
+Term_FileReadResult	文件读取结果	File Read Result
+Term_FilteredBlobs	筛选后目标	Filtered Blobs
+Term_FilteredMask	筛选后掩膜	Filtered Mask
+Term_First	第一个	First
+Term_Fit	拟合结果	Fit
+Term_FitA	拟合结果 A	Fit A
+Term_FitB	拟合结果 B	Fit B
+Term_PointC	点 C	Point C
+Term_PointD	点 D	Point D
+Term_PointsA	点集 A	Points A
+Term_PointsB	点集 B	Points B
+Term_PointsC	点集 C	Points C
+Term_PointsD	点集 D	Points D
+Term_SignedOffset	有向偏移	Signed offset
+Term_CircleFitOutput	圆拟合结果	Circle fit result
+Term_ConditionA	条件 A	Condition A
+Term_ConditionB	条件 B	Condition B
+Term_ConditionC	条件 C	Condition C
+Term_MeasurementA	测量 A	Measurement A
+Term_MeasurementB	测量 B	Measurement B
+Term_MeasurementC	测量 C	Measurement C
+Term_Arrow	方向箭头	Direction arrow
+EditorMessageDirectionArrow	箭头需要同坐标系的起点和终点，或空点集。	An arrow needs two points in the same coordinate space or an empty set.
+Term_UNKNOWN	无有效判定	Unknown
+Term_LineIntersection	两直线求交	Line intersection
+Term_PointSetSelect	点集取点	Select point by index
+Term_PointSetCombine	点集合并	Combine point sets
+Term_PointLineProjection	点到直线投影	Project point onto line
+Term_GeometryOverlay	几何标注	Geometry overlay
+Term_MeasurementValidity	测量有效性检查	Check measurement validity
+Term_MultiConditionDecision	多条件综合判定	Multi-condition decision
+EditorMeasureParallel	平行角度容差 °	Parallel angle tolerance (°)
+EditorPointSelectIndex	点索引（从 0 开始）	Point index (zero-based)
+EditorPointSpace	单点坐标空间	Single point coordinate space
+EditorMinimumPoints	最少有效点数	Minimum valid points
+EditorMinimumPointsHint	仅用于点集输入。其他已连接的结果也必须全部有效。	Only applies to the point set. All other connected results must also be valid.
+EditorMatchAny	任一条件合格即可	Accept if any condition passes
+EditorMatchAnyHint	默认所有条件都要合格。测量缺失、无效或有效性输入为假时始终禁止放行。	By default all conditions must pass. Missing or invalid measurements and a false validity input always block acceptance.
+EditorToleranceA	测量 A 公差	Measurement A limits
+EditorToleranceB	测量 B 公差	Measurement B limits
+EditorToleranceC	测量 C 公差	Measurement C limits
+EditorMeasurementKey	测量字段	Measurement field
+EditorMeasurementKeyHint	使用上游测量结果中的字段原名，如 Distance、Angle 或 Diameter。	Enter an upstream measurement field such as Distance, Angle or Diameter.
+EditorToleranceLow	下限（含）	Inclusive minimum
+EditorToleranceHigh	上限（含）	Inclusive maximum
+EditorToleranceUnit	预期单位（可留空）	Expected unit (optional)
+EditorToleranceUnitHint	核对测量结果声明的单位，不做换算。	Check the measurement unit without converting it.
+EditorAnnotationColor	标注颜色（#RRGGBB）	Annotation color (#RRGGBB)
+EditorAnnotationWidth	线宽（像素）	Line width (px)
+EditorAnnotationSize	显示尺寸	Show dimensions
+EditorAnnotationDigits	小数位数	Decimal places
+EditorAnnotationText	标注文字	Annotation text
+EditorAnnotationUnit	数值单位	Value unit
+EditorAnnotationX	文字起点 X	Text origin X
+EditorAnnotationY	文字起点 Y	Text origin Y
+EditorAnnotationFont	字号（像素）	Font size (px)
+EditorMessageCirclePoints	拟合圆的点数不足。	Not enough circle points.
+EditorMessageCircleInliers	剔除离群点后，圆拟合的内点不足。	Not enough circle inliers after deterministic RANSAC.
+EditorMessageCircleDegenerate	点共线、重合或无法拟合圆。	Collinear, coincident or degenerate circle points.
+EditorMessageCircleRefit	使用内点重新拟合时无法确定圆。	Circle refit is degenerate.
+EditorMessageLinePair	请为 A、B 各连接一条直线或拟合结果。	Connect a line or a fit to each of A and B.
+EditorMessageProjectPoint	请连接待投影点和目标直线。	Connect the point and the target line.
+EditorMessageDuplicateFit	同一组直线和拟合结果只能连接一个。	Connect either a line or a fit in each group.
+EditorMessageMissingFit	未得到有效的直线拟合结果。	No valid line fit is available.
+EditorMessageLineFitSpace	直线与拟合结果的坐标空间不一致。	The line and fit use different coordinate spaces.
+EditorMessageFitMode	拟合输入与所选距离类型不匹配。	The fit input is incompatible with the selected distance mode.
+EditorMessageDuplicatePoint	同一组单点和点集只能连接一个。	Connect either a point or a point set in each group.
+EditorMessageInvalidPoint	点坐标必须有限且在 ±1e9 以内。	Point coordinates must be finite and within ±1e9.
+EditorMessageGeoSpace	几何输入必须位于同一坐标空间。	Geometry inputs must share a coordinate space.
+EditorMessagePointCount	每组输入和合并结果均需包含 1 至 100000 个点。	Each input and the combined set must contain 1 to 100000 points.
+EditorMessageParallelLimit	平行角度容差应在 0 到 5 度之间。	Parallel tolerance must be between 0 and 5 degrees.
+EditorMessagePointIndexLimit	点索引应在 0 到 99999 之间。	The point index must be between 0 and 99999.
+EditorMessagePointSpace	请指定单点坐标空间。	Specify the point coordinate space.
+EditorMessageParallel	两直线平行或接近平行，没有可靠交点。	Lines are parallel or nearly parallel. No reliable intersection.
+EditorMessageIndex	点索引超出当前点集范围。	Index outside the current point set.
+EditorMessageNoPoints	请至少连接一个点或点集。	Connect a point or a point set.
+EditorMessageNoChecks	没有接入待检查的数据。	No inputs to check.
+EditorMessageInvalidMeasure	测量无效。	Invalid measurement.
+EditorMessageNoMeasureSpace	缺少测量坐标系。	Missing measurement coordinate space.
+EditorMessageInvalidValue	测量值无效。	Invalid measurement value.
+EditorMessageInvalidCircleFit	圆拟合几何无效。	Invalid fitted circle.
+EditorMessageLocateFailed	定位失败。	Localization failed.
+EditorMessageInvalidLocate	定位结果无效。	Invalid localization result.
+EditorMessageTooFewPoints	有效点数不足。	Too few valid points.
+EditorMessageCoordinatesInvalid	点集坐标无效。	Invalid point coordinates.
+EditorMessageMissingMeasure	缺少测量输入。	Measurement input missing.
+EditorMessageMissingLimits	未配置公差。	Missing measurement limits.
+EditorMessageNoConditions	请至少连接一个判定条件。	Connect at least one condition.
+EditorMessageInvalidConditions	有效性检查未通过。	Validity check failed.
+EditorMessageBadFit	有效拟合结果缺少匹配的几何数据。	Missing matching geometry for a valid fit.
+EditorMessageAnnotationFont	无法绘制标注文字，请检查系统字体。	Unable to draw text. Check system fonts.
+EditorMessageAnnotationSpace	标注数据与图像必须使用同一坐标系。	The annotations and image must share a coordinate space.
+EditorMessageAnnotationPoint	标注坐标无效或超出绘图范围。	Invalid or out-of-range annotation coordinates.
+EditorMessageAnnotationNumber	标注数值必须是有限数。	Annotation values must be finite.
+EditorMessageAnnotationCount	单层标注最多支持 200000 个点。	An annotation layer supports up to 200000 points.
+EditorMessageAnnotationLine	标注直线方向无效。	Invalid line direction for annotation.
+EditorMessageAnnotationCircle	标注圆半径须大于 0 且不超过 1000000 像素。	Annotation circle radius must be positive and at most 1000000 pixels.
+EditorMessageAnnotationSettings	标注线宽、字号、小数位数或文字位置超出范围。	Annotation line width, font size, decimal places or text position out of range.
+EditorMessageAnnotationText	标注文字限单行 256 个字符，单位限 16 个字符。	Use a single line of up to 256 characters and a unit of up to 16 characters.
+EditorMessageAnnotationMeasurement	无效的测量标注。	Invalid measurement annotation.
+EditorMessageAnnotationPlatform	文字标注需要 Windows。	Text annotations require Windows.
+EditorMessageAnnotationHex	颜色格式应为 #RRGGBB。	Colors must use #RRGGBB.
+Term_BaseCorners	基座角点	Base corners
+Term_BaseMm	基座点集（毫米）	Base points (mm)
+Term_Corrected	去畸变点集	Undistorted points
+Term_TopView	俯视点集	Top-view points
+Term_InnerMask	内框掩膜	Inner mask
+Term_LengthMm	长度（毫米）	Length (mm)
+Term_WidthMm	宽度（毫米）	Width (mm)
+Term_MaxEdgeRmsMm	最大边缘拟合误差（毫米）	Maximum edge RMS (mm)
+Term_MaxRmsPx	最大拟合误差（像素）	Maximum fit RMS (px)
+EditorPlaneRef	固定相机工作平面对应点	Fixed camera workplane correspondences
+EditorRectangleSides	矩形轮廓四边分组	Group rectangle contour by side
+EditorRectangleLines	四线求角点和矩形中心	Corners and center from four lines
+EditorFilmCable	手机膜排线判向与夹具 XYR	Film cable orientation and gripper XYR
+EditorFilmPose	手机膜四吸盘定位（3072×2048）	Four-cup film positioning (3072×2048)
+EditorFilmZ	膜面基座 Z（mm）	Film plane Z in base (mm)
+EditorFilmOffset	夹具 R 修正（°）	Gripper R offset (°)
+EditorFilmBase	预期基座坐标系	Expected base frame
+EditorFilmFit	内框去畸变与平面四边拟合	Undistort inner contour and fit four planar edges
+EditorPlaneZ	工作面基座 Z（mm）	Workplane Z in base (mm)
+EditorPlaneScale	俯视图每毫米像素数	Top-view pixels per mm
+EditorEdgeRms	最大拟合 RMS（px）	Maximum fit RMS (px)
+EditorEdgeInliers	最小内点比例	Minimum inlier ratio
+EditorEdgeTolerance	平行和直角允许偏差（°）	Parallel and right-angle tolerance (°)
+EditorEdgeTrim	每端跳过比例（避开圆角）	Fraction to skip at each end (avoid rounded corners)
+EditorEdgeBand	搜索带宽占对边间距比例	Search band as a fraction of opposite edge spacing
+Term_LineFitOutput	直线拟合结果	Line fit result
+EditorMarkCenter	标注四角与中心	Mark corners and center
+EditorMarkCenterHint	连接四个按轮廓顺序排列的交点或一个 ROI。空点集保留原图，不画标记。	Connect four intersections in outline order or one ROI. An empty point set leaves the image unchanged.
+EditorDisplayOverlays	显示结果叠加	Show result overlays
+EditorMessageMarkAmbiguous	标注中心时，角点和 ROI 只能连接一个。	For center marking connect either Corners or ROI.
+EditorMessageCornersSpace	角点和图像必须使用同一坐标系。	Corners and image must use the same coordinate space.
+EditorMessageCornersCount	角点输入需要四个交点或空点集。	Connect four intersections or an empty point set to Corners.
+EditorMessageCornersInvalid	角点坐标无效或超出绘图范围。	Corner coordinates are invalid or outside the drawing range.
+EditorMessageFitShort	拟合点数不足。	Not enough points.
+EditorMessageFitInliers	剔除离群点后，直线拟合的内点不足。	Not enough line inliers after deterministic RANSAC.
+EditorMessageFitDegenerate	点重合或无法拟合直线。	Coincident or degenerate line points.
+EditorMessageFitRefit	使用内点重新拟合时无法确定直线。	Line refit is degenerate.
+Term_FitCircle	圆拟合	Fit Circle
+Term_FitLine	直线拟合	Fit Line
+Term_FitRmsPx	拟合均方根误差（像素）	Fit RMS (px)
+Term_FlippedImage	翻转后图像	Flipped Image
+Term_Float32	32 位浮点数	Float32
+Term_Float32 IEEE754	32 位浮点数（IEEE 754）	Float32 (IEEE 754)
+Term_FloatPlaneFrame	浮点图像	Float Plane Frame
+Term_FolderPath	图像文件夹	Folder Path
+Term_ForegroundPixelCount	前景像素数	Foreground Pixel Count
+Term_ForegroundRatio	前景占比	Foreground Ratio
+Term_Format	格式	Format
+Term_Forward ms	前向推理（毫秒）	Forward ms
+Term_Found	已找到	Found
+Term_FrameId	帧编号	Frame Id
+Term_FrameInfo	帧信息	Frame Info
+Term_FrameRate	目标帧率	Frame Rate
+Term_FrameRobotPose	拍照时位姿	Frame Robot Pose
+Term_Gaussian	高斯加权	Gaussian
+Term_Geometry	几何信息	Geometry
+Term_GradientX	水平梯度	Gradient X
+Term_GradientY	垂直梯度	Gradient Y
+Term_Gray	灰度	Gray
+Term_Gray8	灰度图像	Gray8
+Term_Greater	大于	Greater
+Term_GreaterOrEqual	大于或等于	Greater Or Equal
+Term_GreaterThan	大于	Greater Than
+Term_Guid	唯一标识	Guid
+Term_Hardware	硬件	Hardware
+Term_Height	高度	Height
+Term_Horizontal	水平	Horizontal
+Term_Hsv8	HSV 颜色（色相 0–179，饱和度与明度 0–255）	Hsv8
+Term_ITF	交叉二五码（ITF）	ITF
+Term_Id	标识	Id
+Term_Identifier	标识	Identifier
+Term_Idle	空闲	Idle
+Term_Image	图像	Image
+Term_ImageA	图像 A	Image A
+Term_ImageB	图像 B	Image B
+Term_ImageFrame	图像帧	Image Frame
+Term_ImageInput	图像输入	Image Input
+Term_ImagePath	图像路径	Image Path
+Term_ImageSourceInfo	图像来源信息	Image Source Info
+Term_InMemory	内存	In Memory
+Term_Index	索引	Index
+Term_Input	输入	Input
+Term_InputPointCount	输入点数	Input Point Count
+Term_InspectionDecision	检测判定	Inspection Decision
+Term_InspectionReport	检测报告	Inspection Report
+Term_Int32	32 位整数	Int32
+Term_Int64	64 位整数	Int64
+Term_Integer	整数	Integer
+Term_Invalid	无效	Invalid
+Term_InverseTransform	逆变换	Inverse Transform
+Term_IsOk	是否合格	Is Ok
+Term_Item	当前项	Item
+Term_ItemComputation	单项计算结果	Item Computation
+Term_Iteration	迭代	Iteration
+Term_IterationBatch	迭代批次	Iteration Batch
+Term_IterationIndex	迭代索引	Iteration Index
+Term_IterationTraceStore	迭代记录	Iteration Trace Store
+Term_JSON	结构化文本（JSON）	JSON
+Term_JointState	关节状态	Joint State
+Term_Json	JSON 数据	JSON
+Term_KeepSize	保持原尺寸	Keep Size
+Term_Key	键	Key
+Term_Label	标签	Label
+Term_LabelPosition	标签位置	Label Position
+Term_Lanczos4	兰索斯插值（Lanczos4）	Lanczos4
+Term_Last	最后一个	Last
+Term_Left	左侧	Left
+Term_Length	长度	Length
+Term_Less	小于	Less
+Term_LessOrEqual	小于或等于	Less Or Equal
+Term_LessThan	小于	Less Than
+Term_LightToDark	由亮到暗	Light To Dark
+Term_Line	直线	Line
+Term_LineA	直线 A	Line A
+Term_LineB	直线 B	Line B
+Term_LineFit	直线拟合	Line Fit
+Term_LineGeometry	直线几何	Line Geometry
+Term_LineLength	线段长度	Line Length
+Term_Linear	双线性插值	Linear
+Term_Listening	监听中	Listening
+Term_Loop	循环播放	Loop
+Term_LowConfidence	置信度不足	Low Confidence
+Term_Magnitude	幅值	Magnitude
+Term_MappedPoint	映射点	Mapped Point
+Term_MappedPoints	映射点集	Mapped Points
+Term_MarkerRingMatch[]	圆环匹配集	Marker Ring Match array
+Term_Mask	掩膜	Mask
+Term_MatchResult	匹配结果	Match Result
+Term_MatchSuccess	匹配成功	Match Success
+Term_Matches	匹配项	Matches
+Term_Matrix	矩阵	Matrix
+Term_Max	最大值	Max
+Term_Maximum	最大值	Maximum
+Term_MaximumPixels	像素数上限	Maximum Pixels
+Term_Mean	均值	Mean
+Term_Measurement	测量结果	Measurement
+Term_MeasurementResult	测量结果	Measurement Result
+Term_Median	中位数	Median
+Term_Memory	内存	Memory
+Term_Message	消息	Message
+Term_Metres	米	Metres
+Term_MetricCandidate	物理坐标候选	Metric Candidate
+Term_Millimetres	毫米	Millimetres
+Term_Min	最小值	Min
+Term_Minimum	最小值	Minimum
+Term_Missing	缺失	Missing
+Term_MissingFields	缺失字段	Missing Fields
+Term_MissingLanguageModel	缺少语言模型	Missing Language Model
+Term_ModbusBitValues	Modbus 位值	Modbus Bit Values
+Term_ModbusConnectionReference	Modbus 连接	Modbus Connection Reference
+Term_ModbusRegisterValues	Modbus 寄存器值	Modbus Register Values
+Term_ModbusResult	Modbus 结果	Modbus Result
+Term_Mode	模式	Mode
+Term_Mono8	灰度（Mono8）	Mono8
+Term_Name	名称	Name
+Term_Nearest	最近邻插值	Nearest
+Term_NeighborhoodSum	邻域和	Neighborhood Sum
+Term_Ng	不合格 NG	Ng
+Term_NgCount	不合格数量	Ng Count
+Term_NoText	未找到文本	No Text
+Term_NonZeroCount	非零像素数	Non Zero Count
+Term_None	无	None
+Term_NotEqual	不等于	Not Equal
+Term_NotRun	未运行	Not Run
+Term_Number	数值	Number
+Term_NumericMatrix	数值矩阵	Numeric Matrix
+Term_OCR	字符识别	OCR
+Term_Object	对象	Object
+Term_Observation	观测结果	Observation
+Term_OcrResult	字符识别结果	OCR Result
+Term_Off	关闭	Off
+Term_OffsetX	水平偏移	Offset X
+Term_OffsetY	垂直偏移	Offset Y
+Term_Ok	合格 OK	Ok
+Term_OkCount	合格数量	Ok Count
+Term_On	开启	On
+Term_Once	单次	Once
+Term_Operator	运算符	Operator
+Term_Origin	来源	Origin
+Term_Output	输出	Output
+Term_Overlap	重叠率	Overlap
+Term_PairCount	配对数量	Pair Count
+Term_ParallelLines	平行线间距	Parallel Lines
+Term_Parent	父项	Parent
+Term_Partial	部分完成	Partial
+Term_Pass	通过	Pass
+Term_PassThrough	直通	Pass Through
+Term_Path	路径	Path
+Term_Pending	待处理	Pending
+Term_Perimeter	周长	Perimeter
+Term_Pixel	像素	Pixel
+Term_PixelCount	像素数	Pixel Count
+Term_PixelFormat	像素格式	Pixel Format
+Term_PixelU	像素 U	Pixel U
+Term_PixelV	像素 V	Pixel V
+Term_Pixels	像素	Pixels
+Term_PlanarCalibration	平面标定	Planar Calibration
+Term_PlaneCalibration	平面标定	Plane Calibration
+Term_Point	点	Point
+Term_Point2D	二维点	Point 2D
+Term_Point2D[]	二维点集	Point 2D array
+Term_PointA	点 A	Point A
+Term_PointB	点 B	Point B
+Term_PointCount	点数	Point Count
+Term_PointDistance	点间距	Point Distance
+Term_PointSet	点集	Point Set
+Term_PointToLine	点到直线	Point To Line
+Term_PointToPoint	两点间距	Point To Point
+Term_Points	点集	Points
+Term_Port	端口	Port
+Term_Pose	位姿	Pose
+Term_Pose2D	二维位姿	Pose 2D
+Term_Preview	预览	Preview
+Term_PreviousState	上次状态	Previous State
+Term_ProcessedImage	处理后图像	Processed Image
+Term_ProjectiveTransform2D	二维透视变换	Projective Transform 2D
+Term_RGB8	彩色（RGB8）	RGB8
+Term_ROI	感兴趣区域	ROI
+Term_ROI X	检测区域起点 X	ROI X
+Term_ROI Y	检测区域起点 Y	ROI Y
+Term_Radius	半径	Radius
+Term_RadiusPx	半径（像素）	Radius Px
+Term_Raw	原始数据	Raw
+Term_Ready	就绪	Ready
+Term_Reason	原因	Reason
+Term_Receipt	回执	Receipt
+Term_Received	已接收	Received
+Term_RecognitionOverlay	识别叠加层	Recognition Overlay
+Term_Recognized	已识别	Recognized
+Term_Rect	矩形	Rect
+Term_RectRoi	矩形区域	Rect ROI
+Term_RectRoi[]	矩形区域集	Rect ROI array
+Term_Rectangle	矩形	Rectangle
+Term_RectangleRoi	矩形区域	Rectangle ROI
+Term_Rectangles	矩形集合	Rectangles
+Term_Reference	参考	Reference
+Term_ReferenceFrameId	参考坐标系	Reference Frame Id
+Term_Reflect	镜像（重复边缘）	Reflect
+Term_Reflect101	镜像（不重复边缘）	Reflect101
+Term_RegionStatistics	区域统计	Region Statistics
+Term_Registers	寄存器	Registers
+Term_Replicate	复制边缘	Replicate
+Term_Residual	残差	Residual
+Term_ResizedImage	缩放后图像	Resized Image
+Term_ResolvedJointTopic	解析后的关节主题	Resolved Joint Topic
+Term_ResourceLimit	资源超限	Resource Limit
+Term_ResponseReceived	已收到响应	Response Received
+Term_Result	结果	Result
+Term_Results	结果集	Results
+Term_Right	右侧	Right
+Term_RobotJointState	机器人关节状态	Robot Joint State
+Term_RobotSimulationReceipt	仿真回执	Robot Simulation Receipt
+Term_RobotSimulationTarget	仿真目标	Robot Simulation Target
+Term_RobotState	机器人状态	Robot State
+Term_RobotToolPose	机器人工具位姿	Robot Tool Pose
+Term_Roi	感兴趣区域	ROI
+Term_RoiHeight	区域高度	ROI Height
+Term_RoiWidth	区域宽度	ROI Width
+Term_RoiX	区域起点 X	ROI X
+Term_RoiY	区域起点 Y	ROI Y
+Term_RotatedImage	旋转后图像	Rotated Image
+Term_RotatedRectRoi	旋转矩形区域	Rotated Rect ROI
+Term_RotatedRectangle	旋转矩形	Rotated Rectangle
+Term_Rotation	旋转	Rotation
+Term_Row	行	Row
+Term_RowCount	行数	Row Count
+Term_Running	运行中	Running
+Term_Saved	已保存	Saved
+Term_Scalar	标量	Scalar
+Term_Scale	缩放比例	Scale
+Term_Score	分数	Score
+Term_SearchAnchor	搜索锚点	Search Anchor
+Term_SearchROI	搜索区域	Search ROI
+Term_Segment	线段	Segment
+Term_Sent	已发送	Sent
+Term_Sequence	序号	Sequence
+Term_SerialPortReference	串口连接	Serial Port Reference
+Term_Server	服务器	Server
+Term_Sigma X	水平标准差	Sigma X
+Term_Sigma Y	垂直标准差	Sigma Y
+Term_Single	单精度数	Single
+Term_Size	尺寸	Size
+Term_Skipped	已跳过	Skipped
+Term_Software	软件	Software
+Term_Source	来源	Source
+Term_SourceId	来源编号	Source Id
+Term_SourceIndex	来源索引	Source Index
+Term_SourcePath	源路径	Source Path
+Term_SourcePoints	源点集	Source Points
+Term_StandardDeviation	标准差	Standard Deviation
+Term_Start	起始索引	Start
+Term_Starting	正在启动	Starting
+Term_State	状态	State
+Term_Statistics	统计	Statistics
+Term_Status	状态	Status
+Term_Stopped	已停止	Stopped
+Term_Stopping	正在停止	Stopping
+Term_Stride	行跨度	Stride
+Term_String	字符串	String
+Term_StringValue	文本值	String Value
+Term_String[]	字符串数组	String array
+Term_Strongest	最强边缘	Strongest
+Term_Success	成功	Success
+Term_Sum	总和	Sum
+Term_Summary	摘要	Summary
+Term_SymmetricCircles	对称圆点阵	Symmetric Circles
+Term_Target	目标	Target
+Term_TargetImage	目标图像	Target Image
+Term_TargetItem	目标项	Target Item
+Term_TargetPoints	目标点集	Target Points
+Term_TargetRoi	目标区域	Target ROI
+Term_TcpConnectionReference	TCP 连接	TCP Connection Reference
+Term_TcpServerReference	TCP 服务器	TCP Server Reference
+Term_Template	模板	Template
+Term_TemplateMatchResult	模板匹配结果	Template Match Result
+Term_TemplateModel	模板模型	Template Model
+Term_Text	文本	Text
+Term_Tile 数	切片数量	Tile count
+Term_Time	时间	Time
+Term_Timeout	超时	Timeout
+Term_ToolPose	工具位姿	Tool Pose
+Term_Top	上方	Top
+Term_Transform	变换	Transform
+Term_TransformedImage	变换后图像	Transformed Image
+Term_Trigger	触发	Trigger
+Term_True	真	True
+Term_TrueControl	真分支	True Control
+Term_TrueValue	真值	True Value
+Term_TryHarder	加强识别	Try Harder
+Term_TryInverted	尝试反色识别	Try Inverted
+Term_UInt16	无符号16位整数	U Int16
+Term_UPCA	商品条码（UPC-A）	UPCA
+Term_UPCE	商品条码（UPC-E）	UPCE
+Term_UTF-8	UTF-8 编码	UTF-8
+Term_Unavailable	不可用	Unavailable
+Term_Unfinished	未完成	Unfinished
+Term_UnitId	单元编号	Unit Id
+Term_Unknown	未知	Unknown
+Term_Unrecognized	未识别	Unrecognized
+Term_UseRoi	使用检测区域	Use ROI
+Term_Utf8	UTF-8 编码	Utf8
+Term_Valid	有效	Valid
+Term_ValidCount	有效数量	Valid Count
+Term_Value	值	Value
+Term_ValueA	数值 A	Value A
+Term_ValueB	数值 B	Value B
+Term_Vertical	垂直	Vertical
+Term_VirtualCamera	虚拟相机	Virtual Camera
+Term_VisionCollection	视觉集合	Vision Collection
+Term_VisionItem	视觉项	Vision Item
+Term_Waiting	等待中	Waiting
+Term_Warning	警告	Warning
+Term_Width	宽度	Width
+Term_Wrap	循环填充	Wrap
+Term_X	X 坐标	X
+Term_X1	起点 X	X1
+Term_X2	终点 X	X2
+Term_XAscending	横坐标从小到大	X Ascending
+Term_Y	Y 坐标	Y
+Term_Y1	起点 Y	Y1
+Term_Y2	终点 Y	Y2
+Term_YAscending	纵坐标从小到大	Y Ascending
+Term_Year	年	Year
+Term_YoloInferenceResult	YOLO 检测结果	YOLO Inference Result
+Term_ZeroMagnitudeCount	零幅值数量	Zero Magnitude Count
+Term_▶ 完成	▶ 完成	▶ Completed
+Term_▶ 执行	▶ 执行	▶ Execute
+Term_使用已有 Tile 推理	使用已有切片推理	Use tile inference
+Term_原始UInt16数量	原始无符号16位整数数量	Raw UInt16 count
+Term_基座 frame	基座坐标系	Base frame
+Term_工具 frame	工具坐标系	Tool frame
+Term_强类型Boolean数量	布尔值数量	Boolean count
+Term_文本（未接Message时）	文本（未连接消息时）	Text when message is not connected
+Term_标志01	标志01	Flag 01
+Term_标志02	标志02	Flag 02
+Term_标志03	标志03	Flag 03
+Term_标志04	标志04	Flag 04
+Term_标志05	标志05	Flag 05
+Term_标志06	标志06	Flag 06
+Term_标志07	标志07	Flag 07
+Term_标志08	标志08	Flag 08
+Term_标志09	标志09	Flag 09
+Term_标志10	标志10	Flag 10
+Term_标志11	标志11	Flag 11
+Term_标志12	标志12	Flag 12
+Term_标志13	标志13	Flag 13
+Term_标志14	标志14	Flag 14
+Term_标志15	标志15	Flag 15
+Term_标志16	标志16	Flag 16
+EditorRoiCoordinates	ROI坐标须为有限数值；输入已保留。	Enter finite ROI coordinates. Your input is retained.
+EditorRoiTitle	ROI集合 · 原图像素坐标	Regions · original image coordinates
+EditorRoiCenterX	中心X	Center X
+EditorRoiCenterY	中心Y	Center Y
+EditorRoiWidth	宽	Width
+EditorRoiHeight	高	Height
+EditorRoiAngle	顺时针角度°	Clockwise (°)
+EditorRoiSpace	坐标空间	Space
+EditorRoiAdd	添加	Add
+EditorRoiUseCurrent	加入当前绘制ROI	Add current ROI
+EditorRoiDraw	请先在原图绘制ROI。	Draw a region on the original image first.
+EditorRoiRemove	删除所选	Remove selection
+EditorRoiSave	保存集合	Save regions
+EditorRoiLimit	最多10000项。	The limit is 10,000 regions.
+EditorMatrixLimit	表格编辑支持1..32行、1..32列；更大矩阵请使用数值文本或连接矩阵输入，没有截断内容。	The grid supports 1–32 rows and columns. Use text or connect a matrix input for larger matrices. No data was truncated.
+EditorMatrixRows	现有文本的行数超过指定行数，请先核对；未截断现有数值。	The text contains more rows than specified. All values have been retained.
+EditorMatrixKind	请先选择仿射或透视变换类型。	Select an affine or perspective transform first.
+EditorMatrixSize	请先输入有效的矩阵行数和列数。	Enter a valid row count and column count.
+EditorMatrixOnly	此编辑器只用于数学矩阵或几何矩阵系数。	Use this editor only for numeric matrices or transform coefficients.
+EditorMatrixWritten	表格已写入参数草稿，尚未应用到节点。	Grid saved in the parameter draft. The node has not changed yet.
+EditorMatrixGuide	行列索引从0开始；每个单元格仅允许有限数字。取消/关闭不修改原参数，确认才以G17精度写入草稿。	Indexes start at 0. Enter finite numbers only. Confirm to write the draft at G17 precision. Cancel to discard changes.
+EditorMatrixConfirm	确认写入草稿	Confirm draft
+EditorMatrixCancel	取消	Cancel
+EditorMatrixColumn	列 	Column
+EditorMatrixRow	行 	Row
+EditorModbusInvalid	当前值列表无效，保留原输入，请先修正：	Invalid value list. Your input is retained.
+EditorModbusTitle	Modbus写入参数草稿（不会通信）	Modbus draft (no communication)
+EditorModbusBits	布尔值逐项勾选；最多1968项。确认只写入草稿，不写设备。	Select up to 1,968 bits. Confirming updates the draft only. No device writes.
+EditorModbusWords	原始UInt16每项0..65535；最多123项。确认只写入草稿，不写设备。	Enter up to 123 unsigned 16-bit values (0–65,535). Confirming updates the draft only. No device writes.
+EditorModbusAdd	添加一项	Add
+EditorModbusMax	达到协议数量上限。	Protocol limit reached.
+EditorModbusCoil	线圈值	Coil
+EditorModbusRegister	UInt16原始寄存器值	Raw register (UInt16)
+EditorModbusSave	确认写入草稿	Confirm draft
+EditorModbusOverflow	超过协议写入数量上限，未修改草稿。	Too many values. The draft is unchanged.
+EditorModbusRetain	 保留当前输入；未修改参数。	 Your input is retained. Parameters are unchanged.
+EditorModbusCancel	取消	Cancel
+EditorChooseCalibration	选择标定资源	Choose calibration file
+EditorChooseImage	选择图像文件	Choose image
+EditorChooseFile	选择要读取的本地文件	Choose local file
+EditorCalibrationFiles	标定 JSON|*.json	Calibration JSON|*.json
+EditorImages	图像文件|*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff	Images|*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff
+EditorDataFiles	文本 / JSON / CSV / 二进制|*.txt;*.json;*.csv;*.bin|所有文件|*.*	Text / JSON / CSV / binary|*.txt;*.json;*.csv;*.bin|All files|*.*
+EditorJsonRoot	根	Root
+EditorJsonFirst	请先运行文件读取节点，再查看本次JSON字段。	Run the file reader first to see the JSON fields.
+EditorJsonChoose	仅选择现有字段，不执行表达式。	Choose an existing field. Expressions are not executed.
+EditorColorInvalid	颜色无效，请输入 #RRGGBB	Invalid color. Enter #RRGGBB.
+EditorColorTitle	选择颜色	Choose color
+EditorRed	红 R	Red
+EditorGreen	绿 G	Green
+EditorBlue	蓝 B	Blue
+EditorColorDraft	仅修改参数草稿，应用参数后生效。	This updates the parameter draft only.
+EditorColorCode	请输入有效的 #RRGGBB 色值。	Enter a valid #RRGGBB color.
+EditorMatrixTooMany	第{0}行的列数超过指定列数，请先核对；未截断数值。	Row {0} has too many columns. All values were retained.
+EditorMatrixFinite	第{0}行、第{1}列（索引{2},{3}）需要有限数字；保留了你的输入，请修正。	Enter a finite number at row {0}, column {1} (index {2},{3}). Your input is retained.
+EditorMatrixTitle	矩阵表格 · {0}×{1} · 双精度	Matrix · {0}×{1} · Float64
+EditorMatrixOpen	表格编辑…	Edit grid…
+EditorMatrixHelp	逐行填写，用逗号或空格分列。表格最多 32×32，确认后写入参数草稿。	Separate columns with commas or spaces. The editor supports up to 32×32 cells. Confirm to update the draft.
+EditorModbusEditCoil	表格编辑线圈值…	Edit coils…
+EditorModbusEditWord	表格编辑无符号16位寄存器值…	Edit UInt16 registers…
+EditorFileOpen	选择…	Browse…
+EditorFileLocation	可填本地绝对路径或工程内相对路径。	Enter a local absolute path or a path relative to this project.
+EditorJsonPick	从本次读取的 JSON 选择字段（最多 256 项）	Select a field in this JSON result (up to 256 entries)
+EditorStableKey	优先用上方列表选择字段。这里保留工程使用的原始键。	Use the list above to select a field. This box holds the original project key.
+EditorNoneFound	没有匹配字段时请核对输入类型或先运行上游。	If no fields match, check the input type or run upstream nodes.
+EditorCustomDelimiter	可设置自定义分隔符。消息中含有分隔符时请选择长度前缀。	For values containing the delimiter, choose length-prefixed messages.
+EditorLf	换行 LF	Line feed (LF)
+EditorCrLf	回车换行 CRLF	Carriage return and line feed (CRLF)
+EditorCr	回车 CR	Carriage return (CR)
+EditorTab	制表符 TAB	Tab
+Term_Milliseconds	耗时（ms）	Milliseconds
+Term_Unit	单位	Unit
+Term_EndX	终点X	End X
+Term_EndY	终点Y	End Y
+Term_SignedArea	有向面积	Signed Area
+Term_Rectangularity	矩形度	Rectangularity
+Term_IsHole	孔洞边界	Is Hole
+Term_ParentIndex	父轮廓索引	Parent Index
+Term_EllipseWidth	椭圆宽度	Ellipse Width
+Term_EllipseHeight	椭圆高度	Ellipse Height
+Term_EllipseAngle	椭圆角度	Ellipse Angle
+Term_AnalysisDetail	形状分析说明	Analysis Detail
+Term_Kind	测量类型	Kind
+Term_Array	数组	Array
+Term_Null	空值	Null
+Term_Undefined	未定义	Undefined
+Term_Caliper	卡尺测量	Caliper
+Term_CircleEdgePoints	圆边缘点	Circle Edge Points
+Term_EdgeCount	边缘点数	Edge Count
+Term_MeanStrength	平均强度	Mean Strength
+Term_MeanX	平均横坐标	Mean X
+Term_MeanY	平均纵坐标	Mean Y
+Term_RmsError	均方根误差	Rms Error
+Term_Method	方法	Method
+Term_Enum	枚举值	Enum
+Term_JsonElement	JSON元素	Json Element
+EditorBlobRange	目标数量为 {0}，允许范围为 [{1}, {2}]。	BlobCount={0}; accepted range [{1}, {2}].
+EditorMessageMatchFailed	模板匹配失败。	Template matching failed.
+EditorOverlayBlob	目标 {0}	Blob {0}
+EditorOverlayMatch	匹配 {0}	Match {0}
+EditorOverlayReference	参考区域	Reference ROI
+EditorOverlayFollowed	跟随区域	Followed ROI
+EditorOverlayEdit	编辑区域	Edit ROI
+EditorOpenedProject	工程已打开，使用统一运行引擎执行。	Project opened. Using the same runtime.
+Term_Blob 检测	连通域检测	Blob detection
+Term_Blob 筛选	连通域筛选	Blob filter
+Term_Gamma校正	伽马校正	Gamma correction
+Term_Gamma 指数 γ	伽马指数 γ	Gamma exponent γ
+Term_Sigma X（像素）	水平标准差（像素）	Horizontal sigma (px)
+Term_Sigma Y（像素）	垂直标准差（像素）	Vertical sigma (px)
+Term_空间 Sigma（像素）	空间标准差（像素）	Spatial sigma (px)
+Term_颜色 Sigma（8 位灰度级）	颜色标准差（8 位灰度级）	Color sigma (8-bit levels)
+Term_保留边界比例 Alpha（0..1）	保留边界比例 α（0..1）	Retained border ratio α (0..1)
+Term_导数偏移 delta	导数偏移量	Derivative offset
+Term_导数缩放 scale	导数缩放倍数	Derivative scale
+Term_rho步长（像素）	距离步长（像素）	Distance step (px)
+Term_FileValue	文件字段与单元格	File value
+Term_ThresholdValue	固定阈值	Threshold value
+Term_Overlay	叠加标记	Overlay
+Term_BlobDetection	连通域检测	Blob detection
+Term_RoiCollection	ROI集合	ROI collection
+Term_ForEach	逐项子流程	For each item
+Term_IterationOutput	收集当前项结果	Collect item results
+Term_Loopback	本机回环	Loopback
+Term_Host	主机	Host
+Term_PythonExecutable	外部 Python 可执行文件	Python executable
+Term_YoloStudioRoot	已有 YOLOStudio 目录	YOLOStudio folder
+Term_ModelPath	ONNX 模型	Model path
+Term_Tile	切片推理	Tile
+Term_Tiled	切片推理	Tiled
+Term_True：2个目标	真分支（2 个目标）	True: two objects
+Term_False：3个目标	假分支（3 个目标）	False: three objects
+EditorMessageCollection	不支持这种集合输入类型。	Unsupported typed collection input.
+EditorMessageRoiSpace	检测区域与图像的坐标系不一致。	ROI/image coordinate space mismatch.
+EditorMessageContainsOnly	只有文本字段可以使用“包含”。	Contains is only valid for text.
+EditorMessageContainsText	“包含”需要文本输入。	Contains requires text.
+EditorMessageItemSpace	当前项和检测区域的坐标系不一致。	Item/ROI coordinate space mismatch.
+EditorMessageTransformSpace	坐标变换的源坐标系与当前项不一致。	Transform source does not match item coordinate space.
+EditorMessageTargetSpace	目标图像与变换后的检测区域坐标系不一致。	TargetImage does not match transformed ROI space.
+EditorMessageConnectOutput	请把当前项的结果连接到“收集当前项结果”算子。	Connect an explicit item result to IterationOutput.
+EditorMessageSubflow	尚未配置子流程。	Missing subflow body.
+EditorMessageSubflowService	逐项处理需要运行引擎提供子流程服务。	ForEach requires RuntimeExecutor subflow services.
+EditorMessageDisplaySpace	显示区域和图像必须使用同一坐标系。	Display ROI and image must use the same coordinate space.
+EditorMessageMergeBranch	合并时必须恰好有一条当前分支生效。	Merge requires exactly one active current branch.
+EditorMessageMergeNumber	合并输出的数值必须是有限数。	Merge numeric output must be finite.
+EditorMessageParameters	缺少算子参数。	Missing parameters.
+EditorMessageDisplayInput	显示结果需要本次运行的判定、合格标志或测量结果。	ResultDisplay requires Decision or IsOk, or a Measurement from this execution.
+EditorMessageConflict	检测判定与合格标志不一致。	Decision and IsOk disagree.
+EditorMessagePose	匹配失败，无法提供有效位姿。	A failed match cannot supply a valid result pose.
+EditorMessageSerialSend	串口发送只能连接消息或结果中的一项。	Connect Message or Result to SerialSend, not both.
+EditorMessageSend	消息和结果只能连接一项。	Connect Message or Result, not both.
+EditorMessagePrefixDuplicateMatcher	匹配算法名称重复：	Duplicate matcher:
+EditorMessagePrefixMissingMatcher	模板匹配算法不可用：	Template matching algorithm is unavailable:
+EditorMessageTextInput	文本显示需要且只能连接一项输入，可选文本、数值、整数或布尔值。	TextDisplay requires exactly one String, Number, Integer or Boolean input.
+EditorMessageUnsupportedText	不支持此文本输入。	Unsupported text input.
+EditorMessageTextNumber	文本显示的数值必须是有限数。	TextDisplay Number must be finite.
+EditorMessageCameraPath	请先在虚拟相机参数中选择图片文件夹，再开始采集。	Configure VirtualCamera FolderPath before executing acquisition.
+EditorMessageResidentSession	常驻模式需要运行引擎创建会话。	Resident YOLO requires an explicit Runtime session.
+EditorMessageDisabledSelected	所选节点已禁用，无法运行。	The selected node is disabled and cannot run.
+EditorMessageEarlyCancel	节点开始前已取消运行。	Execution was cancelled before the node started.
+EditorMessageInactiveSnapshot	单节点运行使用的控制快照未激活。	Explicit single-node control snapshot is inactive.
+EditorMessageSnapshotSource	快照来源必须是当前流程中已启用的节点。	The snapshot source must be an enabled node in the current graph.
+EditorMessageDisabled	节点已禁用。	Node is disabled.
+EditorMessageEmptyResult	节点未返回输出对象。	Node returned no output object.
+EditorMessageBorrowed	节点试图接管借用的输入资源。	Node attempted to take ownership of a borrowed input.
+EditorMessageImageBudget	子流程图像占用超过上限。请缩小检测区域、降低输出尺寸或提高图像缓存上限。	Subflow working image budget exceeded; reduce ROI/output size or increase the explicit budget.
+EditorMessagePartial	仅通过验证且次数有限的子流程能在终止时返回部分结果。	Only validated finite subflows may return a terminal partial result.
+EditorMessageCancelled	已取消运行。	Execution was cancelled.
+EditorMessageInactive	本次运行未进入该控制分支。	Control branch is not active in this run.
+EditorMessageNoMerge	本次运行没有生效的合并分支。	No merge branch is active in this run.
+EditorMessageMergeActive	当前有多个控制分支生效，合并时只能有一个。	Merge requires exactly one active branch; multiple controls are active.
+EditorMessageTileBounds	切片边界必须是相对于输入图像的整数像素坐标。	Tile coordinates must have integer raster bounds relative to the input.
+EditorMessageTileMemory	单张切片超出缓存上限。	One tile exceeds its cache budget.
+EditorMessagePreviewMemory	预览图像超出缓存上限。	Preview exceeds cache budget.
+EditorMessageReplayRequest	缺少回放请求。	Missing replay request.
+EditorMessageLaunch	无法启动 VisionStudio.exe。	Cannot launch VisionStudio.exe
+EditorMessageUnknownNode	找不到目标节点“{0}”。	Unknown target node '{0}'.
+EditorMessageUpstreamControl	上游控制端口“{0}”未成功执行。	Upstream control '{0}' did not succeed.
+EditorMessageMergeSource	合并控制来源“{0}”未成功执行。	Merge control source '{0}' did not succeed.
+EditorMessageUpstreamBranch	本次运行未进入上游分支“{0}”。	Upstream branch '{0}' is inactive.
+EditorMessageMergeData	所选合并数据“{0}”未激活或不可用。	Selected merge data '{0}' is inactive or unavailable.
+EditorMessageUpstreamNode	上游节点“{0}”未成功执行。	Upstream node '{0}' did not succeed.
+EditorMessageSourceOutput	本次运行无法使用来源输出“{0}”。	Source output '{0}' is unavailable for this run.
+EditorMessageMissingInput	缺少必需的输入“{0}”。	Required input '{0}' is missing.
+EditorMessageMissingOutput	缺少必需的输出“{0}”。	Required output '{0}' is missing.
+EditorMessageUnknownInput	未知输入“{0}”。	Unknown input '{0}'.
+EditorMessageUnknownOutput	未知输出“{0}”。	Unknown output '{0}'.
+EditorMessageInvalidInput	输入“{0}”的类型无效，需要{1}。	Invalid input type for '{0}'; expected {1}.
+EditorMessageInvalidOutput	输出“{0}”的类型无效，需要{1}。	Invalid output type for '{0}'; expected {1}.

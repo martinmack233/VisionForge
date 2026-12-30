@@ -15,6 +15,31 @@ public partial class CalibrationTaskPage
     private static string ConventionText(RobotPoseConvention c) =>
         $"{(c.Direction == RobotMatrixDirection.BaseFromEnd ? "base_T_end" : "end_T_base")} · {(c.Unit == CalibrationLengthUnit.Metres ? "m" : "mm")} · {c.BaseFrame} · {T("CalEnd" + c.EndKind)} · {c.EndFrame}";
 
+    private static string PoseField(string name) => name switch
+    {
+        "matrix_direction" => T("CalDirection"),
+        "translation_unit" => T("CalUnit"),
+        "base_frame" => T("CalBase"),
+        "end_kind" => T("CalEndType"),
+        "end_frame" => T("CalEndFrame"),
+        _ => name
+    };
+
+    private static string DescribeDifference(string difference, RobotPoseConvention file, RobotPoseConvention current)
+    {
+        var field = difference.Split(':', 2)[0];
+        string ValueFor(RobotPoseConvention convention) => field switch
+        {
+            "matrix_direction" => T("CalPose" + convention.Direction),
+            "translation_unit" => T("CalUnit" + convention.Unit),
+            "base_frame" => convention.BaseFrame,
+            "end_kind" => T("CalEnd" + convention.EndKind),
+            "end_frame" => convention.EndFrame,
+            _ => ""
+        };
+        return PoseField(field) == field ? difference : $"{PoseField(field)} · {ValueFor(file)} / {ValueFor(current)}";
+    }
+
     internal async Task ImportPoseDocumentAsync(string file)
     {
         if (Busy) return;
@@ -26,9 +51,10 @@ public partial class CalibrationTaskPage
             var adopted = meta.Convention ?? current;
             var differences = meta.Convention is null ? [] : RobotPoseFile.Differences(adopted, current);
             var isPartial = meta.MissingFields is { Count: > 0 };
-            var message = isPartial ? T("CalPartialPoseConfirm", string.Join(", ", meta.MissingFields!), ConventionText(adopted)) :
+            var message = isPartial ? T("CalPartialPoseConfirm", string.Join(", ", meta.MissingFields!.Select(PoseField)), ConventionText(adopted)) :
                 meta.Convention is null ? T("CalLegacyPoseConfirm", ConventionText(current)) :
-                T("CalFilePoseConfirm", ConventionText(adopted), ConventionText(current), string.Join("\n", differences));
+                T("CalFilePoseConfirm", ConventionText(adopted), ConventionText(current),
+                    string.Join("\n", differences.Select(difference => DescribeDifference(difference, adopted, current))));
             var needsConfirmation = meta.IsLegacy || isPartial || differences.Length != 0 && (_appliedConvention is not null || _conventionEdited);
             ShowPoseMetadataFields(meta.IsLegacy ? ["matrix_direction", "translation_unit", "base_frame", "end_kind", "end_frame"] :
                 (meta.MissingFields ?? []).Concat(needsConfirmation ? differences.Select(item => item.Split(':', 2)[0]) : []));
@@ -201,7 +227,7 @@ public partial class CalibrationTaskPage
                     ? "image_size" : "detection_failed", sample.Error, "complete target pattern at calibration image size", "CalActionRedetect");
             if (_external && sample.Capture is not null && sample.MatchedManualPose?.SettledConfirmed != true)
                 Add("capture_pose_unconfirmed", sample.Capture.Frame.Timestamp.ToString("O"), "verified time and settled camera/pose pair", "CalActionPoseReview");
-            if (_external && !sample.Excluded && sample.Observation?.Found == true && !sample.Confirmed)
+            if (_external && !IsPlane && !sample.Excluded && sample.Observation?.Found == true && !sample.Confirmed)
                 Add("direction_unconfirmed", sample.Orientation.ToString(), "consistent physical board origin and axes", "CalCheckOrientation");
         }
         if (_poses is not null)
@@ -210,7 +236,13 @@ public partial class CalibrationTaskPage
                     null, p.Image, p.Error, "one unique rigid 4×4 pose", "CalActionPose")));
         if (!_external && available.Length < 5)
             issues.Add(new("insufficient_samples", null, null, available.Length.ToString(CultureInfo.InvariantCulture), "≥ 5", "CalActionReview"));
-        if (_external)
+        var camera = _external ? _intrinsics : _intrinsicFit?.Calibration;
+        if (camera is { HasInsufficientPoseCoverage: true })
+            issues.Add(new("intrinsic_pose_limited", null, null, FormattableString.Invariant($"{camera.MaximumViewNormalAngle:F4}°"),
+                $"≥ {CameraCalibrationResource.MinimumViewNormalAngle}°", "CalCaptureTiltBoth"));
+        else if (camera is { MaximumViewNormalAngle: null })
+            issues.Add(new("intrinsic_pose_unknown", null, null, null, "board pose coverage record", "CalPoseUnknown"));
+        if (_external && !IsPlane)
         {
             var fit = available.Where(s => s.Group == CalibrationGroup.Fit).ToArray();
             var held = available.Length - fit.Length;
@@ -248,8 +280,14 @@ public partial class CalibrationTaskPage
         if (!double.IsFinite(limits.ReprojectionPixels) || !double.IsFinite(limits.TranslationMillimetres) || !double.IsFinite(limits.RotationDegrees))
             limits = new();
         var issues = Issues().Select(i => i with { Action = T(i.Action) }).ToArray();
+        var camera = _external ? _intrinsics : _intrinsicFit?.Calibration;
         return new(1, Mode, state, DateTimeOffset.Now, _external ? EffectiveConvention() : null,
-            _poseConventionSource, _intrinsics?.GeometryId, issues, details, limits, fit?.Fit, fit?.Validation, _solveError);
+            _poseConventionSource, camera?.GeometryId, issues, details, limits, fit?.Fit, fit?.Validation, _solveError)
+        {
+            IntrinsicsMaximumViewNormalAngle = camera?.MaximumViewNormalAngle,
+            IntrinsicsTiltSpan = _intrinsicFit?.TiltSpan,
+            IntrinsicsPositionCoverage = _intrinsicFit?.Coverage
+        };
     }
 
 }

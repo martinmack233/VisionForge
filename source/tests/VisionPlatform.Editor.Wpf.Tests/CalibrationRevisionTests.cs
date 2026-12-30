@@ -1,4 +1,5 @@
 using System.IO;
+using System.Globalization;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Windows;
@@ -11,6 +12,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using VisionPlatform.Algorithms.CameraCalibration;
+using VisionPlatform.Contracts.Geometry;
+using VisionPlatform.Contracts.Images;
+using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Contracts.Recognition;
 using VisionPlatform.Editor.Core.Session;
 using VisionPlatform.Editor.Core.Workspace;
@@ -18,6 +22,8 @@ using VisionPlatform.Editor.Wpf.Calibration;
 using VisionPlatform.Editor.Wpf.Imaging;
 using VisionPlatform.Editor.Wpf.Localization;
 using VisionPlatform.Imaging;
+using VisionPlatform.Plugins.Builtin;
+using VisionPlatform.Runtime.Projects;
 using Xunit;
 
 namespace VisionPlatform.Editor.Wpf.Tests;
@@ -25,6 +31,341 @@ namespace VisionPlatform.Editor.Wpf.Tests;
 [Collection("Calibration workspace")]
 public sealed class CalibrationRevisionTests
 {
+    [Fact]
+    public void ScaraExplainsDisabledSolveAndClearsTheHintWhenSwitchingMounts() => Sta(async () =>
+    {
+        var language = UiText.Current.Language;
+        UiText.Current.SetLanguage("zh-CN");
+        var window = Window();
+        try
+        {
+            var page = window.SelectTask(CalibrationTaskMode.EyeToHand);
+            var mounts = E<ListBox>(page, "MountSelection");
+            mounts.SelectedValue = CameraMount.FourAxisPlane;
+            await Until(() => E<ScrollViewer>(page, "PlaneCalibrationLayout").IsVisible);
+            page.UseIntrinsicResult(new CameraCalibrationResource(1, CameraCalibrationResource.PinholeModel, 960, 720,
+                840, 830, 480, 360, [0, 0, 0, 0, 0], new("Synthetic", "Pinhole", "Full sensor")));
+            E<CheckBox>(page, "UseScaraContacts").IsChecked = true;
+            E<CheckBox>(page, "PlaneFullGeometry").IsChecked = true;
+            E<TextBox>(page, "PlaneHeight").Text = "-130";
+            var solve = E<Button>(page, "SolveButton");
+            var frame = E<TextBox>(page, "PlaneBase");
+            frame.Text = "different-base";
+            Assert.Contains("different-base", Txt(page, "PlaneStatus"));
+            Assert.Contains("控制器", Assert.IsType<string>(solve.ToolTip));
+            Assert.False(solve.IsEnabled);
+            Assert.True(ToolTipService.GetShowOnDisabled(solve));
+            frame.Text = E<TextBox>(page, "BaseFrame").Text;
+            Assert.Contains("0/6", Txt(page, "PlaneStatus"));
+            Assert.Equal(Txt(page, "PlaneStatus"), solve.ToolTip);
+            UiText.Current.SetLanguage("en-US");
+            await Until(() => Txt(page, "PlaneStatus").Contains("0/6 usable boards"));
+            Assert.Contains("measured poses", Assert.IsType<string>(solve.ToolTip));
+            Assert.False(solve.IsEnabled);
+            Assert.False(E<Button>(page, "ExportButton").IsEnabled);
+            mounts.SelectedValue = CameraMount.EyeToHand;
+            await Until(() => !E<ScrollViewer>(page, "PlaneCalibrationLayout").IsVisible);
+            Assert.Null(solve.ToolTip);
+            Assert.False(ToolTipService.GetShowOnDisabled(solve));
+        }
+        finally
+        {
+            await window.CloseWorkbenchAsync();
+            UiText.Current.SetLanguage(language);
+        }
+    });
+
+    [Fact]
+    public void ScaraGuidanceReportsOnlyIndependentFailuresWithTheWorstPhotoAndUnit()
+    {
+        ScaraContactCheck[] rows =
+        [
+            new("fit.png", CalibrationGroup.Fit, new(0, 0, 0), 0, 30, 45),
+            new("angle.png", CalibrationGroup.Validation, new(0, 0, 0), 0, 1, -5),
+            new("position.png", CalibrationGroup.Validation, new(0, 0, 0), 0, 4, 2)
+        ];
+        var issues = CalibrationTaskPage.ScaraLimitGuidance(3, rows, 1, 1, 2).ToArray();
+        Assert.Equal(3, issues.Length);
+        Assert.Contains("3 px", issues[0]);
+        Assert.Contains("position.png", issues[1]);
+        Assert.Contains("4 mm", issues[1]);
+        Assert.Contains("angle.png", issues[2]);
+        Assert.Contains("5°", issues[2]);
+        Assert.Empty(CalibrationTaskPage.ScaraLimitGuidance(1, rows, 1, 4, 5));
+    }
+
+    [Fact]
+    public void ScaraContinuationLoadsThreeContactsAndKeepsFrameConfirmationExplicit()
+    {
+        var directory = Directory.CreateTempSubdirectory("vf-scara-contact-input-");
+        try
+        {
+            var file = Path.Combine(directory.FullName, "four-axis-contact-inputs.json");
+            ScaraContact[] contacts = [new("p1.bmp", new(200, 310), new(220, 240), new(80, 50), -22, CalibrationGroup.Fit),
+                new("p2.bmp", new(500, 310), new(520, 240), new(130, 50), -22, CalibrationGroup.Fit),
+                new("p3.bmp", new(330, 315), new(320, 240), new(100, 51), -5, CalibrationGroup.Validation)];
+            var saved = new CalibrationTaskPage.ScaraContinuationFile("visionforge.scara-contact-inputs", -130,
+                false, contacts, ["different-frame.bmp"]);
+            File.WriteAllText(file, JsonSerializer.Serialize(saved, JsonDefaults.Options));
+            var loaded = CalibrationTaskPage.LoadScaraContactInputs(file);
+            Assert.False(loaded.SameBaseConfirmed);
+            Assert.Equal(-130, loaded.PlaneZmm);
+            Assert.Equal(contacts, loaded.ContactInputs);
+            Assert.Equal(saved.ExcludedBoardPhotos, loaded.ExcludedBoardPhotos);
+            File.WriteAllText(file, JsonSerializer.Serialize(saved with { ContactInputs = [contacts[2], contacts[0], contacts[1]] }, JsonDefaults.Options));
+            Assert.Equal(CalibrationGroup.Validation, CalibrationTaskPage.LoadScaraContactInputs(file).ContactInputs[0].Group);
+            File.WriteAllText(file, JsonSerializer.Serialize(saved with
+                { ContactInputs = [contacts[0], contacts[1], contacts[2] with { Group = CalibrationGroup.Fit }] }, JsonDefaults.Options));
+            Assert.Throws<InvalidDataException>(() => CalibrationTaskPage.LoadScaraContactInputs(file));
+            File.WriteAllText(file, JsonSerializer.Serialize(saved with { ContactInputs = contacts[..2] }, JsonDefaults.Options));
+            Assert.Throws<InvalidDataException>(() => CalibrationTaskPage.LoadScaraContactInputs(file));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void ScaraReportCanResumeWithProductPhotosOutsideTheBoardDataset()
+    {
+        var directory = Directory.CreateTempSubdirectory("vf-scara-report-input-");
+        try
+        {
+            var photo = Path.Combine(directory.FullName, "product", "p1.bmp");
+            var file = Path.Combine(directory.FullName, "trial.json");
+            ScaraContact[] contacts = [new("p1.bmp", new(200, 310), new(220, 240), new(80, 50), -22, CalibrationGroup.Fit),
+                new("p2.bmp", new(500, 310), new(520, 240), new(130, 50), -22, CalibrationGroup.Fit),
+                new("p3.bmp", new(330, 315), new(320, 240), new(100, 51), -5, CalibrationGroup.Validation)];
+            var references = new Dictionary<string, CalibrationReference> { ["p1.bmp"] = new(photo, new string('A', 64)) };
+            File.WriteAllText(file, JsonSerializer.Serialize(new
+            {
+                Type = "visionforge.scara-contact-diagnostic", PlaneZmm = -130, SameBaseConfirmed = true,
+                InputContacts = contacts, ContactPhotoReferences = references
+            }, JsonDefaults.Options));
+
+            var input = CalibrationTaskPage.LoadScaraContactInputs(file);
+            Assert.False(input.SameBaseConfirmed);
+            Assert.Equal(contacts, input.ContactInputs);
+            Assert.Equal(photo, input.ContactPhotoReferences!["p1.bmp"].Path);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void FourAxisWorkbenchEntersPointsTestsPixelsAndPackagesTheVerifiedMap() => Sta(async () =>
+    {
+        var temporary = Directory.CreateTempSubdirectory("vf-planar-ui-");
+        var previousLanguage = UiText.Current.Language;
+        var window = Window();
+        var session = new EditorSession();
+        try
+        {
+            var page = window.SelectTask(CalibrationTaskMode.EyeToHand);
+            VerifyConfirmations(page);
+            var modes = E<ListBox>(page, "MountSelection");
+            Assert.Equal(3, modes.Items.Count);
+            modes.SelectedValue = CameraMount.FourAxisPlane;
+            await Until(() => E<ScrollViewer>(page, "PlaneCalibrationLayout").IsVisible);
+            Assert.Contains("1/3", Txt(page, "StepText"));
+            Assert.True(E<Button>(page, "ImportButton").IsVisible);
+            Assert.False(E<Button>(page, "SolveButton").IsVisible);
+            Capture(window, "plane-mode.png");
+
+            var calibration = new CameraCalibrationResource(1, CameraCalibrationResource.PinholeModel, 960, 720,
+                840, 830, 480, 360, [0, 0, 0, 0, 0], new("Synthetic fixed camera", "Pinhole", "Original sensor geometry"));
+            page.UseIntrinsicResult(calibration);
+            var photo = Path.Combine(temporary.FullName, "planar-grid.png");
+            Point2D[] pixels = [new(208, 128), new(756, 128), new(756, 580), new(208, 580),
+                new(482, 354), new(482, 128), new(482, 580), new(338, 287), new(622, 455)];
+            using (var builder = new ImageFrameBuilder(960, 720, VisionPlatform.Contracts.Images.PixelFormat.Mono8))
+            {
+                for (var y = 0; y < 720; y++) builder.GetRowSpan(y).Fill((byte)(y is < 85 or >= 628 ? 108 : 200));
+                foreach (var pixel in pixels)
+                {
+                    var x = (int)pixel.X;
+                    var y = (int)pixel.Y;
+                    for (var row = y - 12; row <= y + 12; row++) builder.GetRowSpan(row).Slice(x - 12, 25).Fill(38);
+                    for (var row = y - 3; row <= y + 3; row++) builder.GetRowSpan(row).Slice(x - 3, 7).Fill(230);
+                }
+                using var frame = builder.Build();
+                ImageFile.Save(frame, photo);
+            }
+            var smaller = Path.Combine(temporary.FullName, "wrong-resolution.png");
+            using (var builder = new ImageFrameBuilder(64, 64, VisionPlatform.Contracts.Images.PixelFormat.Mono8))
+            using (var frame = builder.Build()) ImageFile.Save(frame, smaller);
+            await page.AddSamplesAsync([photo, smaller]);
+            var viewport = E<ImageViewportControl>(page, "PlaneViewport");
+            await Until(() => viewport.SourceImage is not null);
+            await viewport.WaitForDisplayAsync();
+            var save = Path.Combine(temporary.FullName, "project.json");
+            session.AddNode("ImageInput");
+            session.CommitParameters(session.SelectedNode!, VisionPlatform.Contracts.Nodes.JsonDefaults.Element(
+                new ImageInputParameters { Path = photo }));
+            await session.SaveAsync(save);
+            page.UseProject(session);
+            var height = E<TextBox>(page, "PlaneHeight");
+            Assert.False(height.IsVisible);
+            E<CheckBox>(page, "PlaneFullGeometry").IsChecked = true;
+            Assert.Contains("2/3", Txt(page, "StepText"));
+            var grid = E<DataGrid>(page, "PlanePoints");
+            var photos = E<ComboBox>(page, "PlanePhotos");
+            photos.SelectedIndex = 1;
+            await Until(() => viewport.SourceImage?.Width == 64);
+            await viewport.WaitForDisplayAsync();
+            Assert.True(viewport.TryPickDisplayedPoint(viewport.ImageToScreen(new(32, 32))));
+            E<TextBox>(page, "PlaneX").Text = E<TextBox>(page, "PlaneY").Text = "0";
+            Invoke(E<Button>(page, "PlaneAdd"));
+            await Until(() => Txt(page, "PlaneStatus").Contains("64×64"));
+            Assert.Empty(grid.Items);
+            photos.SelectedIndex = 0;
+            await Until(() => viewport.SourceImage?.Width == 960);
+            await viewport.WaitForDisplayAsync();
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var pixel = pixels[i];
+                Assert.True(viewport.TryPickDisplayedPoint(viewport.ImageToScreen(pixel)));
+                E<TextBox>(page, "PlaneX").Text = ((pixel.X - 482) * .5).ToString(CultureInfo.InvariantCulture);
+                E<TextBox>(page, "PlaneY").Text = ((pixel.Y - 354) * .5).ToString(CultureInfo.InvariantCulture);
+                if (i < 5) Assert.Equal(i == 4 ? CalibrationGroup.Validation : CalibrationGroup.Fit,
+                    E<ComboBox>(page, "PlaneGroup").SelectedValue);
+                else if (i >= 7) E<ComboBox>(page, "PlaneGroup").SelectedValue = CalibrationGroup.Validation;
+                Invoke(E<Button>(page, "PlaneAdd"));
+                var expected = i + 1;
+                await Until(() => grid.Items.Count == expected);
+            }
+            var contactMode = E<CheckBox>(page, "UseScaraContacts");
+            contactMode.IsChecked = true;
+            Assert.Empty(grid.Items);
+            height.Text = "-130";
+            page.PickPlanarPixel(new(480, 260));
+            Invoke(E<Button>(page, "ScaraMarkHeading"));
+            await Until(() => Txt(page, "ScaraHeadingStatus").Length > 0);
+            page.PickPlanarPixel(new(480, 360));
+            E<TextBox>(page, "PlaneX").Text = "5";
+            E<TextBox>(page, "PlaneY").Text = "-3";
+            E<TextBox>(page, "ScaraAngle").Text = "22";
+            Invoke(E<Button>(page, "PlaneAdd"));
+            await Until(() => grid.Items.Count == 1);
+            Assert.Single(grid.Items.Cast<object>());
+            Invoke(E<Button>(page, "PlaneAdd"));
+            await Until(() => Txt(page, "PlaneStatus").Contains("已有接触点"));
+            contactMode.IsChecked = false;
+            Assert.Equal(pixels.Length, grid.Items.Count);
+            Assert.Equal("", height.Text);
+            Assert.False(E<Button>(page, "PlaneAdd").IsEnabled);
+            contactMode.IsChecked = true;
+            Assert.Single(grid.Items.Cast<object>());
+            Assert.Equal("-130", height.Text);
+            contactMode.IsChecked = false;
+            Capture(window, "plane-points.png");
+            Assert.Contains("3/3", Txt(page, "StepText"));
+            Invoke(E<Button>(page, "SolveButton"));
+            await Until(() => height.IsVisible);
+            Assert.False(E<Button>(page, "ExportButton").IsEnabled);
+            Assert.Contains("填写输出 Z", Txt(page, "PlaneResult"));
+            height.Text = "116.5";
+            await Until(() => E<Button>(page, "ExportButton").IsEnabled);
+            await Until(() => viewport.SourceImage is not null);
+            await viewport.WaitForDisplayAsync();
+            grid.SelectedIndex = 4;
+            Assert.Contains("116.500", Txt(page, "PlaneTrial"));
+            Assert.Contains("0.000", Txt(page, "PlaneTrial"));
+            Capture(window, "plane-trial.png");
+            window.Width = 820;
+            window.Height = 600;
+            UiText.Current.SetLanguage("en-US");
+            window.UpdateLayout();
+            Assert.Contains("Independent checks passed", Txt(page, "PlaneResult"));
+            Assert.True(E<Button>(page, "SolveButton").IsVisible);
+            Capture(window, "plane-compact-en.png");
+            UiText.Current.SetLanguage(previousLanguage);
+            var import = E<Button>(page, "PlaneImportProject");
+            Invoke(import);
+            await Until(() => import.IsEnabled && session.Nodes.Count == 2);
+            Capture(window, "plane-imported.png");
+            Invoke(import);
+            await Until(() => Txt(page, "PlaneStatus").Contains("已有该结果"));
+            Assert.Single(session.Nodes, node => node.TypeId == "LoadPlanarCalibration");
+            await session.SaveAsync();
+            var package = new ProjectPackageStore(BuiltinRegistration.CreateRegistry());
+            var archive = Path.Combine(temporary.FullName, "planar.vfpkg");
+            var manifest = await package.ExportAsync(save, archive);
+            Assert.Contains(manifest.Resources, row => row.Kind == "PlanarCalibration" && row.Included);
+            var moved = await package.ImportAsync(archive, new(Path.Combine(temporary.FullName, "moved")));
+            await session.OpenAsync(moved);
+            await session.RunAsync();
+            var movedMap = PlanarCalibration.Load(Path.GetFullPath(
+                Assert.Single(session.Nodes, node => node.TypeId == "LoadPlanarCalibration").Parameters.GetProperty("Path").GetString()!, session.ResourceRoot));
+            Assert.Equal(116.5, movedMap.PlaneZmm);
+            Assert.True(movedMap.TryProject(pixels[4], out var center));
+            Assert.InRange(Math.Abs(center.Xmm) + Math.Abs(center.Ymm), 0, .0001);
+
+            var product = Path.Combine(temporary.FullName, "product-reference.png");
+            using (var builder = new ImageFrameBuilder(960, 720, VisionPlatform.Contracts.Images.PixelFormat.Mono8))
+            {
+                for (var y = 0; y < 720; y++) builder.GetRowSpan(y).Fill(212);
+                for (var y = 281; y < 398; y++) builder.GetRowSpan(y).Slice(461, 56).Fill(42);
+                for (var y = 288; y < 299; y++) builder.GetRowSpan(y).Slice(467, 18).Fill(151);
+                for (var y = 298; y < 311; y++) builder.GetRowSpan(y).Slice(491, 17).Fill(234);
+                for (var y = 300; y < 318; y++) builder.GetRowSpan(y).Slice(469, 11).Fill(77);
+                using var original = builder.Build();
+                ImageFile.Save(original, product);
+            }
+            await page.AddSamplesAsync([product]);
+            photos.SelectedIndex = photos.Items.Count - 1;
+            E<Expander>(page, "PlaneProductSetup").IsExpanded = true;
+            var draw = E<Button>(page, "PlaneProductDraw");
+            await Until(() => draw.IsEnabled);
+            await viewport.WaitForDisplayAsync();
+            Invoke(draw);
+            await Until(() => viewport.IsRoiEditingEnabled);
+            page.CommitPlaneProductRoi(new(490, 300, 88, 62));
+            Assert.True(viewport.TryPickDisplayedPoint(viewport.ImageToScreen(new(489, 293))));
+            Invoke(E<Button>(page, "PlaneProductMarkHead"));
+            await Until(() => Txt(page, "PlaneProductStatus").Contains("点选产品中心"));
+            Assert.True(viewport.TryPickDisplayedPoint(viewport.ImageToScreen(new(489, 339))));
+            Assert.Contains("示教预览", Txt(page, "PlaneProductStatus"));
+            E<TextBox>(page, "PlaneToolX").Text = "5";
+            Assert.False(E<Button>(page, "PlaneProductCreate").IsEnabled);
+            E<TextBox>(page, "PlaneProductAngle").Text = "-270";
+            Assert.Contains("-270.000", Txt(page, "PlaneProductStatus"));
+            E<TextBox>(page, "PlaneToolX").Text = "500";
+            Assert.False(E<Button>(page, "PlaneProductCreate").IsEnabled);
+            Assert.Contains("转轴超出", Txt(page, "PlaneProductStatus"));
+            Invoke(draw);
+            await Until(() => viewport.IsRoiEditingEnabled);
+            page.CommitPlaneProductRoi(new(490, 300, 88, 62));
+            Assert.Equal("", E<TextBox>(page, "PlaneProductAngle").Text);
+            Assert.Equal("0", E<TextBox>(page, "PlaneToolX").Text);
+            Assert.False(E<Button>(page, "PlaneProductCreate").IsEnabled);
+            Assert.False(E<Button>(page, "PlaneProductMarkHead").IsEnabled);
+            page.PickPlanarPixel(new(489, 293));
+            Invoke(E<Button>(page, "PlaneProductMarkHead"));
+            await Until(() => Txt(page, "PlaneProductStatus").Contains("点选产品中心"));
+            page.PickPlanarPixel(new(489, 339));
+            Assert.True(E<Button>(page, "PlaneProductCreate").IsEnabled, Txt(page, "PlaneProductStatus"));
+            await page.CreatePlaneProductFlowAsync();
+            var locator = Assert.Single(session.Nodes, node => node.TypeId == "PixelToCalibratedPlane");
+            Assert.Equal(3, session.Connections.Count(edge => edge.Target.Node == locator));
+            await session.RunAsync();
+            session.SelectedNode = locator;
+            Assert.Contains(session.SelectedOutputs, row => row.NodeId == locator.NodeId && row.PortName == "Found" && Equals(row.Value, true));
+            var angle = Assert.IsType<double>(Assert.Single(session.SelectedOutputs,
+                row => row.NodeId == locator.NodeId && row.PortName == "BaseRDegrees").Value);
+            Assert.InRange(angle, -90.7, -89.3);
+
+            height.Text = "150";
+            Assert.True(E<Button>(page, "ExportButton").IsEnabled);
+            Assert.True(E<Button>(page, "SolveButton").IsEnabled);
+            Assert.Contains("150.000", Txt(page, "PlaneTrial"));
+        }
+        finally
+        {
+            await window.CloseWorkbenchAsync();
+            await session.CloseAsync();
+            if (UiText.Current.Language != previousLanguage) UiText.Current.SetLanguage(previousLanguage);
+            temporary.Delete(recursive: true);
+        }
+    });
+
     [Fact]
     public void DatasetImportDiagnosesUnverifiedPosesAndFiltersTheActualPhotos() => Sta(async () =>
     {
@@ -100,7 +441,7 @@ public sealed class CalibrationRevisionTests
                 await Until(() => selectedPreview.SourceImage is not null);
                 await selectedPreview.WaitForDisplayAsync();
                 Capture(window, "diagnostic-only.png");
-                E<ComboBox>(page, "MountSelection").SelectedValue = CameraMount.EyeInHand;
+                E<ListBox>(page, "MountSelection").SelectedValue = CameraMount.EyeInHand;
                 Assert.Equal(CalibrationReviewState.NotSolved, page.SnapshotDiagnostics().State);
                 Assert.Contains("end_T_camera", Txt(page, "MountExplanation"));
             }
@@ -116,6 +457,21 @@ public sealed class CalibrationRevisionTests
             }
             await E<ImageViewportControl>(page, "Viewport").WaitForDisplayAsync();
             Capture(window, "dataset-review.png");
+            if (fieldPath is not null)
+            {
+                E<ListBox>(page, "MountSelection").SelectedValue = CameraMount.FourAxisPlane;
+                await page.DetectAsync();
+                Assert.Contains("20 张照片", Txt(page, "PlaneReuseSummary"));
+                Assert.Contains("19 张检出", Txt(page, "PlaneReuseSummary"));
+                Assert.Contains("16 张有位姿", Txt(page, "PlaneReuseSummary"));
+                Assert.Contains("仅供诊断", Txt(page, "PlaneReuseSummary"));
+                Assert.Empty(E<DataGrid>(page, "PlanePoints").Items);
+                Assert.False(E<Button>(page, "SolveButton").IsEnabled);
+                Assert.False(E<Button>(page, "ExportButton").IsEnabled);
+                await Until(() => E<ImageViewportControl>(page, "PlaneViewport").SourceImage is not null);
+                await E<ImageViewportControl>(page, "PlaneViewport").WaitForDisplayAsync();
+                Capture(window, "plane-field-readonly.png");
+            }
             if (fieldPath is null)
             {
                 SetBoard(page, CalibrationBoardKind.Chessboard, 11, 8, 14);
@@ -385,7 +741,7 @@ public sealed class CalibrationRevisionTests
             await page.ImportPoseDocumentAsync(Path.Combine(fixture, "poses.json"));
             OpenManual(VerifySavedReadings, fromPicker: true);
         }
-        finally { window.Close(); root.Delete(recursive: true); }
+        finally { await window.CloseWorkbenchAsync(); root.Delete(recursive: true); }
     });
 
     [Fact]
@@ -468,7 +824,7 @@ public sealed class CalibrationRevisionTests
             offset.IsChecked = false;
             Expected(page.PairedPose(images[0])!.Map(0, 1, 0), -.9, .2, .3);
             offset.IsChecked = true;
-            E<ComboBox>(page, "MountSelection").SelectedValue = CameraMount.EyeInHand;
+            E<ListBox>(page, "MountSelection").SelectedValue = CameraMount.EyeInHand;
             var path = Path.Combine(root.FullName, "task.json");
             await page.SaveTaskAsync(path);
             var document = CalibrationTaskStore.Load(path);
@@ -481,7 +837,7 @@ public sealed class CalibrationRevisionTests
             offset.IsChecked = false;
             Expected(page.PairedPose(images[0])!.Map(0, 1, 0), -.9, .2, .3);
         }
-        finally { window.Close(); root.Delete(recursive: true); }
+        finally { await window.CloseWorkbenchAsync(); root.Delete(recursive: true); }
     });
 
     [Fact]
@@ -537,6 +893,63 @@ public sealed class CalibrationRevisionTests
             Assert.True(rows[5].Excluded);
             Assert.Equal(CalibrationGroup.Validation, rows[5].Group);
             Assert.Contains("view-06.png", rows[5].PoseSource);
+        }
+        finally
+        {
+            await window.CloseWorkbenchAsync();
+            root.Delete(recursive: true);
+        }
+    });
+
+    [Fact]
+    public void PortableTaskRestoresAfterSourceDisappearsAndRejectsChangedPhotos() => Sta(async () =>
+    {
+        var root = Directory.CreateTempSubdirectory("vf-portable-task-");
+        var window = Window();
+        try
+        {
+            var source = root.CreateSubdirectory("旧资料").FullName;
+            var original = Fixture("checker-11x8", "A");
+            var image = Copy(Directory.GetFiles(original, "A-*.png").Order().First(), source);
+            var camera = Copy(Path.Combine(original, "intrinsics.json"), source);
+            var poses = Copy(Path.Combine(original, "poses.json"), source);
+            var page = window.SelectTask(CalibrationTaskMode.EyeToHand);
+            VerifyConfirmations(page);
+            SetBoard(page, CalibrationBoardKind.Chessboard, 11, 8, 10);
+            await page.LoadIntrinsicsAsync(camera);
+            await page.ImportPoseDocumentAsync(poses);
+            Assert.True(await page.AddSamplesAsync([image]));
+            Assert.True(E<Button>(page, "PortableTaskButton").IsEnabled);
+            var folder = Path.Combine(root.FullName, "export");
+            await page.SaveTaskAsync(folder, portable: true);
+            await window.CloseWorkbenchAsync();
+            var moved = Path.Combine(root.FullName, "另一台电脑");
+            Directory.Move(folder, moved);
+            Directory.Move(source, source + "-offline");
+            var path = Path.Combine(moved, "task.json");
+            var task = CalibrationTaskStore.Load(path);
+            var photo = Assert.Single(task.Samples).Image;
+            Assert.Equal(Path.GetFileName(image), Path.GetFileName(photo.Path));
+            foreach (var reference in new[] { photo, task.Intrinsics!, task.Poses! })
+            {
+                Assert.StartsWith(moved + Path.DirectorySeparatorChar, reference.Path);
+                Assert.Equal(CalibrationReferenceState.Matched, reference.Check());
+            }
+            window = Window();
+            var restored = window.SelectTask(CalibrationTaskMode.EyeToHand);
+            await restored.OpenTaskAsync(path);
+            Assert.Equal(photo.Path, Assert.Single(restored.SnapshotDiagnostics().Samples).ImagePath);
+            await window.CloseWorkbenchAsync();
+            Assert.Throws<IOException>(() => CalibrationTaskStore.SavePortable(moved, task));
+            var cameraValue = CameraCalibrationStore.Load(task.Intrinsics!.Path);
+            CalibrationTaskStore.SavePortable(folder, task with { Intrinsics = null }, cameraValue);
+            Assert.Equal(cameraValue.GeometryId, CameraCalibrationStore.Load(
+                CalibrationTaskStore.Load(Path.Combine(folder, "task.json")).Intrinsics!.Path).GeometryId);
+            File.AppendAllText(photo.Path, "changed");
+            var failed = Path.Combine(root.FullName, "failed");
+            Assert.Throws<InvalidDataException>(() => CalibrationTaskStore.SavePortable(failed, task));
+            Assert.False(Directory.Exists(failed));
+            Assert.Empty(root.GetDirectories(".calibration-*"));
         }
         finally
         {

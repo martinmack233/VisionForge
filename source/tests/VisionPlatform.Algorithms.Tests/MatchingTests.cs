@@ -124,6 +124,32 @@ public sealed class MatchingTests
     }
 
     [Fact]
+    public void TemplateCanBeSavedAndRelocatedWithLongAssetPaths()
+    {
+        var root = Directory.CreateTempSubdirectory("模板迁移-");
+        try
+        {
+            var deep = Path.Combine(root.FullName, new string('a', 90), new string('b', 90), new string('c', 80));
+            var path = Path.Combine(deep, "template.json");
+            using var template = CreateTemplate();
+            TemplateResourceStore.Save(path, template);
+            var moved = deep + "-复测";
+            Directory.Move(deep, moved);
+            var asset = Assert.Single(Directory.EnumerateFiles(Path.Combine(moved, "template.templates"), "*.png"));
+            Assert.True(asset.Length > 260);
+            var manifest = Path.Combine(moved, "template.json");
+            using var loaded = TemplateResourceStore.Load(manifest);
+            Assert.Equal(template.ModelId, loaded.ModelId);
+            using var image = CreateScene(template.Image, 12.5, 1);
+            var match = _matcher.Match(image, loaded, new());
+            Assert.True(match.Success, match.FailureReason);
+            File.AppendAllText(asset, "tamper");
+            Assert.Throws<InvalidDataException>(() => TemplateResourceStore.Load(manifest));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public void TemplateManifestRoundTripsAndProtectsResources()
     {
         var directory = Path.Combine(Path.GetTempPath(), "VisionPlatform-Matching-" + Guid.NewGuid().ToString("N"));

@@ -64,15 +64,16 @@ public sealed class ExamplesViewModel : ObservableObject,IDisposable
     }
     public IReadOnlyList<ExampleEntry> VisibleItems=>_items.Where(e=>(Category=="全部"||e.Manifest.Category==Category)&&
         (string.IsNullOrWhiteSpace(Search)||string.Join(' ', e.Manifest.Name, e.Manifest.Id, e.Manifest.Description, e.TagsText,
+            ExampleText.Guide(e.Manifest.Name, false), ExampleText.Guide(e.Manifest.Description, false),
             UiText.GetEnglish(e.Manifest.Name), UiText.GetEnglish(e.Manifest.Description)).Contains(Search,StringComparison.OrdinalIgnoreCase))).ToArray();
     public IReadOnlyList<string> Categories=>new[]{"全部"}.Concat(_items.Select(e=>e.Manifest.Category).Distinct().Order()).ToArray();
     public string Search{get=>_search;set{if(Set(ref _search,value))Notify(nameof(VisibleItems));}}
     public string Category{get=>_category;set{if(Set(ref _category,value??"全部"))Notify(nameof(VisibleItems));}}
-    public ExampleEntry? Selected{get=>_selected;set{if(Set(ref _selected,value)){SelectedCase=value?.Manifest.Cases.FirstOrDefault();LastVerification=null;Notify(nameof(Cases));Notify(nameof(HasCommunication));Notify(nameof(HasGuide));Notify(nameof(ExpectedText));RefreshCommands();}}}
+    public ExampleEntry? Selected{get=>_selected;set{if(Set(ref _selected,value)){SelectedCase=value?.Manifest.Cases.FirstOrDefault();LastVerification=null;Notify(nameof(Cases));Notify(nameof(HasCommunication));Notify(nameof(HasGuide));Notify(nameof(ExpectedText));Notify(nameof(ExpectedChecks));RefreshCommands();}}}
     public IReadOnlyList<ExampleCase> Cases=>Selected?.Manifest.Cases??[];
-    public ExampleCase? SelectedCase{get=>_selectedCase;set{if(Set(ref _selectedCase,value)){Notify(nameof(ExpectedText));LastVerification=null;}}}
-    public string ExpectedText=>string.Join("\n",(HasCommunication?Selected?.Manifest.CommunicationExpected:SelectedCase?.Checks??Selected?.Manifest.Expected??[])
-        ?.Select(c=>$"{c.NodeId}.{c.Port}{(c.Property.Length==0?"":"."+c.Property)} = {c.Expected.GetRawText()}{(c.Tolerance>0?$" ± {c.Tolerance}":"")}")??[]);
+    public ExampleCase? SelectedCase{get=>_selectedCase;set{if(Set(ref _selectedCase,value)){Notify(nameof(ExpectedText));Notify(nameof(ExpectedChecks));LastVerification=null;}}}
+    public IReadOnlyList<ExampleCheck> ExpectedChecks => (HasCommunication ? Selected?.Manifest.CommunicationExpected : SelectedCase?.Checks ?? Selected?.Manifest.Expected) ?? [];
+    public string ExpectedText=>string.Join("\n",ExpectedChecks.Select(c=>$"{c.NodeId}.{c.Port}{(c.Property.Length==0?"":"."+c.Property)} = {c.Expected.GetRawText()}{(c.Tolerance>0?$" ± {c.Tolerance}":"")}"));
     public bool HasCommunication=>Selected?.Manifest.RequiresExplicitCommunication==true;
     public string Status{get=>_status;private set=>Set(ref _status,value);}
     public bool IsBusy{get=>_busy;private set{if(Set(ref _busy,value)){Notify(nameof(CanInteract));RefreshCommands();}}}

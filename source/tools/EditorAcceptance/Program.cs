@@ -20,18 +20,29 @@ using PixelFormat = VisionPlatform.Contracts.Images.PixelFormat;
 
 namespace EditorAcceptance;
 
-internal static class Program
+internal static partial class Program
 {
     [STAThread]
     private static int Main(string[] args)
     {
-        var root = Path.GetFullPath(args.FirstOrDefault() ?? ".");
+        var largePng = args.FirstOrDefault() == "--large-png";
+        if (largePng && args.Length != 4)
+        {
+            System.Console.Error.WriteLine("--large-png <sample-directory> <evidence-directory> <independent-reference.json>");
+            return 2;
+        }
+        var root = Path.GetFullPath(largePng ? args[1] : args.FirstOrDefault() ?? ".");
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/VisionStudio;component/Themes/Dark.xaml") });
         var exit = 1;
         app.Startup += async (_, _) =>
         {
-            try { await VerifyAsync(root); exit = 0; }
+            try
+            {
+                if (largePng) await VerifyLargePngAsync(root, Path.GetFullPath(args[2]), Path.GetFullPath(args[3]));
+                else await VerifyAsync(root);
+                exit = 0;
+            }
             catch (Exception ex) { System.Console.Error.WriteLine(ex); }
             finally { app.Shutdown(exit); }
         };

@@ -10,7 +10,12 @@ namespace VisionPlatform.Algorithms.CameraCalibration;
 public sealed record HandEyeEvidence(RobotPoseConvention PoseConvention, BoardDetectionOptions Board, string IntrinsicsFingerprint,
     CameraCaptureConditions Conditions, string CaptureConfirmation, HandEyeLimits Limits, HandEyeGroupMetrics Fit,
     HandEyeGroupMetrics Validation, HandEyeView[] Views, double[][]? EndFromBoard, CalibrationReview[] Exclusions,
-    double[][]? BaseFromBoard = null);
+    double[][]? BaseFromBoard = null)
+{
+    // A passed hand-eye validation does not attest to the source intrinsics' pose coverage.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? IntrinsicsMaximumViewNormalAngle { get; init; }
+}
 
 /// <summary>Actual robot feedback associated by the caller with the specified acquisition frame.</summary>
 public sealed record FrameRobotPose(Guid FrameId, string BaseFrame, string EndFrame, RobotEndKind EndKind,
@@ -31,7 +36,7 @@ public sealed class EyeToHandCalibration
             file.ParentFrame == file.ChildFrame)
             throw new InvalidDataException("只接受已验收的米制外参资源。");
         if (file.SchemaVersion == 1 && (file.Mount is not null || file.Direction is not null || file.EndFromCamera is not null) ||
-            file.SchemaVersion == 2 && (file.Mount is null || !Enum.IsDefined(file.Mount.Value) ||
+            file.SchemaVersion == 2 && (file.Mount is not (CameraMount.EyeToHand or CameraMount.EyeInHand) ||
                 file.Direction != DirectionFor(file.Mount.Value) || file.Evidence is null ||
                 file.ChildFrame != OpticalFrame || (file.Matrix is null) == (file.EndFromCamera is null) ||
                 (file.EndFromCamera is not null) != (file.Mount == CameraMount.EyeInHand)))
@@ -42,7 +47,8 @@ public sealed class EyeToHandCalibration
             k[0][1] != 0 || k[1][0] != 0 || k[2][0] != 0 || k[2][1] != 0 || k[2][2] != 1)
             throw new InvalidDataException("外参资源的针孔内参矩阵无效。");
         _intrinsics = new(1, CameraCalibrationResource.PinholeModel, file.ImageWidth, file.ImageHeight,
-            k[0][0], k[1][1], k[0][2], k[1][2], file.Distortion, file.Evidence?.Conditions ?? new("", "", ""));
+            k[0][0], k[1][1], k[0][2], k[1][2], file.Distortion, file.Evidence?.Conditions ?? new("", "", ""))
+            { MaximumViewNormalAngle = file.Evidence?.IntrinsicsMaximumViewNormalAngle };
         if (file.Evidence is { } evidence)
         {
             evidence.PoseConvention.Validate();
@@ -71,6 +77,7 @@ public sealed class EyeToHandCalibration
     public double[][]? BaseFromCamera => Mount == CameraMount.EyeToHand ? _cameraTransform.Rows() : null;
     public double[][]? EndFromCamera => Mount == CameraMount.EyeInHand ? _cameraTransform.Rows() : null;
     public string IntrinsicsFingerprint => _intrinsics.GeometryId;
+    public double? IntrinsicsMaximumViewNormalAngle => _intrinsics.MaximumViewNormalAngle;
     public string TranslationUnit => _file.TranslationUnit;
     private static string DirectionFor(CameraMount mode) => mode == CameraMount.EyeInHand ? "end_T_camera" : "base_T_camera";
 
@@ -97,7 +104,8 @@ public sealed class EyeToHandCalibration
         var movingCamera = solution.Mount == CameraMount.EyeInHand;
         var evidence = new HandEyeEvidence(convention, board, intrinsics.GeometryId, intrinsics.Conditions, confirmation,
             solution.Limits, solution.Fit, solution.Validation, solution.Views.ToArray(),
-            movingCamera ? null : solution.FixedBoard.Rows(), exclusions.ToArray(), movingCamera ? solution.FixedBoard.Rows() : null);
+            movingCamera ? null : solution.FixedBoard.Rows(), exclusions.ToArray(), movingCamera ? solution.FixedBoard.Rows() : null)
+            { IntrinsicsMaximumViewNormalAngle = intrinsics.MaximumViewNormalAngle };
         double[][] k = [[intrinsics.Fx, 0, intrinsics.Cx], [0, intrinsics.Fy, intrinsics.Cy], [0, 0, 1]];
         var file = new CalibrationFile(2, movingCamera ? convention.EndFrame : convention.BaseFrame, OpticalFrame, "m", true,
             movingCamera ? null : solution.CameraTransform.Rows(), intrinsics.Width, intrinsics.Height, k,
@@ -142,8 +150,25 @@ public sealed class EyeToHandCalibration
         using var d = Mat.FromArray(_intrinsics.Distortion.ToArray());
         Cv2.UndistortPoints(input, output, k, d);
         var ray = output.At<Vec2f>(0, 0);
+        return IntersectRay(ray.Item0, ray.Item1, planeZ);
+    }
+
+    // Corrected pixels already use the new K (including any valid-region crop).
+    public (double X, double Y, double Z) IntersectCorrectedPlaneMetres(CameraUndistortionGeometry geometry,
+        Point2D pixel, double planeZ)
+    {
+        RequireMatchingIntrinsics(geometry.Calibration);
+        if (Mount != CameraMount.EyeToHand || !double.IsFinite(planeZ) ||
+            !(pixel.X >= 0 && pixel.X < geometry.Width && pixel.Y >= 0 && pixel.Y < geometry.Height))
+            throw new ArgumentException("需要固定相机、有效工作面和去畸变图像内的点。");
+        return IntersectRay((pixel.X - geometry.OutputCx) / geometry.OutputFx,
+            (pixel.Y - geometry.OutputCy) / geometry.OutputFy, planeZ);
+    }
+
+    private (double X, double Y, double Z) IntersectRay(double rx, double ry, double planeZ)
+    {
         var (x, y, z) = _cameraTransform.Map(0, 0, 0);
-        var (u, v, w) = _cameraTransform.Map(ray.Item0, ray.Item1, 1);
+        var (u, v, w) = _cameraTransform.Map(rx, ry, 1);
         if (Math.Abs(w - z) < 1e-9) throw new InvalidOperationException("相机射线与工作平面近平行。");
         var t = (planeZ - z) / (w - z);
         if (!double.IsFinite(t) || t <= 0) throw new InvalidOperationException("工作平面交点位于相机后方或与相机重合。");

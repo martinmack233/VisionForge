@@ -2,6 +2,7 @@ using VisionPlatform.Contracts.Collections;
 using VisionPlatform.Contracts.Geometry;
 using VisionPlatform.Contracts.Images;
 using VisionPlatform.Editor.Core.Models;
+using VisionPlatform.Editor.Core.Persistence;
 using VisionPlatform.Runtime.Execution;
 using VisionPlatform.Runtime.Projects;
 
@@ -42,6 +43,16 @@ public sealed partial class EditorSession
         await NewAsync(); _document = new ProjectDocument { ProjectName = "逐项子流程", Nodes = body.Nodes, Connections = body.Connections };
         _projectName = _document.ProjectName; _resourceRoot = Path.GetFullPath(resourceRoot); ReplaceGraph(_document, null);
         foreach (var node in Nodes) if (body.NodeLocations.TryGetValue(node.NodeId, out var point)) { node.X = point.X; node.Y = point.Y; }
+        if (Nodes.Any(n => !body.NodeLocations.ContainsKey(n.NodeId)) || GraphLayout.HasOverlap(Nodes))
+        {
+            var byId = Nodes.ToDictionary(n => n.NodeId, StringComparer.Ordinal);
+            foreach (var position in GraphLayout.Arrange(Nodes, body.Connections))
+            {
+                var node = byId[position.NodeId];
+                node.X = position.X;
+                node.Y = position.Y;
+            }
+        }
         MarkSavedState(); NotifyProjectProperties();
     }
 }

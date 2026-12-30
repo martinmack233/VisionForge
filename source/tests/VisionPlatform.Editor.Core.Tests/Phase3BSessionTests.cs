@@ -14,6 +14,37 @@ namespace VisionPlatform.Editor.Core.Tests;
 public sealed class Phase3BSessionTests
 {
     [Fact]
+    public async Task CompleteDecisionBranchUsesTheGuardOnTheFalsePathAndIsOneUndoStep()
+    {
+        using var session = new EditorSession();
+        session.AddNode("LogicNot");
+        var source = session.SelectedNode!;
+        session.CommitParameters(source, JsonDefaults.Element(new { Value = true }));
+        session.AddNode("IfElse");
+        var gate = session.SelectedNode!;
+        session.AddNode("LogicNot");
+        var condition = session.SelectedNode!;
+        session.AddNode("MultiConditionDecision");
+        var judge = session.SelectedNode!;
+        Assert.True(session.TryConnect(source.Outputs.Single(p => p.Name == "Result"), gate.Inputs.Single(), out _));
+        Assert.True(session.TryConnect(gate.Outputs.Single(p => p.Name == "True"), condition.AllInputs.Single(p => p.Name == NodePorts.Execute), out _));
+        Assert.True(session.TryConnect(condition.Outputs.Single(p => p.Name == "Result"), judge.Inputs.Single(p => p.Name == "ConditionA"), out _));
+        Assert.Contains("补齐判定分支", session.StatusMessage);
+        await session.RunAsync();
+        Assert.Contains("判定未执行", session.StatusMessage);
+        session.CompleteDecisionBranch();
+        Assert.Equal(5, session.Nodes.Count);
+        await session.RunAsync();
+        Assert.False((bool)session.CurrentOutputs[judge.NodeId]["IsOk"]);
+        session.Undo();
+        Assert.Equal(4, session.Nodes.Count);
+        session.Redo();
+        session.CommitParameters(session.Nodes.Single(n => n.NodeId == source.NodeId), JsonDefaults.Element(new { Value = false }));
+        await session.RunAsync();
+        Assert.True((bool)session.CurrentOutputs[judge.NodeId]["IsOk"]);
+        Assert.Throws<InvalidOperationException>(session.CompleteDecisionBranch);
+    }
+    [Fact]
     public async Task SingleMergeUsesOneFreshControlSnapshotAndNeverReusesInactiveBranch()
     {
         var calls = 0; var registry = BuiltinRegistration.CreateRegistry();

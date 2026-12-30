@@ -41,6 +41,35 @@ def project(service):
     return record
 
 
+def test_new_project_has_no_implicit_drawing_class_and_selection_is_project_scoped(service):
+    first = project(service)['id']
+    assert service.dispatch('classes.list', {'project_id':first})['active_class_id'] is None
+    service.dispatch('classes.select', {'project_id':first, 'class_id':1})
+    second = service.dispatch('projects.create', {'name':'empty','empty_classes':True})['project']['id']
+    assert service.dispatch('classes.list', {'project_id':second}) == dict(items=[], active_class_id=None)
+    with pytest.raises(module.ServiceError):
+        service.dispatch('classes.select', {'project_id':second, 'class_id':0})
+    assert service.dispatch('classes.list', {'project_id':first})['active_class_id'] == 1
+
+
+def test_coverage_checks_original_source_digest_and_reports_only_matching_evaluations(tmp_path):
+    data = dict(classes=[dict(class_id=4, name='SIM'),dict(class_id=3,name='unused')],
+                sources=[dict(split='test', batch='A', annotations=[dict(class_id=4)])])
+    path = tmp_path/'run.json'
+    path.write_text(json.dumps(data))
+    snapshot = dict(root=str(tmp_path), counts=dict(test=25),
+                    provenance={'run.json_sha256':module.digest(path)})
+    coverage = module.training_coverage(snapshot)
+    assert coverage['sources']['test'] == 1 and coverage['counts']['test'] == 25
+    assert [c['test'] for c in coverage['classes']] == [1,0]
+    path.write_text('{}')
+    assert 'sources' not in module.training_coverage(snapshot)
+    runs = [dict(status='completed', summary=dict(model_sha256=model, split='test', mode='industrial', miss=miss))
+            for model,miss in [('a',1), ('a',2), ('b',0)]]
+    results = module.latest_evaluations(runs)
+    assert results['a']['test']['miss'] == 1 and results['b']['test']['miss'] == 0
+
+
 def tiny_onnx(folder, shape=(1, 3, 64, 64), dynamic=False):
     """Synthetic constant-output ONNX for input-contract tests, not a detector accuracy model."""
     import onnx
@@ -133,6 +162,12 @@ def test_existing_services_import_annotations_review_and_optimistic_revision(ser
     assert service.dispatch('images.list', {'filter': 'normal'})['total'] == 0
     assert service.dispatch('images.list', {'filter': 'unreviewed'})['total'] == 2
     assert service.dispatch('classes.list')['items'][0]['annotation_count'] == 1
+    cleared = service.dispatch('annotations.save', {'image_id': image['id'], 'expected_revision': saved['revision'],
+        'reviewed': False, 'boxes': []})
+    assert not cleared['reviewed'] and service.dispatch('images.list', {'filter': 'normal'})['total'] == 0
+    normal = service.dispatch('annotations.save', {'image_id': image['id'], 'expected_revision': cleared['revision'],
+        'reviewed': True, 'boxes': []})
+    assert normal['reviewed'] and service.dispatch('images.list', {'filter': 'normal'})['total'] == 1
 
 
 def test_16bit_preview_and_native_tile_preserve_source_and_use_original_limits(service, tmp_path):

@@ -1,0 +1,32 @@
+{
+  "ProjectId": "0e1ab9ff-691d-4917-a0ee-2b6adf379a65",
+  "Options": {
+    "InputId": "camera",
+    "DecisionId": "judge",
+    "IncludeGraphics": false,
+    "Outputs": [
+      {
+        "NodeId": "pitch",
+        "Port": "Distance",
+        "Name": "holeDistance",
+        "Type": "Number",
+        "Unit": "px"
+      },
+      {
+        "NodeId": "left",
+        "Port": "Center",
+        "Name": "leftCenter",
+        "Type": "Point",
+        "Unit": "px"
+      },
+      {
+        "NodeId": "right",
+        "Port": "Center",
+        "Name": "rightCenter",
+        "Type": "Point",
+        "Unit": "px"
+      }
+    ]
+  },
+  "Published": null
+}

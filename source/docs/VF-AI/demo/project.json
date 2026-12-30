@@ -1,0 +1,82 @@
+{
+  "SchemaVersion": 3,
+  "ProjectId": "3caf843b-d2c8-4cae-99b8-881a64380328",
+  "ProjectName": "VF 调参练习 · 亮块计数",
+  "Nodes": [
+    {
+      "NodeId": "input",
+      "NodeTypeId": "ImageInput",
+      "Name": "读取练习图",
+      "Parameters": {
+        "Path": "input.png",
+        "PixelFormat": null
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "blobs",
+      "NodeTypeId": "BlobDetection",
+      "Name": "筛选亮块",
+      "Parameters": {
+        "Threshold": 180,
+        "MinArea": 100,
+        "MaxArea": 2147483647,
+        "DarkForeground": false
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "image",
+      "NodeTypeId": "ImageDisplay",
+      "Name": "查看目标框",
+      "Parameters": {
+        "ShowOverlays": true
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "decision",
+      "NodeTypeId": "ResultDecision",
+      "Name": "检查合格数量范围",
+      "Parameters": {
+        "MinimumBlobCount": 3,
+        "MaximumBlobCount": 3
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "input",
+      "SourcePort": "Image",
+      "TargetNodeId": "blobs",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "input",
+      "SourcePort": "Image",
+      "TargetNodeId": "image",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "blobs",
+      "SourcePort": "BlobResults",
+      "TargetNodeId": "image",
+      "TargetPort": "Blobs"
+    },
+    {
+      "SourceNodeId": "blobs",
+      "SourcePort": "BlobCount",
+      "TargetNodeId": "decision",
+      "TargetPort": "BlobCount"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {},
+  "AiProject": null
+}

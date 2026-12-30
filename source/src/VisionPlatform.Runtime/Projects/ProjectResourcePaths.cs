@@ -15,6 +15,7 @@ public static class ProjectResourcePaths
         "LoadColorCalibration" => ("Path", "ColorCalibration"),
         "LoadCameraCalibration" => ("Path", "CameraCalibration"),
         "LoadEyeToHandCalibration" => ("Path", "EyeToHandCalibration"),
+        "LoadPlanarCalibration" => ("Path", "PlanarCalibration"),
         "LoadFrameRobotPose" => ("Path", "DataFile"),
         "YoloInference" => ("ModelPath", "Model"),
         "OCR" => ("DataPath", "OcrLanguage"),

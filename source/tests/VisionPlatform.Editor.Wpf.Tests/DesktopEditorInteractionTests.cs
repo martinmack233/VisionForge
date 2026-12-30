@@ -17,9 +17,11 @@ using VisionPlatform.Runtime.Projects;
 using VisionPlatform.Plugins.Builtin;
 using VisionPlatform.Editor.Core.Workspace;
 using VisionPlatform.Editor.Wpf.Graph;
+using VisionPlatform.Editor.Wpf.Collections;
 using VisionPlatform.Editor.Wpf.Localization;
 using VisionPlatform.Editor.Wpf.Parameters;
 using VisionPlatform.Editor.Wpf.Workspace;
+using VisionPlatform.Plugins.Samples;
 using Xunit;
 
 namespace VisionPlatform.Editor.Wpf.Tests;
@@ -27,6 +29,32 @@ namespace VisionPlatform.Editor.Wpf.Tests;
 [Collection("Application language")]
 public sealed class DesktopEditorInteractionTests
 {
+    [Fact]
+    public Task BindingFromImageMenuReturnsUndoFocusToGraph() => InWindowAsync(async (window, session, root) =>
+    {
+        var path = Path.Combine(root, "source.bmp");
+        using (var image = VisionPlatform.Imaging.FrameFactory.CopyFrom(new byte[160 * 160], 160, 160, VisionPlatform.Contracts.Images.PixelFormat.Mono8))
+            VisionPlatform.Imaging.ImageFile.Save(image, path);
+        await session.ImportImageAsync(path);
+        session.AddNode("CropImage", 450, 20);
+        session.UpdateRoi(new(80.5, 80.5, 70.4, 55.4));
+        var graph = (GraphEditorView)window.FindName("GraphView");
+        var canvas = (FrameworkElement)graph.FindName("NodeCanvas");
+        var menu = (Menu)window.FindName("ImageRoiMenu");
+        var binding = (MenuItem)((MenuItem)menu.Items[0]).Items[0];
+        await Arrange(window);
+        Focus(window, Find<TextBox>(window, "ProjectName"));
+        binding.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await Arrange(window);
+        Assert.True(canvas.IsKeyboardFocusWithin);
+        int Width() => session.Nodes.Single(n => n.TypeId == "CropImage").Parameters.GetProperty("Width").GetInt32();
+        Assert.Equal(71, Width());
+        Assert.True(graph.RouteEditorCommand("Undo"));
+        Assert.Equal(100, Width());
+        Assert.True(graph.RouteEditorCommand("Redo"));
+        Assert.Equal(71, Width());
+    });
+
     [Fact]
     public Task GraphDeleteUsesActualFocusAndLeavesResultAndTextEditingCommandsAvailable() => InWindowAsync(async (window, session, _) =>
     {
@@ -54,7 +82,7 @@ public sealed class DesktopEditorInteractionTests
         try
         {
             ApplicationCommands.Copy.Execute(null, cell);
-            Assert.Contains("Success", copiedRows);
+            Assert.Contains(UiText.Current.Language == "en-US" ? "Success" : "成功", copiedRows);
         }
         finally
         {
@@ -123,6 +151,181 @@ public sealed class DesktopEditorInteractionTests
         await Arrange(window);
         Assert.Equal("5", Kernel().Text);
         Assert.False(panel.HasAnyUnappliedDraft);
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task SubflowSaveUsesEveryDraftAtomicallyAndCancelLeavesOriginal(bool invalid, bool cancel) => InWindowAsync(async (owner, session, state) =>
+    {
+        var original = CollectionSubflows.Measure();
+        var dialog = new SubflowEditorWindow(session.Registry, state) { Owner = owner };
+        await dialog.LoadBodyAsync(original);
+        dialog.Show();
+        try
+        {
+            await Arrange(dialog);
+            var panel = Descendants(dialog).OfType<ParameterPanel>().Single();
+            var editor = panel.Session!;
+            var judge = editor.Nodes.Single(n => n.NodeId == "judge");
+            var roi = editor.Nodes.Single(n => n.NodeId == "roi");
+            editor.SelectedNode = judge;
+            panel.Draft!.Fields.Single(f => f.Descriptor.Path == "ValueB").Text = invalid ? "missing" : "99";
+            editor.SelectedNode = roi;
+            panel.Draft!.Fields.Single(f => f.Descriptor.Path == "AxisAlignedEnvelope").BooleanValue = true;
+            if (cancel) { Assert.Null(dialog.Result); return; }
+            if (invalid)
+            {
+                Assert.False(dialog.TrySaveBody());
+                Assert.True(dialog.IsVisible);
+                Assert.Null(dialog.Result);
+                Assert.Same(judge, editor.SelectedNode);
+                Assert.Equal("missing", panel.Draft!.Fields.Single(f => f.Descriptor.Path == "ValueB").Text);
+                Assert.Equal(12, judge.Parameters.GetProperty("ValueB").GetDouble());
+                Assert.False(roi.Parameters.TryGetProperty("AxisAlignedEnvelope", out _));
+                panel.Draft.Fields.Single(f => f.Descriptor.Path == "ValueB").Text = "99";
+            }
+            Assert.True(dialog.TrySaveBody());
+        }
+        finally
+        {
+            dialog.Close();
+            Assert.Equal(12, original.Nodes.Single(n => n.NodeId == "judge").Parameters.GetProperty("ValueB").GetDouble());
+        }
+        var body = Assert.IsType<VisionPlatform.Contracts.Collections.SubflowDefinition>(dialog.Result);
+        var reopened = new SubflowEditorWindow(session.Registry, state);
+        await reopened.LoadBodyAsync(body);
+        var parameters = Descendants(reopened.Content as DependencyObject ?? throw new InvalidOperationException())
+            .OfType<ParameterPanel>().Single();
+        Assert.Equal(99, parameters.Session!.Nodes.Single(n => n.NodeId == "judge").Parameters.GetProperty("ValueB").GetDouble());
+        Assert.True(parameters.Session.Nodes.Single(n => n.NodeId == "roi").Parameters.GetProperty("AxisAlignedEnvelope").GetBoolean());
+        reopened.Close();
+
+    });
+
+    [Fact]
+    public Task ParameterEditorsDetachAcrossTwentySwitchesButKeepTheDraft() => InWindowAsync(async (window, session, _) =>
+    {
+        session.AddNode("GenerateExcel");
+        var excel = session.SelectedNode!;
+        session.AddNode("GaussianBlur");
+        var blur = session.SelectedNode!;
+        session.AddNode("CollectionDisplay");
+        var display = session.SelectedNode!;
+        var panel = (ParameterPanel)window.FindName("ParametersView");
+        var removed = new List<WeakReference>();
+        session.SelectedNode = excel;
+        var excelDraft = panel.Draft!.Fields.Single(f => f.Descriptor.Path == "Fields");
+        excelDraft.Text = "Index";
+        for (var i = 0; i < 20; i++)
+        {
+            session.SelectedNode = excel;
+            await Arrange(window);
+            Capture<DisplayFieldSelector>();
+            session.SelectedNode = blur;
+        }
+        session.SelectedNode = display;
+        await Arrange(window);
+        Capture<ColorParameterEditor>();
+        Capture<DisplayNumberEditor>();
+        session.SelectedNode = blur;
+        await Arrange(window);
+        for (var i = 0; i < 3; i++)
+        {
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        }
+        Assert.All(removed, reference => Assert.False(reference.IsAlive));
+        session.SelectedNode = excel;
+        await Arrange(window);
+        Assert.Same(excelDraft, panel.Draft!.Fields.Single(f => f.Descriptor.Path == "Fields"));
+        Assert.Equal("Index", excelDraft.Text);
+        var old = Descendants(panel).OfType<DisplayFieldSelector>().Single();
+        var oldRow = Descendants(old).OfType<CheckBox>().First();
+        session.SelectedNode = blur;
+        session.SelectedNode = excel;
+        await Arrange(window);
+        var active = Descendants(panel).OfType<DisplayFieldSelector>().Single();
+        var activeRow = Descendants(active).OfType<CheckBox>().First();
+        excelDraft.Text = "Width";
+        Assert.Same(oldRow, Descendants(old).OfType<CheckBox>().First());
+        Assert.NotSame(activeRow, Descendants(active).OfType<CheckBox>().First());
+        var refreshes = 0;
+        var probe = new DisplayFieldSelector(excelDraft, () => { refreshes++; return []; }, "");
+        refreshes = 0;
+        excelDraft.Text = "Index";
+        Assert.Equal(1, refreshes);
+        GC.KeepAlive(probe);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        void Capture<T>() where T : DependencyObject
+        {
+            foreach (var item in Descendants(panel).OfType<T>()) removed.Add(new(item));
+        }
+    });
+
+    [Fact]
+    public Task ShortViewportKeepsReadoutRoiAndResultSelectionThroughViewModes() => InWindowAsync(async (window, session, _) =>
+    {
+        session.AddNode("GenerateImage");
+        var selected = session.SelectedNode!;
+        await session.RunAsync();
+        var view = (VisionPlatform.Editor.Wpf.Imaging.ImageViewportControl)window.FindName("Viewport");
+        var imagePane = (FrameworkElement)window.FindName("ImagePane");
+        var list = (FrameworkElement)window.FindName("ResultListPane");
+        window.Width = 820;
+        window.Height = 520;
+        await Arrange(window);
+        Invoke(Find<Button>(window, "ToggleInspector"));
+        await Arrange(window);
+        Assert.False(list.IsVisible);
+        CheckReadout();
+        session.UpdateRoi(new(320, 240, 120, 96));
+        Invoke(Find<Button>(window, "CompactImageView"));
+        await Arrange(window);
+        view.FitToWindow();
+        var corner = view.ImageToScreen(new(380, 288));
+        Assert.InRange(corner.X, 0, view.ViewportWidth);
+        Assert.InRange(corner.Y, 0, view.ViewportHeight);
+        CheckReadout();
+        var roi = session.EditedRoi;
+        view.ShowOneToOne();
+        var zoom = view.ViewTransform.Zoom;
+        Invoke(Find<Button>(window, "CompactFlowView"));
+        await Arrange(window);
+        Assert.False(imagePane.IsVisible);
+        Invoke(Find<Button>(window, "CompactSplitView"));
+        await Arrange(window);
+        Assert.True(imagePane.IsVisible);
+        Assert.Equal(zoom, view.ViewTransform.Zoom);
+        Assert.Equal(roi, session.EditedRoi);
+        Assert.Same(selected, session.SelectedNode);
+        CheckReadout();
+        await session.RunAsync();
+        session.BrowseResult(selected, "Image");
+        await Arrange(window);
+        Invoke(Find<Button>(window, "ToggleResultList"));
+        await Arrange(window);
+        Assert.True(list.IsVisible);
+        Assert.Equal("Image", session.ResultPreview?.Port);
+        Invoke(Find<Button>(window, "ToggleResultList"));
+        await Arrange(window);
+        Assert.False(list.IsVisible);
+        Assert.Equal("Image", session.ResultPreview?.Port);
+        CheckReadout();
+        window.Width = 1400; window.Height = 900;
+        await Arrange(window);
+        Assert.True(list.IsVisible);
+        Assert.False(((FrameworkElement)window.FindName("CompactViewButtons")).IsVisible);
+
+        void CheckReadout()
+        {
+            var readout = Find<TextBlock>(view, "ImagePixelReadout");
+            Assert.True(view.ViewportHeight > 15);
+            Assert.True(readout.IsVisible);
+            Assert.InRange(readout.TranslatePoint(new(0, readout.ActualHeight), imagePane).Y, 1, imagePane.ActualHeight + 1);
+        }
     });
 
     [Fact]
@@ -250,13 +453,19 @@ public sealed class DesktopEditorInteractionTests
         using (var ninePixels = expectedNine.Lease())
         {
             Assert.All(Enumerable.Range(0, actual.Height), y =>
-                Assert.True(actualPixels.GetRowSpan(y).SequenceEqual(fivePixels.GetRowSpan(y))));
+                Assert.True(actualPixels.GetRowSpan(y).SequenceEqual(ninePixels.GetRowSpan(y))));
             Assert.Contains(Enumerable.Range(0, actual.Height), y =>
-                !actualPixels.GetRowSpan(y).SequenceEqual(ninePixels.GetRowSpan(y)));
+                !actualPixels.GetRowSpan(y).SequenceEqual(fivePixels.GetRowSpan(y)));
         }
         ((TabControl)window.FindName("InspectorTabs")).SelectedIndex = 0;
         await Arrange(window);
         Assert.Equal("9", Kernel().Text);
+        Assert.Equal(9, AppliedKernel());
+        Assert.False(panel.HasAnyUnappliedDraft);
+        // Auto-applying the parameter was an edit. Create a new redo entry against that baseline.
+        session.AddNode("LogicNot");
+        graph.UndoCommand.Execute(null);
+        await Arrange(window);
         Kernel().SetCurrentValue(TextBox.TextProperty, "invalid-kernel");
         graph.RedoCommand.Execute(null);
         Assert.Contains(session.Nodes, node => node.TypeId == "LogicNot");
@@ -264,7 +473,7 @@ public sealed class DesktopEditorInteractionTests
         await Arrange(window);
         Assert.Equal("invalid-kernel", Kernel().Text);
         Assert.False(panel.ApplyChanges());
-        Assert.Equal(5, AppliedKernel());
+        Assert.Equal(9, AppliedKernel());
         session.CommitParameters(session.Nodes.Single(n => n.NodeId == nodeId),
             JsonDefaults.Element(new { Options = new { KernelSize = 7 } }));
         await Arrange(window);
@@ -272,7 +481,7 @@ public sealed class DesktopEditorInteractionTests
         Assert.False(panel.HasUnappliedDraft);
         graph.UndoCommand.Execute(null);
         await Arrange(window);
-        Assert.Equal("5", Kernel().Text);
+        Assert.Equal("9", Kernel().Text);
         Assert.False(panel.HasUnappliedDraft);
         Kernel().SetCurrentValue(TextBox.TextProperty, "11");
         await session.OpenConfigurationAsync(b);
@@ -287,6 +496,33 @@ public sealed class DesktopEditorInteractionTests
         Assert.Equal("5", Kernel().Text);
         Assert.False(panel.HasUnappliedDraft);
     });
+
+    [Fact]
+    public Task FirstSavePublishesProjectInstructionsAndTheFileMenuSupportsExistingProjects() =>
+        InWindowAsync(async (window, session, state) =>
+        {
+            var file = Find<Menu>(window, "EditorMenu").Items.OfType<MenuItem>().First();
+            var item = file.Items.OfType<MenuItem>().Single(i => AutomationProperties.GetAutomationId(i) == "EnableLocalAi");
+            UiText.Current.SetLanguage("zh-CN");
+            await Arrange(window);
+            Assert.Equal("启用本地 AI 开发…", item.Header);
+            UiText.Current.SetLanguage("en-US");
+            await Arrange(window);
+            Assert.Equal("Enable local AI development…", item.Header);
+            var folder = Directory.CreateDirectory(Path.Combine(state, "测量 01")).FullName;
+            var rule = Path.Combine(folder, "AGENTS.md");
+            session.AddNode("GenerateImage", 50, 60);
+            Invoke(Find<Button>(window, "SaveProject"));
+            await Eventually(() => File.Exists(rule) && session.StatusMessage == UiText.Current["LocalAiAuto"]);
+            Assert.Equal(Path.Combine(folder, "检测.json"), session.ProjectPath);
+            Assert.True(File.Exists(Path.Combine(folder, "VF-AI", "NativeOperators.json")));
+            Assert.False(session.HasChanges);
+            await File.WriteAllTextAsync(rule, "team instructions");
+            session.RenameNode(session.Nodes.Single(), "test");
+            Invoke(Find<Button>(window, "SaveProject"));
+            await Eventually(() => !session.IsBusy && !session.HasChanges);
+            Assert.Equal("team instructions", await File.ReadAllTextAsync(rule));
+        }, chooseSavePath: (root, _) => Path.Combine(root, "测量 01", "检测.json"));
 
     [Fact]
     public Task RoundThreeFileMenuOpensIndependentDemoCopies() => InWindowAsync(async (window, session, state) =>
@@ -318,6 +554,46 @@ public sealed class DesktopEditorInteractionTests
         await window.OpenProjectAsync(first);
         Assert.Equal("Edited synthetic demo", session.Nodes.Single(n => n.NodeId == "blur").Name);
     });
+
+    [Fact]
+    public Task SavingCommitsAllOperatorDraftsWithoutApplyAndRejectsInvalidHiddenFields() =>
+        InWindowAsync(async (window, session, state) =>
+        {
+            session.AddNode("GenerateImage");
+            var source = session.SelectedNode!;
+            session.AddNode("GaussianBlur");
+            var blur = session.SelectedNode!;
+            Assert.True(session.TryConnect(source.Outputs.Single(p => p.Name == "Image"),
+                blur.Inputs.Single(p => p.Name == "Image"), out _));
+            var path = Path.Combine(state, "operator.json");
+            await session.SaveAsync(path);
+            var original = await File.ReadAllBytesAsync(path);
+            var panel = (ParameterPanel)window.FindName("ParametersView");
+            await Arrange(window);
+            Find<TextBox>(panel, "Parameter.Options.KernelSize").SetCurrentValue(TextBox.TextProperty, "invalid");
+            session.SelectedNode = source;
+            await Arrange(window);
+            var width = Find<TextBox>(panel, "Parameter.Width");
+            var previous = width.Text;
+            width.SetCurrentValue(TextBox.TextProperty, "83");
+            StudioCommands.Save.Execute(null, width);
+            await Arrange(window);
+            Assert.Same(blur, session.SelectedNode);
+            Assert.Equal(original, await File.ReadAllBytesAsync(path));
+            Assert.Equal(previous, source.Parameters.GetProperty("Width").ToString());
+            Assert.True(panel.HasAnyUnappliedDraft);
+            Assert.Equal("invalid", Find<TextBox>(panel, "Parameter.Options.KernelSize").Text);
+            var kernel = Find<TextBox>(panel, "Parameter.Options.KernelSize");
+            kernel.SetCurrentValue(TextBox.TextProperty, "9");
+            StudioCommands.Save.Execute(null, kernel);
+            await Eventually(() => !session.IsBusy && !session.HasChanges && !panel.HasAnyUnappliedDraft);
+            var saved = await new ProjectStore(session.Registry).LoadAsync(path);
+            Assert.Equal(83, saved.Nodes.Single(n => n.NodeId == source.NodeId).Parameters.GetProperty("Width").GetInt32());
+            Assert.Equal(9, saved.Nodes.Single(n => n.NodeId == blur.NodeId).Parameters.GetProperty("Options").GetProperty("KernelSize").GetInt32());
+            session.Undo();
+            Assert.Equal(previous, session.Nodes.Single(n => n.NodeId == source.NodeId).Parameters.GetProperty("Width").ToString());
+            Assert.Equal(5, session.Nodes.Single(n => n.NodeId == blur.NodeId).Parameters.GetProperty("Options").GetProperty("KernelSize").GetInt32());
+        });
 
     [Fact]
     public Task RoundThreeSaveCommandsKeepAOnFailureAndSwitchToBOnSuccess()

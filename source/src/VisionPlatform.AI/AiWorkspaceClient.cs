@@ -12,6 +12,8 @@ public interface IAiWorkspaceClient : IAsyncDisposable
     AiServiceSettings Settings { get; }
     event EventHandler<AiServiceEvent>? EventReceived;
     Task StartAsync(AiServiceSettings settings, CancellationToken cancellationToken = default);
+    Task DisconnectAsync(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("此 AI 客户端不支持断开后重连。");
     Task<JsonElement> CallAsync(string method, object? payload = null, CancellationToken cancellationToken = default);
 }
 public sealed class AiServiceException(string code, string message) : Exception(message)
@@ -34,11 +36,15 @@ public sealed class AiWorkspaceClient : IAiWorkspaceClient
     public async Task StartAsync(AiServiceSettings settings, CancellationToken cancellationToken = default)
     {
         await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var starting = false;
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (IsRunning) { if (Settings != settings) throw new InvalidOperationException("请先断开 AI 服务，再切换数据目录或环境。"); return; }
             var errors = settings.Validate(); if (errors.Count > 0) throw new ArgumentException(string.Join("\n", errors));
+            // Retire the previous reader before creating a pending request for a new process.
+            if (_process is not null) await StopProcessAsync().ConfigureAwait(false);
+            starting = true;
             Settings = settings;
             Directory.CreateDirectory(settings.DataHome); Directory.CreateDirectory(settings.TransferRoot);
             var start = new ProcessStartInfo(settings.PythonPath)
@@ -55,28 +61,50 @@ public sealed class AiWorkspaceClient : IAiWorkspaceClient
             _diagnostics = ReadDiagnosticsAsync(_process, _lifetime.Token);
             await CallAsync("hello", new { }, cancellationToken).ConfigureAwait(false);
         }
-        catch { await StopProcessAsync().ConfigureAwait(false); throw; }
+        catch { if (starting) await StopProcessAsync().ConfigureAwait(false); throw; }
+        finally { _lifecycle.Release(); }
+    }
+    public async Task DisconnectAsync(CancellationToken cancellationToken = default)
+    {
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_disposed) return;
+            if (IsRunning)
+            {
+                var response = await CallAsync("shutdown", new { stop_training = false, detach_training = true }, cancellationToken).ConfigureAwait(false);
+                if (!response.TryGetProperty("closed", out var closed) || closed.ValueKind != JsonValueKind.True)
+                    throw new InvalidOperationException("AI 服务尚未完成安全断开，请检查任务。");
+            }
+            await StopProcessAsync().ConfigureAwait(false);
+        }
         finally { _lifecycle.Release(); }
     }
     public async Task<JsonElement> CallAsync(string method, object? payload = null, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!IsRunning) throw new InvalidOperationException("AI 服务未连接。普通视觉流程仍可使用。");
+        var process = _process;
+        if (process is null || !IsRunning || process != _process) throw new InvalidOperationException("AI 服务未连接。普通视觉流程仍可使用。");
+        var lifetime = _lifetime!.Token;
         var id = Guid.NewGuid().ToString("N");
         var pending = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pending[id] = pending;
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime!.Token);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime);
         deadline.CancelAfter(Settings.RequestTimeoutMilliseconds);
+        _pending[id] = pending;
         try
         {
             var line = JsonSerializer.Serialize(new { version = 1, requestId = id, method, payload = payload ?? new { } });
             if (line.Length > MaximumMessageCharacters) throw new ArgumentException("AI 请求超过4Mi字符限制，请分批操作。");
             await _writeGate.WaitAsync(deadline.Token).ConfigureAwait(false);
-            try { await _process!.StandardInput.WriteLineAsync(line.AsMemory(), deadline.Token).ConfigureAwait(false); }
+            try
+            {
+                if (process != _process) throw new OperationCanceledException();
+                await process.StandardInput.WriteLineAsync(line.AsMemory(), deadline.Token).ConfigureAwait(false);
+            }
             finally { _writeGate.Release(); }
             return await pending.Task.WaitAsync(deadline.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !_lifetime!.IsCancellationRequested)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !lifetime.IsCancellationRequested && deadline.IsCancellationRequested)
         { throw new TimeoutException("AI 服务请求超时；未自动重试。请查看任务状态，避免重复导入或启动训练。"); }
         finally { _pending.TryRemove(id, out _); }
     }

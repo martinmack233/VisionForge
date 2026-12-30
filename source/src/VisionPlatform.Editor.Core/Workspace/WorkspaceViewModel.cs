@@ -6,9 +6,11 @@ using System.Windows.Input;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Contracts.Results;
 using VisionPlatform.Editor.Core.Common;
+using VisionPlatform.Editor.Core.Catalog;
 using VisionPlatform.Editor.Core.Persistence;
 using VisionPlatform.Editor.Core.Session;
 using VisionPlatform.Runtime.Projects;
+using VisionPlatform.Plugins.Builtin;
 
 namespace VisionPlatform.Editor.Core.Workspace;
 
@@ -62,7 +64,25 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     public string CopyName { get => _projectCopyName; set => Set(ref _projectCopyName, value); }
     public string RuntimeStatus => Session.IsBusy ? "正在运行或加载" : "就绪";
     public string LastRunStatus => RunHistory.FirstOrDefault()?.Status ?? "尚未运行";
-    public string CurrentDecision => Session.CurrentOutputs.Values.SelectMany(v => v.Values).OfType<InspectionReport>().LastOrDefault() is { } r ? r.IsOk ? "OK" : "NG" : "尚无判定输出";
+    public string CurrentDecision
+    {
+        get
+        {
+            const string empty = "尚无判定输出";
+            var outputs = Session.CurrentOutputs;
+            if (outputs.Count == 0 || Session.Results.Any(row => row.Status is nameof(NodeExecutionStatus.Failed)
+                or nameof(NodeExecutionStatus.Cancelled)))
+                return empty;
+            if (Session.InvalidStationSettings || Session.IsPartialRun) return "UNKNOWN";
+            var verdict = StationValues.Resolve(Session.SnapshotProject(), outputs, Session.StationSettings?.Options);
+            return verdict.HasDecision ? FormatVerdict(verdict.IsOk) : empty;
+        }
+    }
+
+    private static string FormatVerdict(bool? ok) => ok switch { true => "OK", false => "NG", null => "UNKNOWN" };
+
+    public string DecisionSource => Session.StationSettings?.Options.DecisionId is { } id
+        ? Session.Nodes.FirstOrDefault(n => n.NodeId == id)?.Name ?? id : "";
     public string CommunicationStatus => Session.CurrentOutputs.Values.SelectMany(v => v.Values).OfType<CommunicationStatus>().LastOrDefault() is { } c ? c.State + " · " + c.Description : "本次没有通信结果";
     public bool IsTemplateProject => Session.ProjectPath is { } path && IsExamplePath(path);
     public bool IsExamplePath(string path)
@@ -167,7 +187,9 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         if (!await _confirmDiscard()) return;
         var full = Path.GetFullPath(path);
         if (IsExamplePath(full)) full = PrepareOpenProject is { } prepare ? await prepare(full) : throw new InvalidOperationException("内置示例是只读模板，请从示例中心创建工程副本。");
-        await Session.OpenAsync(full); CurrentPage = WorkspacePage.Editor;
+        await Session.OpenAsync(full);
+        if (!string.Equals(Session.ProjectPath, full, StringComparison.OrdinalIgnoreCase)) return;
+        CurrentPage = WorkspacePage.Editor;
         await RememberProjectAsync(full, Session.ProjectName);
     }
     public async Task RememberProjectAsync(string path, string name)
@@ -205,10 +227,17 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         var copy = ProjectResourcePaths.Rebase(source, sourceRoot, targetDirectory, useAbsolutePaths: true)
             with { ProjectId = Guid.NewGuid(), ProjectName = name };
         var layout = await EditorLayoutStore.LoadAsync(selected.Path, source.ProjectId);
+        var station = await Task.Run(() => StationProjectSettings.Read(selected.Path, source.ProjectId));
         var target = Path.Combine(targetDirectory, "project.json"); await store.SaveAsync(target, copy);
         if (layout is not null) await EditorLayoutStore.SaveAsync(target, layout with { ProjectId = copy.ProjectId });
+        if (station != null) await Task.Run(() => (station with { ProjectId = copy.ProjectId }).Save(target, null));
         await RememberProjectAsync(target, name); SelectedProject = _recent.First(p => p.Path == target);
         Notice = "已创建独立工程副本。资源保持原有效位置；源工程未修改。";
+        try { await LocalAiProject.EnableAsync(target, automatic: true); }
+        catch (Exception ex)
+        {
+            if (SelectedProject?.Path == target) Notice = "工程副本已保存，本地 AI 资料生成失败。" + ex.Message;
+        }
     }
     public async Task RenameSelectedProjectAsync()
     {
@@ -235,6 +264,7 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         if (e.PropertyName == nameof(IEditorSession.ProjectPath) && Session.ProjectPath is { } opened && !IsExamplePath(opened))
             _pendingRecent = RememberOpenedAsync(opened, Session.ProjectName);
         if (e.PropertyName == nameof(IEditorSession.IsBusy)) RefreshCommands();
+        Notify(nameof(DecisionSource));
         Notify(nameof(RuntimeStatus)); Notify(nameof(CurrentDecision)); Notify(nameof(CommunicationStatus)); Notify(nameof(IsTemplateProject));
     }
     private async Task RememberOpenedAsync(string path, string name)

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Version>$(VisionProductVersion)</Version>
+    <Description>VisionForge camera frame and inspection graphics viewer</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../VisionForge.SDK/VisionForge.SDK.csproj" />
+  </ItemGroup>
+</Project>

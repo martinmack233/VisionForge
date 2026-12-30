@@ -25,6 +25,19 @@ public sealed class BuiltInYoloInference : IYoloInference, IAsyncDisposable
     private readonly LinkedList<Model> _models = new();
     private bool _disposed;
 
+    /// <summary>Use the same loader and verified bytes as inference, without running the model.</summary>
+    public static async Task<string> CheckInputAsync(VerifiedYoloDeployment deployment, CancellationToken ct = default)
+    {
+        await using var probe = new BuiltInYoloInference();
+        var options = new YoloInferenceOptions { ModelPath = deployment.ModelPath, ExpectedModelSha256 = deployment.ModelSha256 };
+        var model = await Task.Run(() => probe.GetModel(options, ct), ct).ConfigureAwait(false);
+        if ((model.Height > 0 && model.Height != deployment.InputSize) || (model.Width > 0 && model.Width != deployment.InputSize))
+            throw new InvalidDataException($"ONNX 实际输入 {model.Width}×{model.Height} 和部署尺寸 {deployment.InputSize} 不符。");
+        if (model.Names.Count > 0 && !model.Names.OrderBy(p => p.Key).SequenceEqual(deployment.Names.OrderBy(p => p.Key)))
+            throw new InvalidDataException("ONNX 内嵌类别表与 deployment.json 不一致。");
+        return $"FP32 [1, 3, {model.Height}, {model.Width}]";
+    }
+
     public async ValueTask<YoloInferenceResult> InferAsync(ImageFrame image, YoloInferenceOptions options,
         RotatedRectRoi? roi = null, CancellationToken cancellationToken = default)
     {
@@ -89,7 +102,8 @@ public sealed class BuiltInYoloInference : IYoloInference, IAsyncDisposable
                 forward.Stop();
                 token.ThrowIfCancellationRequested();
                 var result = output.Single();
-                var detections = Decode(result, model.Names, region, placement, options, token);
+                var retained = YoloInferenceValidation.ParseClasses(options.ClassIds);
+                var detections = Decode(result, model.Names, region, placement, options, retained, token, out var names, out var truncated);
                 var overlays = detections.Select(d =>
                 {
                     var box = d.Bounds;
@@ -100,7 +114,7 @@ public sealed class BuiltInYoloInference : IYoloInference, IAsyncDisposable
                 }).ToArray();
                 return new(true, detections, region.CoordinateSpace.Id, elapsed.Elapsed, overlays,
                     model.Sha256, "ONNX Runtime CPUExecutionProvider", 1, forward.Elapsed.TotalMilliseconds)
-                    { FrameId = image.FrameId };
+                    { FrameId = image.FrameId, ClassNames = names, RetainedClassIds = Array.AsReadOnly(retained), TruncatedClassIds = truncated };
             }
             catch (OnnxRuntimeException ex)
             {
@@ -216,7 +230,7 @@ public sealed class BuiltInYoloInference : IYoloInference, IAsyncDisposable
         if (names is null || names.Count is < 1 or > 10000 ||
             names.Any(kv => kv.Key < 0 || kv.Key >= names.Count || string.IsNullOrWhiteSpace(kv.Value) || kv.Value.Length > 1024))
             throw new InvalidDataException("ONNX 模型类别表须从 0 开始连续编号。");
-        return names;
+        return names.AsReadOnly();
     }
 
     private static unsafe void FillInput(ImageFrame image, Letterbox placement, int width, int height,
@@ -247,7 +261,8 @@ public sealed class BuiltInYoloInference : IYoloInference, IAsyncDisposable
     }
 
     private static IReadOnlyList<YoloDetection> Decode(OrtValue tensor, IReadOnlyDictionary<int, string> names,
-        ImageFrame image, Letterbox placement, YoloInferenceOptions options, CancellationToken token)
+        ImageFrame image, Letterbox placement, YoloInferenceOptions options, int[] retained, CancellationToken token,
+        out IReadOnlyDictionary<int, string> vocabulary, out IReadOnlyList<int> truncated)
     {
         var shape = tensor.GetTensorTypeAndShape().Shape;
         if (shape.Length != 3 || shape[0] != 1 || shape[1] < 0 || shape[2] < 0 ||
@@ -263,12 +278,20 @@ public sealed class BuiltInYoloInference : IYoloInference, IAsyncDisposable
             rows is < 5 or > 10004 || (names.Count > 0 ? rows != names.Count + 4 : rows > columns))
             throw new InvalidDataException("不支持该输出形状。请选择 [1, 4+类别数, 候选数] 或 [1, 目标数, 6] 的 YOLO 检测模型。");
 
-        var selected = YoloInferenceValidation.ParseClasses(options.ClassIds).ToHashSet();
+        // A dense head exposes a class axis. Six-column exports without a names table do not.
+        vocabulary = names.Count == 0 && !endToEnd
+            ? Enumerable.Range(0, rows - 4).ToDictionary(i => i, i => $"#{i}").AsReadOnly()
+            : names;
+        var selected = retained.ToHashSet();
+        if (selected.Count > 0 && vocabulary.Count == 0)
+            throw new ArgumentException("该 ONNX 模型缺少类别表，无法验证保留类别。请使用带 names 的模型，或清空类别筛选。");
         var classCount = endToEnd ? (names.Count == 0 ? 10000 : names.Count) : rows - 4;
         if (selected.Any(id => id >= classCount))
-            throw new ArgumentException("类别筛选 ID 超出模型类别表。");
+            throw new ArgumentException($"类别筛选 ID 超出模型类别表。有效 ID 为 0 至 {classCount - 1}。");
         var data = tensor.GetTensorDataAsSpan<float>();
         var candidates = new List<(YoloDetection Detection, RectRoi ModelBounds)>();
+        var aboveThreshold = 0;
+        var limited = new HashSet<int>();
         for (var index = 0; index < (endToEnd ? rows : columns); index++)
         {
             token.ThrowIfCancellationRequested();
@@ -278,10 +301,16 @@ public sealed class BuiltInYoloInference : IYoloInference, IAsyncDisposable
             {
                 var offset = index * 6;
                 score = data[offset + 4];
-                if (!float.IsFinite(score) || score <= 0 || score < options.Confidence || score > 1) continue;
+                if (!float.IsFinite(score) || score < 0 || score > 1)
+                    throw new InvalidDataException("模型输出的置信度无效，无法判定。");
+                if (score <= (float)options.Confidence) continue;
                 var id = data[offset + 5];
-                if (!float.IsFinite(id) || id < 0 || id >= classCount || id != MathF.Truncate(id)) continue;
+                if (!float.IsFinite(id) || id < 0 || id >= classCount || id != MathF.Truncate(id))
+                    throw new InvalidDataException("模型输出的检测类别 ID 无效，无法判定。");
                 classId = (int)id;
+                // Unrequested classes must never consume the user's detection budget.
+                if (selected.Count != 0 && !selected.Contains(classId)) continue;
+                if (++aboveThreshold > options.MaxDetections) { limited.Add(classId); continue; }
                 x1 = data[offset]; y1 = data[offset + 1]; x2 = data[offset + 2]; y2 = data[offset + 3];
             }
             else
@@ -292,13 +321,13 @@ public sealed class BuiltInYoloInference : IYoloInference, IAsyncDisposable
                     var value = data[(4 + id) * columns + index];
                     if (float.IsFinite(value) && value <= 1 && value > score) { score = value; classId = id; }
                 }
-                if (score <= 0 || score < options.Confidence) continue;
+                if (score <= (float)options.Confidence) continue;
+                if (selected.Count != 0 && !selected.Contains(classId)) continue;
                 var halfWidth = data[2 * columns + index] / 2;
                 var halfHeight = data[3 * columns + index] / 2;
                 x1 = data[index] - halfWidth; x2 = data[index] + halfWidth;
                 y1 = data[columns + index] - halfHeight; y2 = data[columns + index] + halfHeight;
             }
-            if (selected.Count != 0 && !selected.Contains(classId)) continue;
             if (!float.IsFinite(x1) || !float.IsFinite(y1) || !float.IsFinite(x2) || !float.IsFinite(y2)) continue;
             var left = Math.Clamp((x1 - placement.Left) / placement.ScaleX, 0, image.Width);
             var top = Math.Clamp((y1 - placement.Top) / placement.ScaleY, 0, image.Height);
@@ -311,22 +340,36 @@ public sealed class BuiltInYoloInference : IYoloInference, IAsyncDisposable
             candidates.Add((new(classId, label, score, bounds), new(x1, y1, (double)x2 - x1, (double)y2 - y1)));
         }
 
+        // Same order as YOLOStudio: dense heads first suppress in model space. Both
+        // layouts then run per-image and final class-aware NMS on the clipped boxes.
+        var rawBoxes = new Dictionary<int, List<RectRoi>>();
+        var imageBoxes = new Dictionary<int, List<RectRoi>>();
+        var mergedBoxes = new Dictionary<int, List<RectRoi>>();
         var results = new List<YoloDetection>();
-        var keptByClass = new Dictionary<int, List<RectRoi>>();
+        var rawCount = 0;
         foreach (var (detection, modelBounds) in candidates.OrderByDescending(c => c.Detection.Confidence))
         {
             token.ThrowIfCancellationRequested();
             if (!endToEnd)
             {
-                if (!keptByClass.TryGetValue(detection.ClassId, out var kept))
-                    keptByClass.Add(detection.ClassId, kept = new());
-                if (kept.Any(box => Overlap(modelBounds, box) > options.Iou)) continue;
-                kept.Add(modelBounds);
+                if (rawCount >= options.MaxDetections) { limited.Add(detection.ClassId); continue; }
+                if (!Keep(rawBoxes, detection.ClassId, modelBounds, options.Iou)) continue;
+                rawCount++;
             }
+            if (!Keep(imageBoxes, detection.ClassId, detection.Bounds, options.Iou) ||
+                !Keep(mergedBoxes, detection.ClassId, detection.Bounds, options.MergeIou)) continue;
             results.Add(detection);
-            if (results.Count >= options.MaxDetections) break;
         }
+        truncated = Array.AsReadOnly(limited.Order().ToArray());
         return results.AsReadOnly();
+    }
+
+    private static bool Keep(Dictionary<int, List<RectRoi>> byClass, int id, RectRoi candidate, double threshold)
+    {
+        if (!byClass.TryGetValue(id, out var kept)) byClass.Add(id, kept = new());
+        if (kept.Any(box => Overlap(candidate, box) > threshold)) return false;
+        kept.Add(candidate);
+        return true;
     }
 
     private static double Overlap(RectRoi a, RectRoi b)

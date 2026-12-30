@@ -42,5 +42,11 @@ public sealed record YoloInferenceResult(bool Success, IReadOnlyList<YoloDetecti
     public string AIProjectId { get; init; } = "";
     public string AIWorkspaceId { get; init; } = "";
     public string ModelRecordId { get; init; } = "";
+    /// <summary>Complete validated vocabulary, independent of which targets happened to be present.</summary>
+    public IReadOnlyDictionary<int, string> ClassNames { get; init; } = new Dictionary<int, string>();
+    /// <summary>Empty means the detector retained all model classes.</summary>
+    public IReadOnlyList<int> RetainedClassIds { get; init; } = [];
+    /// <summary>Classes with candidates possibly dropped by the per-image or per-tile detection cap.</summary>
+    public IReadOnlyList<int> TruncatedClassIds { get; init; } = [];
     public IReadOnlyDictionary<string, double> Timings { get; init; } = new Dictionary<string, double>();
 }

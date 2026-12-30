@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using VisionPlatform.Contracts.Geometry;
 using VisionPlatform.Contracts.Measurement;
+using VisionPlatform.Contracts.Nodes;
 
 namespace VisionPlatform.Algorithms.Measurement;
 
@@ -9,10 +10,22 @@ public enum DistanceMeasureMode { PointToPoint, PointToLine, ParallelLines }
 public sealed record DistanceMeasureOptions
 {
     [DisplayName("距离类型")] public DistanceMeasureMode Mode { get; init; }
-    [DisplayName("点 A（未连端口时）")] public Point2D PointA { get; init; } = new(0, 0);
-    [DisplayName("点 B（未连端口时）")] public Point2D PointB { get; init; } = new(10, 0);
-    [DisplayName("直线 A（未连端口时）")] public LineGeometry LineA { get; init; } = new(new(0, 0), new(1, 0));
-    [DisplayName("直线 B（未连端口时）")] public LineGeometry LineB { get; init; } = new(new(0, 10), new(1, 0));
+    [DisplayName("使用固定点 A（关闭时必须接线）"), AppliesWhen(nameof(Mode), "PointToPoint", "PointToLine")]
+    public bool UseFixedPointA { get; init; }
+    [DisplayName("固定点 A"), AppliesWhen(nameof(UseFixedPointA), "True"), AppliesWhen(nameof(Mode), "PointToPoint", "PointToLine")]
+    public Point2D PointA { get; init; } = new(0, 0);
+    [DisplayName("使用固定点 B（关闭时必须接线）"), AppliesWhen(nameof(Mode), "PointToPoint")]
+    public bool UseFixedPointB { get; init; }
+    [DisplayName("固定点 B"), AppliesWhen(nameof(UseFixedPointB), "True"), AppliesWhen(nameof(Mode), "PointToPoint")]
+    public Point2D PointB { get; init; } = new(10, 0);
+    [DisplayName("使用固定直线 A（关闭时必须接线）"), AppliesWhen(nameof(Mode), "PointToLine", "ParallelLines")]
+    public bool UseFixedLineA { get; init; }
+    [DisplayName("固定直线 A"), AppliesWhen(nameof(UseFixedLineA), "True"), AppliesWhen(nameof(Mode), "PointToLine", "ParallelLines")]
+    public LineGeometry LineA { get; init; } = new(new(0, 0), new(1, 0));
+    [DisplayName("使用固定直线 B（关闭时必须接线）"), AppliesWhen(nameof(Mode), "ParallelLines")]
+    public bool UseFixedLineB { get; init; }
+    [DisplayName("固定直线 B"), AppliesWhen(nameof(UseFixedLineB), "True"), AppliesWhen(nameof(Mode), "ParallelLines")]
+    public LineGeometry LineB { get; init; } = new(new(0, 10), new(1, 0));
     [DisplayName("原图坐标空间")] public string CoordinateSpaceId { get; init; } = "image";
     [DisplayName("平行角度容差 °")] public double ParallelToleranceDegrees { get; init; } = .1;
 }

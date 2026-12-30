@@ -103,20 +103,25 @@ public sealed class Phase4ADistanceAngleTests
         var displaySpec = new NodeSpecification("report", "ResultDisplay", "Result", JsonDefaults.Element(new ResultDisplayParameters()));
         using var displayed = await executor.ExecuteSingleAsync(displaySpec, new Dictionary<string, object> { ["Measurement"] = measured });
         var report = displayed.Nodes["report"].Output<InspectionReport>("Result");
-        Assert.True(report.IsOk); Assert.Equal(8, report.Measurement!.Values["Distance"]); Assert.Equal("px", report.Measurement.Unit);
+        Assert.False(report.IsOk);
+        Assert.Equal("UNKNOWN", report.Verdict);
+        Assert.True(report.Measurement!.Valid);
+        Assert.Equal(8, report.Measurement.Values["Distance"]); Assert.Equal("px", report.Measurement.Unit);
+        Assert.Contains("UNKNOWN", displayed.Nodes["report"].Output<string>("Message"));
         // Explicit existing decision retains authority: adding measurement must not rewrite old semantics.
         using var explicitDecision = await executor.ExecuteSingleAsync(displaySpec, new Dictionary<string, object> { ["Measurement"] = measured, ["IsOk"] = false });
         Assert.False(explicitDecision.Nodes["report"].Output<bool>("IsOk"));
-        using var bad = await executor.ExecuteSingleAsync(spec, new Dictionary<string, object> { ["LineA"] = new LineGeometry(new(0, 0), new(0, 0)) });
+        using var bad = await executor.ExecuteSingleAsync(spec, new Dictionary<string, object> { ["PointA"] = new Point2D(3, 8), ["LineA"] = new LineGeometry(new(0, 0), new(0, 0)) });
         Assert.True(bad.Success); Assert.False(bad.Nodes["distance"].Output<bool>("Valid"));
         Assert.Equal(0, bad.Nodes["distance"].Output<double>("Distance"));
         using var invalidReport = await executor.ExecuteSingleAsync(displaySpec, new Dictionary<string, object> { ["Measurement"] = bad.Nodes["distance"].Output<MeasurementResult>("Result") });
         Assert.False(invalidReport.Nodes["report"].Output<bool>("IsOk"));
+        Assert.Equal("UNKNOWN", invalidReport.Nodes["report"].Output<InspectionReport>("Result").Verdict);
     }
     [Fact]
     public async Task ParameterOnlyMeasurementNodesRunInOrdinaryDag()
     {
-        var nodes = new[] { new NodeSpecification("distance", "DistanceMeasure", "Distance", JsonDefaults.Element(new DistanceMeasureOptions())),
+        var nodes = new[] { new NodeSpecification("distance", "DistanceMeasure", "Distance", JsonDefaults.Element(new DistanceMeasureOptions { UseFixedPointA = true, UseFixedPointB = true })),
             new("angle", "AngleMeasure", "Angle", JsonDefaults.Element(new AngleMeasureOptions())) };
         using var result = await new RuntimeExecutor(BuiltinRegistration.CreateRegistry()).ExecuteAsync(new NodeGraph(nodes, []));
         Assert.True(result.Success); Assert.Equal(10, result.Nodes["distance"].Output<double>("Distance")); Assert.Equal(90, result.Nodes["angle"].Output<double>("Angle"));

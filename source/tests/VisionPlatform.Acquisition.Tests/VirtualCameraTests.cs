@@ -17,6 +17,25 @@ public sealed class VirtualCameraTests : IDisposable
 {
     private readonly string _root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "VisionStudio-Camera-Tests-" + Guid.NewGuid().ToString("N")));
     public VirtualCameraTests() => Directory.CreateDirectory(_root);
+    [Fact]
+    public void PortableWorkerUsesSharedRuntimeAndRespectsExplicitPaths()
+    {
+        const string name = "VisionPlatform.BoqWorker.exe";
+        string Resolve(string? path) => Contracts.Deployment.MachineConfiguration.ResolveBoqWorker(path, _root);
+        var shared = Path.Combine(_root, name);
+        var legacy = Path.Combine(_root, "CameraAdapters", "Boq", name);
+        var custom = Path.Combine(_root, "vendor", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(legacy)!);
+        File.WriteAllText(legacy, "");
+        Assert.Equal(legacy, Resolve(null));
+        File.WriteAllText(shared, "");
+        Assert.Equal(shared, Resolve(""));
+        Assert.Equal(legacy, Resolve(legacy));
+        Assert.Equal(custom, Resolve(custom));
+        File.Delete(legacy);
+        Assert.Equal(shared, Resolve(legacy));
+    }
+
     private CameraOpenOptions Options(bool loop = true, double rate = 50, PixelFormat? format = null) => new() { FolderPath = _root, Loop = loop, FrameRate = rate, PixelFormat = format };
     private void Image(string name, byte value, PixelFormat format = PixelFormat.Mono8, int width = 24, int height = 18)
     {
@@ -45,6 +64,71 @@ public sealed class VirtualCameraTests : IDisposable
         Assert.Equal(5, camera.Capabilities.PixelFormats.Count);
         Assert.DoesNotContain(camera.Capabilities.Parameters, p => p.Name is "Exposure" or "Gain");
         Assert.All(camera.Capabilities.Parameters.Where(p => p.Name is "Width" or "Height" or "Stride" or "Sequence" or "FileCount" or "NextIndex"), p => Assert.False(p.Writable));
+    }
+
+    [Fact]
+    public async Task ImportedSequenceIsCheckedEvenAfterASessionHasOpenedTheSameFolder()
+    {
+        Image("B.png", 1);
+        Image("a.png", 2);
+        var expected = VirtualCameraFiles.SequenceHash(["B.png", "a.png"]);
+        var options = Options() with { FrameSequenceSha256 = expected };
+        await using var session = new CameraSession();
+        await session.GetVirtualDeviceAsync("input", Options());
+        Image("0.png", 3);
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.GetVirtualDeviceAsync("input", options));
+        File.Delete(Path.Combine(_root, "0.png"));
+        var camera = await session.GetVirtualDeviceAsync("input", options);
+        using var first = await camera.CaptureSingleAsync();
+        Assert.Equal("B.png", camera.LastFrame!.SourceName);
+        var replacement = Directory.CreateDirectory(Path.Combine(_root, "replacement")).FullName;
+        File.Copy(Path.Combine(_root, "a.png"), Path.Combine(replacement, "new.png"));
+        await camera.SetParameterAsync("FolderPath", JsonDefaults.Element(replacement));
+        using var changed = await camera.CaptureSingleAsync();
+        Assert.Equal("new.png", camera.LastFrame!.SourceName);
+    }
+
+    [Fact]
+    public async Task FourIndependentStreamsAndRepeatedSourceLossDoNotReuseFrames()
+    {
+        Image("01.png", 31);
+        Image("02.png", 87);
+        long baseline = FrameHandle.ActiveBytes;
+        var ids = new System.Collections.Concurrent.ConcurrentDictionary<Guid, bool>();
+        async Task Capture()
+        {
+            await using var camera = new VirtualCameraDevice();
+            await camera.OpenAsync(Options());
+            for (var i = 1; i <= 500; i++)
+            {
+                using var frame = await camera.CaptureSingleAsync();
+                Assert.Equal(i, camera.LastFrame!.Sequence);
+                Assert.Equal(i % 2 == 1 ? 31 : 87, First(frame));
+                Assert.True(ids.TryAdd(frame.FrameId, true));
+            }
+        }
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(Capture)));
+        Assert.Equal(2000, ids.Count);
+        await using var fault = new VirtualCameraDevice();
+        for (var i = 0; i < 50; i++)
+        {
+            await fault.OpenAsync(Options());
+            using var good = await fault.CaptureSingleAsync();
+            Assert.Equal(31, First(good));
+            File.Delete(Path.Combine(_root, "02.png"));
+            await Assert.ThrowsAsync<FileNotFoundException>(() => fault.CaptureSingleAsync());
+            Assert.Null(fault.LastFrame);
+            Assert.Equal(CameraState.Faulted, fault.State);
+            await fault.CloseAsync();
+            Image("02.png", 87);
+            await fault.OpenAsync(Options());
+            using var first = await fault.CaptureSingleAsync();
+            using var restored = await fault.CaptureSingleAsync();
+            Assert.NotEqual(good.FrameId, first.FrameId);
+            Assert.Equal(87, First(restored));
+            await fault.CloseAsync();
+        }
+        Assert.Equal(baseline, FrameHandle.ActiveBytes);
     }
 
     [Fact]

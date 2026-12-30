@@ -37,7 +37,7 @@ public static class BlobDetector
         using var input = new OpenCvImageLease(gray.Image);
         using var binary = new Mat();
         Cv2.Threshold(input.Mat, binary, options.Threshold, 255, options.DarkForeground ? ThresholdTypes.BinaryInv : ThresholdTypes.Binary);
-        using var mask = CreateMask(roi, view, ct);
+        using var mask = CreateMask(roi, view, ct, out var sampleCount);
         Cv2.BitwiseAnd(binary, mask, binary);
         using var labels = new Mat(); using var stats = new Mat(); using var centroids = new Mat();
         var count = Cv2.ConnectedComponentsWithStats(binary, labels, stats, centroids, PixelConnectivity.Connectivity8);
@@ -65,6 +65,7 @@ public static class BlobDetector
         }).OrderByDescending(b => b.Area).ThenBy(b => b.CenterY).ThenBy(b => b.CenterX).ToArray();
         return new BlobResults(measured, image.CoordinateSpace.Id)
         {
+            SamplePixelCount = sampleCount,
             RasterWidth = image.Width, RasterHeight = image.Height,
             RasterOriginX = image.CoordinateSpace.OriginX, RasterOriginY = image.CoordinateSpace.OriginY
         };
@@ -105,8 +106,9 @@ public static class BlobDetector
         return result;
     }
 
-    private static unsafe Mat CreateMask(RotatedRectRoi roi, ImageFrame view, CancellationToken ct)
+    private static unsafe Mat CreateMask(RotatedRectRoi roi, ImageFrame view, CancellationToken ct, out int sampleCount)
     {
+        sampleCount = 0;
         var mask = new Mat(view.Height, view.Width, MatType.CV_8UC1);
         try
         {
@@ -121,7 +123,9 @@ public static class BlobDetector
                 {
                     var dx = view.CoordinateSpace.OriginX + x + 0.5 - roi.CenterX;
                     // Pixel-center inclusion gives a defined rasterization, including rotated boundary pixels.
-                    row[x] = Math.Abs(c * dx + s * dy) <= roi.Width / 2 && Math.Abs(-s * dx + c * dy) <= roi.Height / 2 ? (byte)255 : (byte)0;
+                    var inside = Math.Abs(c * dx + s * dy) <= roi.Width / 2 && Math.Abs(-s * dx + c * dy) <= roi.Height / 2;
+                    row[x] = inside ? (byte)255 : (byte)0;
+                    if (inside) sampleCount++;
                 }
             }
             return mask;

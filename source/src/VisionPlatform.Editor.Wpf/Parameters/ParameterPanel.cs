@@ -12,6 +12,10 @@ using VisionPlatform.Editor.Wpf.Localization;
 using VisionPlatform.Editor.Core.Models;
 using VisionPlatform.Editor.Core.Parameters;
 using VisionPlatform.Editor.Core.Session;
+using VisionPlatform.Editor.Wpf.AI;
+using VisionPlatform.Contracts.Images;
+using VisionPlatform.Contracts.Geometry;
+using VisionPlatform.Runtime.Projects;
 
 namespace VisionPlatform.Editor.Wpf.Parameters;
 
@@ -20,6 +24,7 @@ public sealed class ParameterPanel : UserControl
     public static readonly DependencyProperty SessionProperty=DependencyProperty.Register(nameof(Session),typeof(IEditorSession),typeof(ParameterPanel),new PropertyMetadata(null,OnSessionChanged));
     public IEditorSession? Session {get=>(IEditorSession?)GetValue(SessionProperty);set=>SetValue(SessionProperty,value);}
     private readonly StackPanel _fields=new() {Margin=new Thickness(12)};
+    private readonly TextBlock _yoloHint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 10) };
     private readonly TextBlock _title=new() {FontSize=17,FontWeight=FontWeights.SemiBold,Text="选择节点编辑参数"};
     private readonly TextBlock _message=new() {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,8)};
     private readonly TextBlock _draftStatus = new() { Visibility = Visibility.Collapsed, Margin = new(0, 0, 0, 4) };
@@ -52,6 +57,7 @@ public sealed class ParameterPanel : UserControl
     }
     public ParameterPanel()
     {
+        PropertyChangedEventManager.AddHandler(UiText.Current, OnLanguageChanged, nameof(UiText.Language));
         var layout=new DockPanel(); var header=new StackPanel {Margin=new Thickness(12,12,12,0)};
         _title.SetBinding(TextBlock.TextProperty, UiText.LabelBinding("SelectNodeToEdit"));
         header.Children.Add(_title);
@@ -76,7 +82,7 @@ public sealed class ParameterPanel : UserControl
             var selectedBackend = backend?.Text;
             Draft?.ResetDefaults();
             if (backend is not null) backend.Text = selectedBackend!;
-            _message.Text = UiText.Get("已恢复草稿默认值，尚未应用。");
+            _message.Text = UiText.Current["DraftDefaultsRestored"];
         };
         actions.Children.Add(defaults);footer.Children.Add(actions);footer.Children.Add(_message);DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);
         layout.Children.Add(new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=_fields});Content=layout;
@@ -102,6 +108,7 @@ public sealed class ParameterPanel : UserControl
         else if(e.PropertyName==nameof(IEditorSession.IsBusy))_apply.IsEnabled=Session is {IsBusy:false} && Draft is not null;
         else if(e.PropertyName is nameof(IEditorSession.Revision) or nameof(IEditorSession.CurrentOutputs))
         {
+            RefreshYoloPlan();
             if (e.PropertyName == nameof(IEditorSession.Revision) && _drafts.Count > 0 && Session is { } session)
             {
                 // Undo/redo reconstructs the graph. Compare drafts only after the replacement nodes are in place.
@@ -126,6 +133,8 @@ public sealed class ParameterPanel : UserControl
             foreach (var old in previous.Fields) old.PropertyChanged -= DraftValueChanged;
             foreach (var old in previous.Sections) old.PropertyChanged -= DraftValueChanged;
         }
+        foreach (var editor in _fieldContainers.Values.OfType<Panel>().SelectMany(field => field.Children.OfType<IDraftFieldEditor>()))
+            editor.Detach();
         _fieldContainers.Clear();_fields.Children.Clear();_message.Text="";_activeDraft=null;
         _draftStatus.Visibility=Visibility.Collapsed;
         _apply.IsEnabled=Session is {IsBusy:false} && _node is not null;
@@ -137,6 +146,9 @@ public sealed class ParameterPanel : UserControl
             if (!_drafts.TryGetValue(_node.NodeId, out var state) || !state.Matches(_node))
                 _drafts[_node.NodeId] = state = new(new ParameterDraft(Session!.Catalog.Get(_node.TypeId), _node.Parameters), _node);
             _activeDraft = state;
+            if (_node.TypeId is "YoloInference" or "ImageInput") _fields.Children.Add(_yoloHint);
+            if (_node.TypeId is "RegionStatistics" or "BlobDetection" or "RotatedCrop")
+                _fields.Children.Add(RoiSamplingHint.Create(Session!, _node));
             foreach(var section in state.Draft.Sections.Where(s=>s.Descriptor.Optional))
             {
                 var check=new CheckBox {DataContext=section,Margin=new Thickness(0,7,0,7)};
@@ -153,9 +165,77 @@ public sealed class ParameterPanel : UserControl
     private void DraftValueChanged(object? sender,PropertyChangedEventArgs e)
     {
         RefreshApplicableFields();
+        RefreshYoloPlan();
         _draftStatus.Visibility = HasUnappliedDraft ? Visibility.Visible : Visibility.Collapsed;
     }
     private void RefreshApplicableFields(){if(Draft is null)return;foreach(var field in Draft.Fields)if(_fieldContainers.TryGetValue(field.Descriptor.Path,out var ui))ui.Visibility=Draft.IsApplicable(field)?Visibility.Visible:Visibility.Collapsed;}
+    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => RefreshYoloPlan();
+    private void RefreshYoloPlan()
+    {
+        if (_node?.TypeId is not ("YoloInference" or "ImageInput") || Session is null || Draft is null) return;
+        if (_node.TypeId == "ImageInput")
+        {
+            _yoloHint.Text = "";
+            try
+            {
+                if (YoloImagePlan.Read(ProjectStore.ResolveResourcePath(Session.ResourceRoot, Value("Path"))) is { } input)
+                {
+                    var count=(long)input.Width * input.Height;
+                    _yoloHint.Text = $"{input.Width} × {input.Height} · {count / 1_000_000d:0.##} MP";
+                    if (count > 25_000_000)
+                        _yoloHint.Text += "\n" + UiText.Current[count > 100_000_000 ? "AiSizeCrop" : "AiSizeInput"];
+                }
+            }
+            catch (Exception e) when (e is ArgumentException or System.IO.IOException or NotSupportedException) { }
+            return;
+        }
+        string Value(string key) => Draft.Fields.FirstOrDefault(f => f.Descriptor.Path == key)?.Text ?? "";
+        bool Flag(string key) => bool.TryParse(Value(key), out var v) && v;
+        double Number(string key) => double.TryParse(Value(key), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : double.NaN;
+        var source = Session.Connections.FirstOrDefault(e => e.Target.Node == _node && e.Target.Name == "Image")?.Source;
+        var port = Session.Connections.FirstOrDefault(e => e.Target.Node == _node && e.Target.Name == "ROI")?.Source;
+        (int Width, int Height)? size = null;
+        double ox = 0, oy = 0;
+        if (source is not null && Session.CurrentOutputs.TryGetValue(source.Node.NodeId, out var ports) &&
+            ports.TryGetValue(source.Name, out var frame) && frame is ImageFrame image)
+        {
+            size = (image.Width, image.Height);
+            ox = image.CoordinateSpace.OriginX;
+            oy = image.CoordinateSpace.OriginY;
+        }
+        else if (source?.Node.TypeId == "ImageInput" && source.Node.Parameters.TryGetProperty("Path", out var file) &&
+                 file.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(file.GetString()))
+        {
+            try { size = YoloImagePlan.Read(ProjectStore.ResolveResourcePath(Session.ResourceRoot, file.GetString()!)); }
+            catch (Exception e) when (e is ArgumentException or System.IO.IOException or NotSupportedException) { }
+        }
+        var hint = UiText.Current[port is not null ? "AiRoiPort" : Flag("UseRoi") ? "AiRoiParameter" : "AiRoiWhole"];
+        if (port is not null || Flag("UseRoi"))
+        {
+            if (size is { } src) hint = $"{src.Width} × {src.Height} · " + hint;
+            double x = Number("RoiX"), y = Number("RoiY"), w = Number("RoiWidth"), h = Number("RoiHeight");
+            if (port is not null)
+            {
+                if (Session.CurrentOutputs.TryGetValue(port.Node.NodeId, out var outputs) &&
+                    outputs.TryGetValue(port.Name, out var result) && result is RotatedRectRoi roi)
+                {
+                    w = roi.Width; h = roi.Height; x = roi.CenterX - w / 2; y = roi.CenterY - h / 2;
+                }
+                else w = double.NaN;
+            }
+            x -= ox; y -= oy;
+            if (double.IsFinite(x + y + w + h) && w is > 0 and <= 1000000 && h is > 0 and <= 1000000)
+            {
+                if (size is { } input && (x < 0 || y < 0 || x+w > input.Width || y+h > input.Height))
+                    hint += " " + UiText.Current["AiRoiOutside"];
+                size = ((int)(Math.Ceiling(x+w)-Math.Floor(x)), (int)(Math.Ceiling(y+h)-Math.Floor(y)));
+            }
+            else size = null;
+        }
+        _yoloHint.Text = hint + "\n" + YoloImagePlan.Describe(size, Value("ExecutionBackend") == YoloExecutionBackends.ExternalCpu,
+            Flag("Tiled"), Value("TileWidth"), Value("TileHeight"), Value("Overlap"), maxDet: int.TryParse(Value("MaxDetections"), out var max) ? max : 300);
+    }
     private void AddCollectionEditors()
     {
         if (_node is null || Session is null) return;
@@ -180,7 +260,8 @@ public sealed class ParameterPanel : UserControl
         }
         if (_node.TypeId == "RoiCollection")
         {
-            var edit = new Button { Content = "编辑ROI集合 / 加入当前绘制ROI…", Margin = new Thickness(0, 8, 0, 12), MinHeight = 34 };
+            var edit = new Button { Margin = new Thickness(0, 8, 0, 12), MinHeight = 34 };
+            edit.SetBinding(ContentControl.ContentProperty, UiText.LabelBinding("EditorRoiEdit"));
             edit.Click += (_, _) =>
             {
                 try
@@ -209,10 +290,12 @@ public sealed class ParameterPanel : UserControl
         var displayFields = _node?.TypeId == "CollectionDisplay" && field.Descriptor.Path == "Fields";
         label.SetBinding(TextBlock.TextProperty, displayFields
             ? UiText.LabelBinding("DisplayFieldOrder")
-            : UiText.TextBinding(field.Descriptor.Label, field.Descriptor.Kind == ParameterKind.Enum
+            : UiText.TextBinding(UiText.Term(field.Descriptor.Label, false), field.Descriptor.Kind == ParameterKind.Enum
                 ? EnumPresentation.EnglishLabel(field.Descriptor.Label, field.Descriptor.Path)
                 : UiText.EnglishLabel(field.Descriptor.Path)));
-        label.SetBinding(ToolTipProperty, UiText.TextBinding(field.Descriptor.Description));
+        var translatedHint = UiText.GetEnglishExact(field.Descriptor.Description);
+        label.SetBinding(ToolTipProperty, UiText.TextBinding(UiText.Term(field.Descriptor.Description, false),
+            translatedHint != field.Descriptor.Description ? translatedHint : UiText.EnglishLabel(field.Descriptor.Path)));
         container.Children.Add(label);
         if(field.Descriptor.Nullable)
         {
@@ -228,9 +311,8 @@ public sealed class ParameterPanel : UserControl
             {
                 var headers = new VisionPlatform.Plugins.Builtin.ExcelHeaders();
                 return VisionPlatform.Plugins.Builtin.GenerateExcelNode.FieldKeys.Select(key =>
-                    new DisplayFieldChoice(key, UiText.Current.Language == "en-US" ? UiText.EnglishLabel(key) : headers.For(key))).ToArray();
-            }, UiText.Current.Language == "en-US" ? "Select columns and use the arrows to reorder them. Missing values are left blank." :
-                "勾选要导出的列，按钮调整顺序。当前输入不提供的字段留空并报告。");
+                    new DisplayFieldChoice(key, headers.For(key))).ToArray();
+            }, "EditorColumnHint");
         else if (_node?.TypeId == "OCR" && field.Descriptor.Path == "Language") editor = new OcrLanguageEditor(field);
         else if (_node?.TypeId == "YoloInference" && field.Descriptor.Path == nameof(YoloInferenceOptions.ModelPath))
             editor = new LocalFilePathEditor(field, Session!.ResourceRoot, onnx: true);
@@ -240,8 +322,27 @@ public sealed class ParameterPanel : UserControl
         else if(field.Descriptor.Path.EndsWith("Delimiter",StringComparison.Ordinal)&&field.Descriptor.ValueType==typeof(string))editor=new DelimiterEditor(field);
         else if(_node?.TypeId=="ModbusCommunication"&&field.Descriptor.Path is "CoilValues" or "RegisterValues")editor=new ModbusValuesEditor(field,field.Descriptor.Path=="CoilValues");
         else if(_node?.TypeId=="FileRead"&&field.Descriptor.Path=="Path")editor=new LocalFilePathEditor(field,Session!.ResourceRoot);
-        else if(_node?.TypeId=="ImageInput"&&field.Descriptor.Path=="Path")editor=new LocalFilePathEditor(field,Session!.ResourceRoot,image:true);
-        else if(_node?.TypeId is ("LoadColorCalibration" or "LoadCameraCalibration" or "LoadEyeToHandCalibration" or "LoadFrameRobotPose") && field.Descriptor.Path=="Path")
+        else if (_node?.TypeId == "ImageInput" && field.Descriptor.Path == "Path")
+        {
+            var node = _node;
+            var session = Session!;
+            var draft = Draft!;
+            editor = new LocalFilePathEditor(field, session.ResourceRoot, image: true, fileSelected: async () =>
+            {
+                if (!draft.TryBuild(out var parameters, out var errors))
+                {
+                    _message.Text = string.Join("\n", errors);
+        Session?.SetStatus($"{UiText.Current["ParameterFixRequired"]} · {_node?.Name} · {_message.Text}");
+                    return;
+                }
+                try { await session.SelectImageFileAsync(node, parameters); }
+                catch (Exception ex)
+                {
+                    if (ReferenceEquals(_node, node) && ReferenceEquals(Draft, draft)) _message.Text = ex.Message;
+                }
+            });
+        }
+        else if(_node?.TypeId is ("LoadColorCalibration" or "LoadCameraCalibration" or "LoadEyeToHandCalibration" or "LoadPlanarCalibration" or "LoadFrameRobotPose") && field.Descriptor.Path=="Path")
             editor=new LocalFilePathEditor(field,Session!.ResourceRoot,calibration:true);
         else if(_node?.TypeId=="FileValue"&&field.Descriptor.Path=="Pointer")editor=new JsonFieldEditor(field,Session!,_node);
         else if(field.Descriptor.Path is "ValuesText" or "MatrixText")editor=new MatrixTableEditor(field,Draft!,_node!.TypeId);
@@ -263,7 +364,10 @@ public sealed class ParameterPanel : UserControl
             var list=new ComboBox {ItemsSource=EnumPresentation.Choices(field.Descriptor),ItemTemplate=new DataTemplate { VisualTree = choiceText },SelectedValuePath="Key",MinWidth=130,Padding=new Thickness(5),HorizontalAlignment=HorizontalAlignment.Stretch};
             TextSearch.SetTextPath(list, "Label");
             list.SetBinding(ComboBox.SelectedValueProperty,new Binding(nameof(ParameterValue.Text)){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged});
-            list.SelectionChanged += (_, _) => list.ToolTip = (list.SelectedItem as EnumChoice)?.Description; editor=list;
+            list.SetBinding(ToolTipProperty, UiValueExtension.CreateBinding(
+                new Binding("SelectedItem.Description") { Source = list },
+                english: new Binding("SelectedItem.EnglishLabel") { Source = list }));
+            editor=list;
         }
         else
         {
@@ -319,12 +423,13 @@ public sealed class ParameterPanel : UserControl
     public bool ApplyChanges()
     {
         if(Draft is null||_node is null||Session is null)return false;
-        if(!Draft.TryBuild(out var parameters,out var errors)){_message.Text=string.Join("\n",errors);return false;}
+        if (!TryPrepare(_node, Draft, out var parameters, out var errors))
+        {
+            ShowDraftError(errors);
+            return false;
+        }
         try
         {
-            if (_node.TypeId == "YoloInference") parameters = UpdateYoloModelBinding(_node.Parameters, parameters);
-            var validation=Session.Registry.Create(_node.TypeId).ValidateParameters(parameters);
-            if(validation.Count>0){_message.Text=string.Join("\n",validation);return false;}
             var node = _node;
             Session.CommitParameters(node,parameters);
             // An explicit apply also clears a draft whose text normalizes to the same parameter value.
@@ -332,5 +437,90 @@ public sealed class ParameterPanel : UserControl
             _message.Text=UiText.Get("参数已应用；旧执行结果已失效。");return true;
         }
         catch(Exception ex){_message.Text=ex.Message;return false;}
+    }
+
+    // Validate every changed operator first, including those outside the active inspector.
+    // A failed validation must leave both the project file and the other operators untouched.
+    public bool ApplyPendingChanges()
+    {
+        if (Session is not { IsBusy: false } session || !TryCollectDraftParameters(out var values)) return false;
+        if (values.Count == 0) return true;
+        using var edit = session.BeginEdit("应用参数");
+        foreach (var node in session.Nodes)
+        {
+            if (!values.TryGetValue(node.NodeId, out var parameters)) continue;
+            try
+            {
+                if (!JsonElement.DeepEquals(node.Parameters, parameters)) session.CommitParameters(node, parameters);
+                // A text-only change such as 05 → 5 may raise no parameter change.
+                if (_drafts.TryGetValue(node.NodeId, out var draft) && draft.IsDirty)
+                {
+                    _drafts.Remove(node.NodeId);
+                    if (node == _node) Rebuild();
+                }
+            }
+            catch (Exception ex)
+            {
+                session.SelectedNode = node;
+                ShowDraftError([ex.Message]);
+                return false;
+            }
+        }
+        _message.Text = UiText.Current["ParameterCommitDone"];
+        return true;
+    }
+
+    internal bool TryCollectDraftParameters(out Dictionary<string, JsonElement> parameters)
+    {
+        parameters = new(StringComparer.Ordinal);
+        if (Session is not { } session) return false;
+        foreach (var node in session.Nodes)
+        {
+            if (!_drafts.TryGetValue(node.NodeId, out var state) || !state.IsDirty) continue;
+            if (!state.Matches(node))
+            {
+                session.SelectedNode = node;
+                ShowDraftError([UiText.Current["ParameterSourceChanged"]]);
+                parameters.Clear();
+                return false;
+            }
+            if (TryPrepare(node, state.Draft, out var value, out var errors))
+            {
+                parameters.Add(node.NodeId, value);
+                continue;
+            }
+            session.SelectedNode = node;
+            ShowDraftError(errors);
+            parameters.Clear();
+            return false;
+        }
+        return true;
+    }
+
+    private bool TryPrepare(EditorNode node, ParameterDraft draft, out JsonElement parameters, out IReadOnlyList<string> errors)
+    {
+        parameters = default;
+        try
+        {
+            if (!draft.TryBuild(out parameters, out errors)) return false;
+            if (node.TypeId == "YoloInference") parameters = UpdateYoloModelBinding(node.Parameters, parameters);
+            errors = Session!.Registry.Create(node.TypeId).ValidateParameters(parameters);
+            return errors.Count == 0;
+        }
+        catch (Exception ex)
+        {
+            errors = [ex.Message];
+            return false;
+        }
+    }
+
+    private void ShowDraftError(IReadOnlyList<string> errors)
+    {
+        _message.Text = string.Join("\n", errors);
+        Session?.SetStatus($"{UiText.Current["ParameterFixRequired"]} · {_node?.Name} · {_message.Text}");
+        var field = _fieldContainers.FirstOrDefault(pair => errors.Any(error => error.StartsWith(pair.Key + ":", StringComparison.Ordinal))).Value;
+        if (field is null) return;
+        field.BringIntoView();
+        field.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
     }
 }

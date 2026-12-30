@@ -1,9 +1,22 @@
-﻿**/bin/
+**/bin/
 **/obj/
 TestResults/
 artifacts/
 .vs/
 *.png
+!Examples/calibration-workbench/**/*.png
+!docs/VF-AI/demo/input.png
+!docs/VF-AI/rectangle/rectangle.png
+!docs/VF-AI/rectangle/blank.png
+!docs/VF-AI/measurement/rectangle.png
+!docs/VF-AI/measurement/blank.png
+!docs/VF-AI/measurement/narrow.png
+!samples/phase3c/large-8192x10000.png
+!samples/HostOutputs/HoleSpacing/good.png
+!samples/HostOutputs/HoleSpacing/wide.png
+!samples/HostOutputs/HoleSpacing/missing.png
+!samples/HostOutputs/ReadCode/code.png
+!samples/HostOutputs/ReadCode/blank.png
 
 # Local Python environments, generated AI resources and workspace state
 **/.venv/
@@ -40,6 +53,8 @@ tools/BoqCompatibilityProbe/BoqNet48Probe.exe
 
 # Local verification outputs and suspended development backups are not source delivery.
 /test-results/
+# Optional Boq vendor SDK is supplied locally when needed.
+/third_party/boq/
 # Self-authored, small, reproducible third-stage example assets and documentation evidence.
 !Examples/inspection-aligned-difference/*.png
 !Examples/inspection-color-shapes/*.png
@@ -52,8 +67,14 @@ tools/BoqCompatibilityProbe/BoqNet48Probe.exe
 !Examples/beginner-*/*.png
 !Examples/image-filter-methods/*.png
 !Examples/contour-envelope-geometry/*.png
+!Examples/image-management-roundtrip/*.png
+!Examples/ocr-chinese-excel/*.png
 
 # Small, self-authored documentation evidence and current release screenshots.
 !docs/使用与接入/核对记录/离线示例输出/*.png
 !docs/images/VisionForge/*.png
 !docs/images/VisionForge/*.jpg
+!docs/images/Portable/*.png
+
+!docs/images/four-axis-manual-z.png
+!docs/images/Station/host-integration.png

@@ -31,8 +31,10 @@ public sealed class ResultDisplayNode : NodeBase<ResultDisplayParameters>
         var hasMeasurement = context.TryInput<MeasurementResult>("Measurement", out var measurement);
         if (!hasDecision && !hasOk && !hasMeasurement) throw new ArgumentException("ResultDisplay requires Decision or IsOk, or a Measurement from this execution.");
         if (hasDecision && hasOk && decision.IsOk != isOk) throw new ArgumentException("Decision and IsOk disagree.");
-        if (hasDecision) isOk = decision.IsOk;
-        else if (!hasOk && hasMeasurement) isOk = measurement.Valid;
+        if (hasDecision) isOk = !decision.IsIndeterminate && decision.IsOk;
+        // A geometric result can be valid and still be out of tolerance. Only an explicit
+        // decision may set the legacy Boolean high. Preserve the measurement independently.
+        var measurementOnly = !hasDecision && !hasOk;
         var hasMatch = context.TryInput<TemplateMatchResult>("MatchResult", out var match);
         var hasPose = context.TryInput<Pose2D>("Pose", out var suppliedPose);
         Pose2D? pose = hasPose ? suppliedPose : null;
@@ -42,6 +44,9 @@ public sealed class ResultDisplayNode : NodeBase<ResultDisplayParameters>
         {
             InspectionId = context.RunId == Guid.Empty ? Guid.NewGuid() : context.RunId,
             IsOk = isOk,
+            IndeterminateReason = measurementOnly
+                ? "仅显示测量值，未接入产品判定。 / Measurement only. No product decision connected."
+                : hasDecision && decision.IsIndeterminate ? decision.Reason : null,
             BlobCount = context.TryInput<int>("BlobCount", out var count) ? count : null,
             MatchScore = hasMatch ? match.Score : null,
             CenterX = pose?.CenterX, CenterY = pose?.CenterY, Angle = pose?.AngleDegrees, Scale = pose?.Scale,

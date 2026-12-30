@@ -9,7 +9,7 @@ public partial class CalibrationTaskPage
 
     private void ApplyAutomaticGroups()
     {
-        if (!_external || _manualGroups) return;
+        if (!_external || IsPlane || _manualGroups) return;
         var samples = EffectiveSamples.Where(IsReadyForGrouping).ToArray();
         var validation = samples.Length >= 8 ? SelectValidationIndices(samples) : [];
         for (var i = 0; i < samples.Length; i++)

@@ -17,6 +17,7 @@ namespace VisionPlatform.Editor.Wpf;
 public partial class MainWindow
 {
     private bool _resultPreviewLoaded, _syncingResultPreview, _resultRefreshPending;
+    private bool _showNarrowResultList;
 
     private void ResultPreview_Loaded(object sender, RoutedEventArgs e)
     {
@@ -32,8 +33,23 @@ public partial class MainWindow
         RefreshResultBrowser();
     }
 
-    private void ResultPreview_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        ResultListColumn.Width = new(Math.Clamp(e.NewSize.Width * .24, 104, 164));
+    private void ResultPreview_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateResultList(e.NewSize.Width);
+
+    private void ToggleResultList_Click(object sender, RoutedEventArgs e)
+    {
+        _showNarrowResultList = !_showNarrowResultList;
+        UpdateResultList(ImagePane.ActualWidth);
+    }
+
+    private void UpdateResultList(double width)
+    {
+        var narrow = width < 550;
+        var shown = !narrow || _showNarrowResultList;
+        ResultListColumn.Width = new(shown ? Math.Clamp(width * .24, 104, 164) : 0);
+        ResultListPane.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        ToggleResultList.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        ToggleResultList.SetBinding(ContentControl.ContentProperty, UiText.LabelBinding(shown ? "HideResultList" : "ShowResultList"));
+    }
 
     private void ResultGraphChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueResultRefresh();
 
@@ -84,10 +100,11 @@ public partial class MainWindow
 
             var text = UiText.Current;
             var name = node is null ? text["Image"] : ResultNodeName(node);
-            ResultPreviewTitle.Text = port is null ? name : $"{name} / {port}";
+            ResultPreviewTitle.Text = port is null ? name : $"{name} / {UiText.Term(port)}";
             ReturnFromResults.Visibility = preview is null ? Visibility.Collapsed : Visibility.Visible;
             ImageRoiMenu.IsEnabled = preview is null;
             Viewport.IsRoiEditingEnabled = preview is null;
+            Viewport.IsReferenceOnly = Session is EditorSession active && active.IsReferenceOnly;
             Viewport.EditableRoi = preview is null ? Session.EditedRoi : null;
 
             var error = preview is { Status: not ResultPreviewStatus.Ready };
@@ -96,7 +113,7 @@ public partial class MainWindow
             PreviewMessagePanel.Visibility = error ? Visibility.Visible : Visibility.Collapsed;
             if (error)
             {
-                var detail = preview!.Detail is { } message ? UiText.Get(message) : "";
+                var detail = preview!.Detail is { } message ? UiText.Message(message) : "";
                 PreviewMessage.Text = text["ResultPreview" + preview.Status] + (detail.Length == 0 ? "" : "\n" + detail);
                 PreviewMessage.Foreground = (System.Windows.Media.Brush)FindResource(preview.Status == ResultPreviewStatus.Failed ? "StudioFailure" : "StudioMutedForeground");
             }

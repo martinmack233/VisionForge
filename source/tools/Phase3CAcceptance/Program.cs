@@ -166,7 +166,7 @@ internal static class Program
             {
                 var width = format is PixelFormat.RGB8 or PixelFormat.BGR8 ? 4096 : 8192;
                 var height = format is PixelFormat.RGB8 or PixelFormat.BGR8 ? 5000 : 10000;
-                var path = format == PixelFormat.Mono8 ? Path.Combine(samples, "large-8192x10000.bmp") : Path.Combine(evidence, format + ".bmp");
+                var path = format == PixelFormat.Mono8 ? Path.Combine(samples, "large-8192x10000.png") : Path.Combine(evidence, format + ".bmp");
                 if (format != PixelFormat.Mono8)
                     await Task.Run(() => { using var generated = PerformanceFixtures.Create(width, height, format); ImageFile.Save(generated, path); });
                 var before = PerformanceFixtures.Memory(); var watch = Stopwatch.StartNew();
@@ -258,7 +258,7 @@ internal static class Program
 
     private static async Task<object> LargeRuntimePerformance(string samples, VisionPlatform.Runtime.Graph.NodeRegistry registry)
     {
-        var nodes = new[] { new NodeSpecification("input", "ImageInput", "ImageInput", JsonDefaults.Element(new { Path = "large-8192x10000.bmp" })),
+        var nodes = new[] { new NodeSpecification("input", "ImageInput", "ImageInput", JsonDefaults.Element(new { Path = "large-8192x10000.png" })),
             new("normalize", "Normalize", "Normalize", JsonDefaults.Element(new NormalizeOptions())), new("blur", "GaussianBlur", "GaussianBlur", JsonDefaults.Element(new GaussianBlurParameters())),
             new("otsu", "OtsuThreshold", "OtsuThreshold", JsonDefaults.Element(new OtsuThresholdOptions())), new("morph", "Morphology", "Morphology", JsonDefaults.Element(new MorphologyOptions())) };
         var graph = new VisionPlatform.Runtime.Graph.NodeGraph(nodes, [new("input", "Image", "normalize", "Image"), new("normalize", "ProcessedImage", "blur", "Image"),

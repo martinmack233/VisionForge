@@ -23,7 +23,8 @@ public sealed class BoqCameraDevice(CameraDeviceInfo info, IBoqSdkFactory factor
     private string? _lastError;
     public CameraDeviceInfo Info { get; } = info;
     public CameraState State => (CameraState)Volatile.Read(ref _state);
-    public CameraFrameInfo? LastFrame => Volatile.Read(ref _lastFrame);
+    public CameraFrameInfo? LastFrame => State is CameraState.Open or CameraState.Acquiring
+        ? Volatile.Read(ref _lastFrame) : null;
     public string? LastError => Volatile.Read(ref _lastError);
     public long DroppedFrames => Interlocked.Read(ref _dropped);
     public CameraCapabilities Capabilities { get; private set; } = new(true, true, Enum.GetValues<PixelFormat>(), []);
@@ -200,7 +201,7 @@ public sealed class BoqCameraDevice(CameraDeviceInfo info, IBoqSdkFactory factor
     {
         lock (_callbackGate)
         {
-            if (State != CameraState.Acquiring && _single is null) return;
+            if (State != CameraState.Acquiring && (State != CameraState.Open || _single is null)) return;
             ImageFrame? frame = null;
             try
             {

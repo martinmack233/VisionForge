@@ -34,14 +34,18 @@ public sealed class CircleEdgePointsNode : NodeBase<CircleEdgePointsOptions>
 public sealed class LineFitNode : NodeBase<LineFitOptions>
 {
     public override NodeDescriptor Descriptor => Describe("LineFit", [new("Points", typeof(EdgePointSet))],
-        [new("Result", typeof(MeasurementResult)), new("Line", typeof(LineGeometry), false), new("Angle", typeof(double)), new("Error", typeof(double)), new("PointCount", typeof(int)), new("Valid", typeof(bool))]);
+        [new("Result", typeof(MeasurementResult)), new("Line", typeof(LineGeometry), false),
+         new("Angle", typeof(double)), new("Error", typeof(double)), new("PointCount", typeof(int)), new("Valid", typeof(bool)),
+         new("Fit", typeof(LineFitOutput))]);
     protected override IReadOnlyList<string> Validate(LineFitOptions p) => LineFitProcessor.Validate(p);
     public override ValueTask<NodeOutput> ExecuteAsync(NodeExecutionContext c, CancellationToken ct)
     {
         var output = LineFitProcessor.Process(c.Input<EdgePointSet>("Points"), c.Parameters<LineFitOptions>(), ct);
         var values = new Dictionary<string, object> { ["Result"] = output.Result, ["Valid"] = output.Result.Valid,
             ["Angle"] = output.Result.Values.GetValueOrDefault("Angle"), ["Error"] = output.Result.Values.GetValueOrDefault("RmsError"), ["PointCount"] = (int)output.Result.Values["PointCount"] };
+        // A missing optional Line skips connected consumers. Fit carries even an invalid measurement.
         if (output.Line is not null) values["Line"] = output.Line;
+        values["Fit"] = output;
         return ValueTask.FromResult(new NodeOutput(values));
     }
 }
@@ -50,7 +54,8 @@ public sealed class CircleFitNode : NodeBase<CircleFitOptions>
 {
     public override NodeDescriptor Descriptor => Describe("CircleFit", [new("Points", typeof(EdgePointSet))],
         [new("Result", typeof(MeasurementResult)), new("Circle", typeof(CircleGeometry), false), new("Center", typeof(Point2D), false),
-         new("Radius", typeof(double)), new("Diameter", typeof(double)), new("Error", typeof(double)), new("Valid", typeof(bool))]);
+         new("Radius", typeof(double)), new("Diameter", typeof(double)), new("Error", typeof(double)), new("Valid", typeof(bool)),
+         new("Fit", typeof(CircleFitOutput))]);
     protected override IReadOnlyList<string> Validate(CircleFitOptions p) => CircleFitProcessor.Validate(p);
     public override ValueTask<NodeOutput> ExecuteAsync(NodeExecutionContext c, CancellationToken ct)
     {
@@ -58,6 +63,7 @@ public sealed class CircleFitNode : NodeBase<CircleFitOptions>
         var values = new Dictionary<string, object> { ["Result"] = output.Result, ["Valid"] = output.Result.Valid,
             ["Radius"] = output.Result.Values.GetValueOrDefault("Radius"), ["Diameter"] = output.Result.Values.GetValueOrDefault("Diameter"), ["Error"] = output.Result.Values.GetValueOrDefault("RmsError") };
         if (output.Circle is not null) { values["Circle"] = output.Circle; values["Center"] = output.Circle.Center; }
+        values["Fit"] = output;
         return ValueTask.FromResult(new NodeOutput(values));
     }
 }

@@ -12,7 +12,8 @@ public static class RecognitionRegion
         if (maximumPixels <= 0) throw new ArgumentOutOfRangeException(nameof(maximumPixels));
         if (roi is null)
         {
-            if ((long)image.Width * image.Height > maximumPixels) throw new ArgumentException("Recognition image exceeds the configured pixel budget; specify an ROI.");
+            if ((long)image.Width * image.Height > maximumPixels)
+                throw new ArgumentException($"当前输入 {image.Width}×{image.Height} 超出 {maximumPixels} 像素处理上限。请指定较小的 ROI 或先裁切。");
             return image.Share();
         }
         roi.Validate();
@@ -27,7 +28,8 @@ public static class RecognitionRegion
             throw new ArgumentException("Recognition ROI must be entirely inside the image.");
         var x = checked((int)Math.Floor(left)); var y = checked((int)Math.Floor(top));
         var width = checked((int)Math.Ceiling(right) - x); var height = checked((int)Math.Ceiling(bottom) - y);
-        if ((long)width * height > maximumPixels) throw new ArgumentException("Recognition ROI exceeds the configured pixel budget.");
+        if ((long)width * height > maximumPixels)
+            throw new ArgumentException($"当前 ROI {width}×{height} 超出 {maximumPixels} 像素处理上限。请缩小 ROI。");
         return image.CreateView(x, y, width, height);
     }
 }

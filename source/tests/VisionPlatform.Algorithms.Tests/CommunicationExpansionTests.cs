@@ -15,6 +15,54 @@ using Xunit;
 namespace VisionPlatform.Algorithms.Tests;
 public sealed class CommunicationExpansionTests
 {
+    [Fact]
+    public async Task LoopbackOnlyModbusRejectsWrongTransactionAndDoesNotReplayTimedOutWrites()
+    {
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = deadline.Token;
+        await using var runtime = new ModbusRuntime(Guid.NewGuid());
+        var options = new ModbusConnectionOptions { Tcp = new() { Port = ((IPEndPoint)server.LocalEndpoint).Port } };
+        var write = new ModbusRequest(ModbusOperation.WriteSingleRegister, 1, 2, RegisterValue: 99);
+        var read = new ModbusRequest(ModbusOperation.ReadHoldingRegisters, 1, 2, 1);
+        var packet = new byte[12];
+        for (int round = 0; round < 20; round++)
+        {
+            var key = $"offline-{round}";
+            var connection = await runtime.OpenAsync(options, ct);
+            using var first = await server.AcceptTcpClientAsync(ct);
+            var pending = runtime.ExecuteAsync(connection, write, "send", key, true, ct, timeoutMilliseconds: 80);
+            await first.GetStream().ReadExactlyAsync(packet, ct);
+            Assert.Equal(6, packet[7]);
+            await Assert.ThrowsAsync<ModbusWriteUncertainException>(() => pending);
+            Assert.Equal(0, runtime.OpenConnectionCount);
+
+            connection = await runtime.OpenAsync(options, ct);
+            using var second = await server.AcceptTcpClientAsync(ct);
+            Assert.True((await runtime.ExecuteAsync(connection, write, "send", key, true, ct)).DuplicateSuppressed);
+            var invalid = runtime.ExecuteAsync(connection, read, "read", ct: ct);
+            await second.GetStream().ReadExactlyAsync(packet, ct);
+            Assert.Equal(3, packet[7]);
+            packet[1] ^= 1;
+            await second.GetStream().WriteAsync(packet, ct);
+            await Assert.ThrowsAnyAsync<IOException>(() => invalid);
+            Assert.Equal(0, runtime.OpenConnectionCount);
+
+            connection = await runtime.OpenAsync(options, ct);
+            using var recovered = await server.AcceptTcpClientAsync(ct);
+            var verified = runtime.ExecuteAsync(connection, read, "read", ct: ct);
+            await recovered.GetStream().ReadExactlyAsync(packet, ct);
+            packet[5] = 5;
+            packet[8] = 2;
+            packet[9] = 0;
+            packet[10] = 99;
+            await recovered.GetStream().WriteAsync(packet.AsMemory(0, 11), ct);
+            Assert.Equal((ushort)99, Assert.Single((await verified).Registers));
+            await runtime.CloseAsync(connection);
+        }
+    }
+
     [Fact]public async Task AllEightModbusFunctionsUseRealTcpFramesAndStrongValues()
     {
         var report=await OperatorCommunicationDemo.RunModbusTcpAsync(async(port,ct)=>

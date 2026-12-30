@@ -249,7 +249,7 @@ public sealed class CameraCalibrationWindowTests
             window.Width = 1310;
             window.Height = 810;
             Assert.IsType<RadioButton>(window.FindName("EyeToHandTab")).IsChecked = true;
-            External<ComboBox>("MountSelection").SelectedValue = CameraMount.EyeInHand;
+            External<ListBox>("MountSelection").SelectedValue = CameraMount.EyeInHand;
             External<TextBox>("MaxMm").Text = "5";
             Invoke(External<Button>("SampleButton"));
             await UntilAsync(() => External<TextBlock>("StatusText").Text.StartsWith("已载入", StringComparison.Ordinal) &&

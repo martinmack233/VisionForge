@@ -47,6 +47,7 @@ public sealed record TemplateMatchResult(bool Success, double Score, double Cent
     double AngleDegrees, double Scale, RotatedRectRoi? MatchedRegion, TimeSpan ExecutionTime,
     string? FailureReason = null)
 {
+    public Guid? FrameId { get; init; }
     public Pose2D? Pose => Success ? new(CenterX, CenterY, AngleDegrees, Scale,
         MatchedRegion?.CoordinateSpaceId ?? "image") : null;
 }

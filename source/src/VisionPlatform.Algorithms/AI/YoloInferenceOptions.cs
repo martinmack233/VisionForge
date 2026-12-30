@@ -41,8 +41,7 @@ public sealed record YoloInferenceOptions
     [DisplayName("模型输入尺寸（内置推理仅用于动态尺寸）"), Range(32, 4096)] public int ImageSize { get; init; } = 640;
     [DisplayName("置信度阈值"), Range(0, 1)] public double Confidence { get; init; } = .25;
     [DisplayName("单片 NMS IoU"), Range(0, 1)] public double Iou { get; init; } = .45;
-    [AppliesWhen(nameof(ExecutionBackend), YoloExecutionBackends.ExternalCpu)]
-    [DisplayName("切片合并 IoU"), Range(0, 1)] public double MergeIou { get; init; } = .5;
+    [DisplayName("最终合并 IoU（含整图）"), Range(0, 1)] public double MergeIou { get; init; } = .5;
     [DisplayName("保留类别 ID（逗号分隔）")] public string ClassIds { get; init; } = "";
     [AppliesWhen(nameof(ExecutionBackend), YoloExecutionBackends.ExternalCpu)]
     [DisplayName("使用已有 Tile 推理")] public bool Tiled { get; init; }

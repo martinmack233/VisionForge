@@ -5,7 +5,7 @@ using System.Xml;
 namespace VisionPlatform.Algorithms.Utilities;
 
 /// <summary>Streams a single SpreadsheetML worksheet using the .NET compression and XML libraries.</summary>
-public static class ExcelWorkbook
+public static partial class ExcelWorkbook
 {
     private const string SheetSchema = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private const string Relationship = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -42,13 +42,13 @@ public static class ExcelWorkbook
         {
             w.WriteStartElement("worksheet", SheetSchema);
             w.WriteStartElement("sheetData", SheetSchema);
-            Row(w, headers, 1);
+            Row(w, headers, 1, ref characters);
             foreach (var values in rows)
             {
                 ct.ThrowIfCancellationRequested();
                 if (written == maximumRows) throw new InvalidDataException("Excel 行数超过预算，请筛选或分批。");
                 if (values.Length != headers.Count) throw new InvalidDataException("Excel 行宽与表头不一致。");
-                Row(w, values, ++written + 1);
+                Row(w, values, ++written + 1, ref characters);
             }
             w.WriteEndElement(); w.WriteEndElement();
         });
@@ -61,7 +61,9 @@ public static class ExcelWorkbook
             content(writer);
         }
 
-        void Row(XmlWriter writer, IEnumerable<object?> cells, int row)
+    }
+
+        private static void Row(XmlWriter writer, IEnumerable<object?> cells, int row, ref long characters, bool styled=false)
         {
             var rowText = row.ToString(CultureInfo.InvariantCulture);
             writer.WriteStartElement("row", SheetSchema);
@@ -69,10 +71,11 @@ public static class ExcelWorkbook
             var column = 0;
             foreach (var value in cells)
             {
-                var reference = ((char)('A' + column++)) + rowText; // Export fields are bounded to eight columns.
+                var reference = ((char)('A' + column++)) + rowText;
                 if (value is null) continue;
                 writer.WriteStartElement("c", SheetSchema);
                 writer.WriteAttributeString("r", reference);
+                if (styled) writer.WriteAttributeString("s",row==1 ? "1" : row%2==0 ? "2" : "0");
                 switch (value)
                 {
                     case string text:
@@ -103,7 +106,6 @@ public static class ExcelWorkbook
             }
             writer.WriteEndElement();
         }
-    }
 
     private static void Type(string tag, string key, string value, string mime, XmlWriter w)
     {

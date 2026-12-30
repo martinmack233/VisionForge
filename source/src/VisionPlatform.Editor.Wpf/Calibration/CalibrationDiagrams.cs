@@ -9,6 +9,47 @@ namespace VisionPlatform.Editor.Wpf.Calibration;
 
 internal static class CalibrationDiagrams
 {
+    internal static FrameworkElement Capture(CalibrationCoverage coverage, CalibrationTiltSpan? tilt)
+    {
+        var c = new Canvas { Width = 272, Height = 87 };
+        for (var cell = 0; cell < 9; cell++)
+        {
+            var filled = (coverage.OccupiedCellMask & (1 << cell)) != 0;
+            Box(c, 6 + cell % 3 * 23, 9 + cell / 3 * 17, 20, 14, filled ? "StudioPrimary" : "StudioBorder");
+        }
+        // Draw two perspective pairs. The longer (near) edge moves towards the camera.
+        void DrawTilt(double x, bool vertical, bool flip, double? span)
+        {
+            var brush = span is < CameraCalibrationResource.MinimumViewNormalAngle ? "StudioWarning" : "StudioPrimary";
+            Point Map(double u, double v)
+            {
+                var t = flip ? 1 - u : u;
+                return vertical
+                    ? new(x + 17 + (v - .5) * (33 - u * 16), 10 + t * 47)
+                    : new(x + t * 31, 34 + (v - .5) * (51 - u * 23));
+            }
+            void Segment(Point a, Point b, string color) => Line(c, a.X, a.Y, b.X, b.Y, color);
+            foreach (var t in new[] { 0d, .5, 1d })
+            {
+                Segment(Map(t, 0), Map(t, 1), t == 0 ? brush : "StudioMutedForeground");
+                Segment(Map(0, t), Map(1, t), "StudioMutedForeground");
+            }
+            var near = Map(0, .5);
+            Dot(c, near.X, near.Y, 6, brush);
+        }
+        DrawTilt(100, false, false, tilt?.LeftRightDegrees);
+        DrawTilt(140, false, true, tilt?.LeftRightDegrees);
+        DrawTilt(194, true, false, tilt?.ForwardBackDegrees);
+        DrawTilt(235, true, true, tilt?.ForwardBackDegrees);
+        foreach (var (center, key) in new[] { (40, "CalCaptureArea"), (136, "CalCaptureHorizontal"), (232, "CalCaptureVertical") })
+        {
+            var label = new TextBlock { Text = CalibrationTaskPage.T(key), Width = 80, TextAlignment = TextAlignment.Center, FontSize = 11 };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "StudioForeground");
+            Place(c, label, center - 40, 65);
+        }
+        return new Viewbox { Child = c, StretchDirection = StretchDirection.DownOnly };
+    }
+
     internal static FrameworkElement Board(CalibrationBoardKind kind, double pitch)
     {
         var canvas = new Canvas { Width = 272, Height = 111 };
@@ -57,20 +98,20 @@ internal static class CalibrationDiagrams
         if (mount == CameraMount.EyeInHand)
         {
             Box(c, 18, 60, 14, 35, "StudioForeground");
-            Label(c, 8, 42, CalibrationTaskPage.T("CalDiagramBoard") + " · board");
+            Label(c, 8, 42, CalibrationTaskPage.T("CalDiagramBoard"));
             Line(c, 32, 60, 149, 45, "StudioBorder");
             Line(c, 32, 94, 149, 48, "StudioBorder");
             Box(c, 147, 37, 34, 23, "StudioPrimary");
-            Label(c, 115, 15, "camera_optical");
+            Label(c, 115, 15, CalibrationTaskPage.T("CalLocCameraOptical"));
             Line(c, 180, 48, 215, 40, "StudioPrimary");
             Line(c, 215, 40, 242, 73, "StudioPrimary");
             Line(c, 242, 73, 228, 106, "StudioPrimary");
             Dot(c, 180, 48, 8, "StudioSuccess");
             Dot(c, 215, 40, 9, "StudioPrimary");
             Dot(c, 242, 73, 9, "StudioPrimary");
-            Label(c, 146, 66, CalibrationTaskPage.T("CalDiagramEnd") + " · end");
+            Label(c, 146, 66, CalibrationTaskPage.T("CalDiagramEnd"));
             Line(c, 140, 107, 256, 107, "StudioForeground");
-            Label(c, 154, 111, CalibrationTaskPage.T("CalDiagramBase") + " · base");
+            Label(c, 154, 111, CalibrationTaskPage.T("CalDiagramBase"));
             return new Viewbox { Child = c, StretchDirection = StretchDirection.DownOnly };
         }
         Box(c, 12, 20, 35, 24, "StudioForeground");
@@ -79,18 +120,17 @@ internal static class CalibrationDiagrams
         Line(c, 53, 31, 171, 56, "StudioBorder");
         Line(c, 53, 34, 171, 85, "StudioBorder");
         Label(c, 9, 75, CalibrationTaskPage.T("CalDiagramCamera"));
-        Label(c, 10, 92, "camera");
         Box(c, 171, 54, 14, 31, "StudioPrimary");
-        Label(c, 120, 31, CalibrationTaskPage.T("CalDiagramBoard") + " · board");
+        Label(c, 120, 31, CalibrationTaskPage.T("CalDiagramBoard"));
         Line(c, 184, 68, 215, 40, "StudioPrimary");
         Line(c, 215, 40, 242, 73, "StudioPrimary");
         Line(c, 242, 73, 228, 106, "StudioPrimary");
         Dot(c, 184, 68, 8, "StudioSuccess");
         Dot(c, 215, 40, 9, "StudioPrimary");
         Dot(c, 242, 73, 9, "StudioPrimary");
-        Label(c, 153, 80, CalibrationTaskPage.T("CalDiagramEnd") + " · end");
+        Label(c, 153, 80, CalibrationTaskPage.T("CalDiagramEnd"));
         Line(c, 140, 107, 256, 107, "StudioForeground");
-        Label(c, 154, 111, CalibrationTaskPage.T("CalDiagramBase") + " · base");
+        Label(c, 154, 111, CalibrationTaskPage.T("CalDiagramBase"));
         return new Viewbox { Child = c, StretchDirection = StretchDirection.DownOnly };
     }
 

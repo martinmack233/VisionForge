@@ -1,5 +1,6 @@
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Editor.Core.Models;
+using VisionPlatform.Editor.Core.Session;
 
 namespace VisionPlatform.Editor.Core.Persistence;
 
@@ -11,23 +12,56 @@ public static class GraphLayout
     public const double HeaderHeight = 30;
     public const double SummaryHeight = 106;
     public const double ErrorHeight = 32;
-    private const double GapX = 64;
-    private const double GapY = 28;
+    public const double GapX = 128;
+    public const double GapY = 80;
     private const int Columns = 5;
 
     // Includes the status line, Nodify's header/footer padding, and selection border.
-    private static double ReservedHeight(EditorNode node) => 56 + HeaderHeight + SummaryHeight + ErrorHeight +
-        PortHeight * Math.Max(node.AllInputs.Count, node.AllOutputs.Count);
+    // The editor also shows an execution port on both sides of every operator.
+    private static double ReservedHeight(NodeDescriptor descriptor) => 80 + HeaderHeight + SummaryHeight + ErrorHeight +
+        PortHeight * (1 + Math.Max(descriptor.InputPorts.Count, descriptor.OutputPorts.Count));
 
-    public static bool HasOverlap(IEnumerable<EditorNode> nodes)
+    public static void AddSpacedNode(this IEditorSession session, string typeId, double x, double y)
+    {
+        var descriptor = session.Registry.FindDescriptor(typeId) ?? throw new KeyNotFoundException(typeId);
+        var slot = FindSlot(session.Nodes, descriptor, x, y);
+        session.AddNode(typeId, slot.X, slot.Y);
+    }
+
+    // Place only the new card. The first usable column at the preferred height wins.
+    internal static (double X, double Y) FindSlot(IEnumerable<EditorNode> occupied, NodeDescriptor descriptor, double x, double y)
+    {
+        var ordered = occupied.OrderBy(n => n.Y).ToArray();
+        var height = ReservedHeight(descriptor);
+        var best = (X: x, Y: double.PositiveInfinity);
+        for (var column = 0; column < Columns; column++)
+        {
+            var left = x + column * (CardWidth + GapX);
+            var top = y;
+            foreach (var other in ordered)
+            {
+                if (other.Y >= top + height + GapY) break;
+                if (Math.Abs(other.X - left) < CardWidth + GapX)
+                    top = Math.Max(top, other.Y + ReservedHeight(other.Descriptor) + GapY);
+            }
+            if (top < best.Y) best = (left, top);
+            if (top == y) break;
+        }
+        return best;
+    }
+
+    public static bool HasOverlap(IEnumerable<EditorNode> nodes) => HasOverlap(nodes, 0, 0);
+    internal static bool NeedsSpacing(IEnumerable<EditorNode> nodes) => HasOverlap(nodes, GapX, GapY);
+
+    private static bool HasOverlap(IEnumerable<EditorNode> nodes, double horizontal, double vertical)
     {
         var ordered = nodes.OrderBy(node => node.Y).ToArray();
         for (var i = 0; i < ordered.Length; i++)
         {
             var current = ordered[i];
-            var bottom = current.Y + ReservedHeight(current);
+            var bottom = current.Y + ReservedHeight(current.Descriptor) + vertical;
             for (var j = i + 1; j < ordered.Length && ordered[j].Y < bottom; j++)
-                if (Math.Abs(ordered[j].X - current.X) < CardWidth) return true;
+                if (Math.Abs(ordered[j].X - current.X) < CardWidth + horizontal) return true;
         }
         return false;
     }
@@ -62,7 +96,7 @@ public static class GraphLayout
                 foreach (var node in band[column])
                 {
                     positions.Add(new(node.NodeId, 32 + column * (CardWidth + GapX), y));
-                    y += ReservedHeight(node) + GapY;
+                    y += ReservedHeight(node.Descriptor) + GapY;
                 }
                 bottom = Math.Max(bottom, y);
             }

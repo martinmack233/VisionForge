@@ -1,0 +1,11 @@
+SamplingBlob	按像素中心 (x + 0.5, y + 0.5) 选取，含边界。采样数在阈值与面积筛选前计算。	Select pixel centers at (x + 0.5, y + 0.5), including the boundary. The count precedes thresholding and area filtering.
+SamplingCrop	按旋转后的像素中心插值。ROI 宽高四舍五入到整像素，超出图像按填充设置处理。	Interpolate at rotated pixel centers. Round ROI dimensions to the nearest integer and fill outside the image using the border settings.
+SamplingEnvelope	默认仅支持水平框，左上向下取整、右下向上取整，右下边界不计入。旋转框或固定尺寸请启用重采样。掩膜只计非零像素。	Horizontal ROI by default. Round the top left down and the bottom right up, excluding the right and bottom edges. Enable resampling for rotated or fixed-size regions. Only nonzero mask pixels count.
+SamplingResampled	按 ROI 宽高四舍五入到整像素。灰度按旋转后的像素中心双线性插值，掩膜用最近邻，只计非零掩膜像素。	Round ROI dimensions to the nearest integer. Use bilinear interpolation at rotated pixel centers and nearest-neighbor sampling for masks. Count only nonzero mask pixels.
+SamplingRoi	中心 ({0:0.###}, {1:0.###}) · {2:0.###}×{3:0.###} px · {4:0.###}°	Center ({0:0.###}, {1:0.###}) · {2:0.###}×{3:0.###} px · {4:0.###}°
+SamplingRequiresConversion	当前旋转框需要勾选下方重采样并应用参数。	This ROI is rotated. Enable resampling below and apply the parameters.
+SamplingPending	运行上游节点后显示 ROI 范围。	Run upstream nodes to see the ROI bounds.
+SamplingFull	整图 {0}×{1} px	Full image {0}×{1} px
+SamplingCount	本次实际采样 {0} 个像素。	Sampled {0} pixels in this run.
+SamplingCropCount	本次输出 {0}×{1}，共 {2} 个像素。	Output {0}×{1}, totaling {2} pixels in this run.
+SamplingRotationError	区域灰度统计默认只支持水平 ROI。请勾选「按 ROI 尺寸重采样（支持旋转）」并应用参数，或先用旋转裁切节点。	Region statistics uses a horizontal ROI by default. Select Resample Roi and apply the parameters, or use Rotated Crop first.

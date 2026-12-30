@@ -1,5 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../VisionForge.SDK/VisionForge.SDK.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../VisionPlatform.Editor.Core/VisionPlatform.Editor.Core.csproj" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../VisionPlatform.Plugins/VisionPlatform.Plugins.csproj" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../VisionPlatform.Hosting/VisionPlatform.Hosting.csproj" /></ItemGroup>
+  <Target Name="CreateStationLauncher" AfterTargets="Publish" DependsOnTargets="_GetAppHostPaths"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SelfContained)' == 'true'">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$([System.IO.Path]::Combine('$(PublishDir)', 'cutting-host.bin'))"
+                   AppBinaryName="Runtime\$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   DotNetSearchLocations="AppLocal" />
+  </Target>
 </Project>

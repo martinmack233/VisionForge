@@ -32,6 +32,58 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def training_coverage(snapshot):
+    """Count original sources, never treating tiles as independent workpieces."""
+    if not isinstance(snapshot, dict):
+        return {}
+    result = dict(counts=snapshot.get('counts', {}))
+    provenance = snapshot.get('provenance') or {}
+    fingerprint = provenance.get('run.json_sha256')
+    if not fingerprint or not snapshot.get('root'):
+        return result
+    try:
+        # Do not silently describe a changed split as the training snapshot.
+        path = Path(snapshot['root']) / 'run.json'
+        if path.stat().st_size > 16 * 1024 * 1024:
+            return result
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != fingerprint:
+            return result
+        run = json.loads(raw)
+        splits = dict(train=0, val=0, test=0)
+        classes = {c['class_id']: dict(name=c['name'], **splits) for c in run['classes']}
+        batches = set()
+        unknown = 0
+        for source in run['sources']:
+            split = source['split']
+            splits[split] += 1
+            if source.get('batch'):
+                batches.add(source['batch'])
+            else:
+                unknown += 1
+            for box in source['annotations']:
+                classes[box['class_id']][split] += 1
+        result.update(sources=splits, classes=list(classes.values()), batch_count=len(batches),
+                      unknown_batches=unknown, grouping=(snapshot.get('slicing') or {}).get('grouping'))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass  # A missing original dataset must not hide an existing deployable model.
+    return result
+
+
+def latest_evaluations(runs):
+    """Latest completed industrial evaluation per exact artifact hash and split."""
+    by_hash = {}
+    for run in runs:  # newest first
+        summary = run.get('summary') or {}
+        model = summary.get('model_sha256')
+        split = summary.get('split')
+        if not model or run.get('status') != 'completed' or summary.get('mode') != 'industrial' or split not in ('val','test'):
+            continue
+        by_hash.setdefault(model, {}).setdefault(split, {k:summary.get(k) for k in (
+            'split', 'valid', 'image_count', 'true_ok', 'true_ng', 'confidence', 'matching_iou', 'miss', 'overkill', 'object_counts')})
+    return by_hash
+
+
 def safe_json(value):
     if is_dataclass(value):
         return asdict(value)
@@ -83,6 +135,9 @@ class AiWorkspaceService:
         service_directory = str(Path(__file__).resolve().parent)
         if service_directory not in sys.path:
             sys.path.insert(1, service_directory)
+        bridge_directory = str(Path(service_directory).parent / 'yolo_bridge')
+        if bridge_directory not in sys.path:
+            sys.path.insert(2, bridge_directory)
         self.data_home = Path(data_home).resolve()
         self.transfer_root = Path(transfer_root).resolve()
         # A dedicated display directory is required. It is never a project/model root.
@@ -263,7 +318,8 @@ class AiWorkspaceService:
         if method == 'hello':
             return dict(version=VERSION, workspace_id=self.workspace_id, data_home=str(self.data_home),
                         yolo_root=str(self.yolo_root), python=sys.executable, pid=os.getpid(),
-                        capabilities=['projects', 'annotations', 'dataset', 'slices', 'training', 'inference', 'evaluation', 'export'],
+                        capabilities=['projects', 'annotations', 'dataset', 'slices', 'training', 'inference', 'evaluation', 'export',
+                                      'industrial_evaluation_v2', 'analysis.results', 'review', 'versions', 'candidates'],
                         workspace_write_lease=True)
         if method == 'diagnostics':
             versions = {}
@@ -280,7 +336,13 @@ class AiWorkspaceService:
         if method == 'projects.list':
             return dict(items=self.store.list_projects())
         if method == 'projects.create':
-            return dict(project=self.store.create_project(p.get('name', '')))
+            project = self.store.create_project(p.get('name', ''))
+            if p.get('empty_classes') is True:
+                # Studio creates four examples unconditionally. This newly allocated project
+                # has not been returned to any client yet. Never alter an existing project.
+                with self.store.connect() as db:
+                    db.execute('DELETE FROM classes WHERE project_id=?', (project['id'],))
+            return dict(project=project)
         if method == 'projects.rename':
             project_id = self.project_id(p)
             self._guard_edit(project_id)
@@ -296,10 +358,12 @@ class AiWorkspaceService:
                 self.current_project = None
             return dict(deleted=True)
         if method == 'context.select':
+            from qualification import SETTINGS as acceptance_key
             self.current_project = self.project_id(p)
             recovered = self.recover_annotations(self.current_project)
             return dict(project=self.store.get_project(self.current_project), classes=self.store.list_classes(self.current_project),
-                        settings=dict(preprocess=self.store.get_setting(self.current_project, 'preprocess', {})), workspace_id=self.workspace_id,
+                        settings=dict(preprocess=self.store.get_setting(self.current_project, 'preprocess', {}),
+                                      acceptance=self.store.get_setting(self.current_project, acceptance_key, {})), workspace_id=self.workspace_id,
                         recovered_annotations=recovered)
         if method == 'classes.list':
             project_id = self.project_id(p)
@@ -308,7 +372,15 @@ class AiWorkspaceService:
             for image in snapshot['images']:
                 for box in image['annotations']:
                     counts[box['class_id']] += 1
-            return dict(items=[dict(c, annotation_count=counts[c['class_id']]) for c in snapshot['classes']])
+            return dict(items=[dict(c, annotation_count=counts[c['class_id']]) for c in snapshot['classes']],
+                        active_class_id=self.store.get_setting(project_id, 'vf_last_drawing_class'))
+        if method == 'classes.select':
+            project_id = self.project_id(p)
+            value = p.get('class_id')
+            if type(value) is not int or value not in {c['class_id'] for c in self.store.list_classes(project_id)}:
+                raise ServiceError('请选择当前项目中的标注类别。')
+            self.store.set_setting(project_id, 'vf_last_drawing_class', value)
+            return dict(class_id=value)
         if method == 'classes.save':
             project_id = self.project_id(p)
             self._guard_edit(project_id)
@@ -390,6 +462,25 @@ class AiWorkspaceService:
             project_id = self.project_id(p)
             action = import_label_directory if method == 'labels.import' else export_project_labels
             return self.start_task(method, project_id, lambda cancel, progress: action(self.store, project_id, p['path'], cancel, progress))
+        if method=='report.prepare':
+            from offline_report import prepare
+            project=self.project_id(p)
+            return self.start_task(method,project,lambda c,pr:prepare(self,project,p,c,pr))
+        if method.startswith('study.'):
+            from qualification import dispatch
+            return dispatch(self,method,p)
+        if method.startswith('candidate.'):
+            from candidate_training import dispatch
+            return dispatch(self,method,p)
+        if method.startswith('versions.'):
+            from dataset_versions import dispatch
+            return dispatch(self, method, p, extended_path)
+        if method.startswith('review.'):
+            from review_flow import dispatch
+            return dispatch(self, method, p)
+        if method in ('analysis.runs', 'analysis.results', 'analysis.detail', 'analysis.preview', 'analysis.tile'):
+            from analysis_results import dispatch
+            return dispatch(self, method, p)
         if method == 'analysis':
             from core.analysis import analyze_sizes, export_analysis_csv
             report = analyze_sizes(self.store.snapshot(self.project_id(p)))
@@ -420,6 +511,9 @@ class AiWorkspaceService:
             return result
         if method == 'training.stop':
             task_id = p.get('task_id') or p.get('run_id')
+            task = self.training.repository.get(task_id)
+            if not task or task['project_id']!=self.project_id(p):
+                raise ServiceError('训练任务不属于当前项目。')
             if p.get('force'):
                 self.training.force_stop(task_id)
             else:
@@ -427,19 +521,47 @@ class AiWorkspaceService:
             return dict(task_id=task_id, status='stop_requested')
         if method == 'models.list':
             from core.training.models import model_catalog
-            rows = self.training.repository.models()
+            from candidate_training import reconcile
+            pid = self.project_id(p)
+            with self.lock:
+                lineage = reconcile(self,pid)
+            rows = [m for m in self.training.repository.models() if m['project_id']==pid]
             for row in rows:
+                entry = lineage.get(row['run_id'])
+                if entry:
+                    row['lineage'] = entry
+                    if entry['state']=='candidate':
+                        row['name'] = entry['name']
                 row['exists'] = Path(row['path']).is_file()
                 row['metrics'] = json.loads(row['metrics']) if isinstance(row['metrics'], str) else row['metrics']
                 if p.get('include_hashes') and row['exists']:
                     row['model_sha256'] = digest(row['path'])
-            exports = self.vision.repository.list(p.get('project_id'), 'export')
+                    if entry and entry.get('sha256')!=row['model_sha256']:
+                        row['name'] = '⚠ ' + row['name']
+            exports = self.vision.repository.list(pid, 'export')
             if p.get('include_hashes'):
+                evaluations = latest_evaluations(self.vision.repository.list(pid, 'evaluation'))
+                snapshots = {r['id']:r.get('dataset_snapshot') for r in self.training.repository.list(pid)}
+                coverage = {}
+                for row in rows:
+                    model_hash = row.get('model_sha256')
+                    row['coverage'] = training_coverage(snapshots.get(row['run_id']))
+                    row['evaluations'] = evaluations.get(model_hash, {})
+                    if model_hash:
+                        coverage[model_hash] = row['coverage']
                 for run in exports:
                     path = Path(run['summary'].get('onnx') or '__missing_export__')
                     run['model_exists'] = path.is_file()
                     if run['status'] == 'completed' and run['model_exists']:
                         run['model_sha256'] = digest(path)
+                        run['evaluations'] = evaluations.get(run['model_sha256'], {})
+                        try:
+                            sidecar = path.with_name('deployment.json')
+                            deployment = self._read_json(sidecar, {}) if sidecar.stat().st_size <= 262144 else {}
+                        except (OSError, ValueError):
+                            continue
+                        if isinstance(deployment, dict) and deployment.get('onnx_sha256') == run['model_sha256']:
+                            run['coverage'] = coverage.get(deployment.get('source_pt_sha256'), {})
             return dict(items=rows, export_runs=exports, catalog=model_catalog())
         if method == 'deployment.inspect':
             return self.inspect_deployment(p)
@@ -453,7 +575,7 @@ class AiWorkspaceService:
             if task and isinstance(task.get('result'), dict):
                 run_id = task['result'].get('id', run_id)
             run = self.vision.repository.get(run_id)
-            if not run:
+            if not run or (p.get('project_id') and run['project_id'] != self.project_id(p)):
                 raise ServiceError('检测任务不存在。', 'task_missing')
             rows = self.vision.repository.results(run_id)
             total = len(rows)
@@ -522,19 +644,26 @@ class AiWorkspaceService:
             image['annotation_count'] = len(image.pop('annotations', self.store.get_annotations(image['id'])))
         return dict(items=items, total=total, page=page, page_size=page_size)
 
-    def preview(self, p, method):
+    def preview(self, p, method, history_source=None):
         from PIL import Image
         from core.preprocessing import RasterSource, PreprocessConfig
         from core.annotations import tile_grid, clip_box
-        image = self.image(p)
-        config = PreprocessConfig.from_dict(p.get('preprocess') or self.store.get_setting(image['project_id'], 'preprocess', {}))
-        source_path = self.store.paths.absolute(image['managed_path']).resolve(strict=True)
+        if history_source is not None:
+            image = dict(id=p['index'])
+            config = PreprocessConfig.from_dict(p['preprocess'])
+            source_path = history_source
+        else:
+            image = self.image(p)
+            config = PreprocessConfig.from_dict(p.get('preprocess') or self.store.get_setting(image['project_id'], 'preprocess', {}))
+            source_path = self.store.paths.absolute(image['managed_path']).resolve(strict=True)
         output = self.transfer_root / (uuid.uuid4().hex + '.png')
         owned = [path for path in self.owned_previews if path.is_file()]
         if len(owned) >= 64 or sum(path.stat().st_size for path in owned) >= 256 * 1024 * 1024:
             raise ServiceError('显示缓存已达64个文件或256MiB，请释放旧预览后重试。', 'cache_full')
         tiles = None
         with RasterSource(source_path, config) as source:
+            if history_source is not None:
+                image.update(width=source.info.width, height=source.info.height)
             if method == 'tile':
                 x, y = int(p.get('x', 0)), int(p.get('y', 0))
                 width, height = int(p.get('width', 512)), int(p.get('height', 512))
@@ -562,7 +691,8 @@ class AiWorkspaceService:
         self.owned_previews.add(output)
         result = dict(path=str(output), image_id=image['id'], width=image['width'], height=image['height'],
                       original_width=image['width'], original_height=image['height'],
-                      preview_width=pixels.shape[1], preview_height=pixels.shape[0], source_sha256=digest(source_path),
+                      preview_width=pixels.shape[1], preview_height=pixels.shape[0],
+                      source_sha256=digest(source_path) if history_source is None else None,
                       preprocessing=preprocessing, temporary_owner='ai-service', region=region)
         if region:
             result.update(x=region['x'], y=region['y'])
@@ -616,7 +746,11 @@ class AiWorkspaceService:
         config['dataset'] = str(dataset.resolve())
         from core.training.config import TrainConfig
         TrainConfig.from_dict(config).validate()
-        record = self.training.launch(project_id, config, checkpoint, parent if resume else None)
+        if resume:
+            from candidate_training import launch_resume
+            record = launch_resume(self, project_id, config, checkpoint, parent)
+        else:
+            record = self.training.launch(project_id, config, None, None)
         return dict(task_id=record['id'], status=record['status'], record=record)
 
     def inspect_model_input(self, p):
@@ -724,7 +858,12 @@ class AiWorkspaceService:
             raise ServiceError('模型须使用明确绝对路径。', 'absolute_path_required')
         if not model.is_file():
             raise ServiceError('请明确选择存在的模型，服务不会下载或替换。', 'model_missing')
-        config = dict(p.get('config') or {}, model=str(model.resolve()))
+        if method == 'models.export':
+            from core.inference.deployment import export_onnx
+            return self.start_task('export', project_id, lambda cancel, progress:
+                export_onnx(self.vision, project_id, str(model.resolve()), p.get('options') or {}, cancel, progress))
+        from industrial import resolve_options
+        config = resolve_options(p, model.resolve())
         if method == 'inference.start':
             inputs = p.get('inputs') or []
             if not inputs:
@@ -733,17 +872,27 @@ class AiWorkspaceService:
                 raise ServiceError('检测图像或目录必须使用绝对路径。', 'absolute_path_required')
             return self.start_task('inference', project_id, lambda cancel, progress:
                 self.run_inference(project_id, config, inputs, p, cancel, progress))
-        if method == 'models.export':
-            from core.inference.deployment import export_onnx
-            return self.start_task('export', project_id, lambda cancel, progress:
-                export_onnx(self.vision, project_id, str(model.resolve()), p.get('options') or {}, cancel, progress))
         if method == 'evaluation.start':
+            mode = config.get('mode', 'official' if config['backend'] == 'pt' else 'industrial')
+            if mode == 'industrial':
+                from industrial import evaluate
+                return self.start_task('evaluation', project_id, lambda cancel, progress:
+                    evaluate(self.vision, project_id, config, p['dataset'], cancel, progress))
+            if mode != 'official' or config['backend'] != 'pt' or config.get('tiled') or config.get('class_ids'):
+                raise ServiceError('官方 AP 仅支持整图 PT CUDA，不支持切片或输出类别筛选。')
             from core.inference.evaluation import evaluate_model
-            return self.start_task('evaluation', project_id, lambda cancel, progress:
-                evaluate_model(self.vision, project_id, str(model.resolve()), p['dataset'], p.get('options') or config, cancel, progress))
+            def official(cancel, progress):
+                config['model_sha256'] = digest(model)
+                if config.get('mode') == 'official':
+                    # The optional legacy fixed-confidence pass must not redefine reference quality.
+                    config.update(ng_classes='', ng_min_count=1)
+                return evaluate_model(self.vision, project_id, str(model.resolve()), p['dataset'], config, cancel, progress)
+            return self.start_task('evaluation', project_id, official)
+        if config['backend'] != 'pt' or config.get('class_ids'):
+            raise ServiceError('同源对照需要 PT 和对应 ONNX，不支持输出类别筛选。')
         from core.inference.deployment import compare_models
         return self.start_task('comparison', project_id, lambda cancel, progress:
-            compare_models(self.vision, project_id, str(model.resolve()), p['onnx_model'], p['image'], p.get('options') or config, cancel, progress))
+            compare_models(self.vision, project_id, str(model.resolve()), p['onnx_model'], p['image'], config, cancel, progress))
 
     def run_inference(self, project_id, config, inputs, request, cancel, progress):
         """Retain immutable identities around the existing VisionService operation.
@@ -767,14 +916,22 @@ class AiWorkspaceService:
         supplied_model_sha = request.get('model_sha256')
         if supplied_model_sha and supplied_model_sha.casefold() != model_sha:
             raise ServiceError('所选模型SHA256与请求身份不符。', 'model_identity_mismatch')
-        run = self.vision.detect(project_id, config, list(map(str, paths)), cancel, progress)
+        from industrial import classes, retained, checked_profile, candidate_policy
+        from core.inference.config import quality
+        keep = classes(config.get('class_ids'))
+        profile = checked_profile(self.vision, project_id, config)
+        with candidate_policy(keep, profile):
+            run = self.vision.detect(project_id, profile.to_dict(), list(map(str, paths)), cancel, progress)
+        filtered = []
         if run['status'] != 'completed':
             return run
         if digest(config['model']) != model_sha:
             self.vision.repository.update(run['id'], 'failed', run['summary'], '推理期间模型文件发生变化；禁止发布身份不明确的结果。')
             raise ServiceError('推理期间模型发生变化。', 'model_identity_mismatch')
+        images = self.store.snapshot(project_id)['images']
         image_lookup = {os.path.normcase(str(self.store.paths.absolute(i['managed_path']).resolve())): i['id']
-                        for i in self.store.snapshot(project_id)['images']}
+                        for i in images}
+        batches = {i['id']: i.get('batch') for i in images}
         for row in self.vision.repository.results(run['id']):
             result = self._read_json(row['result_path'], {})
             source = Path(result['source']).resolve()
@@ -782,14 +939,28 @@ class AiWorkspaceService:
             if key not in expected or digest(source) != expected[key]:
                 self.vision.repository.update(run['id'], 'failed', run['summary'], '推理期间输入图像发生变化；禁止发布旧身份结果。')
                 raise ServiceError('推理期间输入图像发生变化。', 'image_identity_mismatch')
+            if keep:
+                result['boxes'] = retained(result['boxes'], keep)
+                result['quality'] = quality(result['boxes'], profile)
+                result['inference_config']['class_ids'] = sorted(keep)
+                filtered.append(result)
             result.update(task_id=getattr(progress, 'task_id', run['id']), run_id=run['id'],
                           model_sha256=model_sha, source_sha256=expected[key],
                           frame_id=str(camera_frame_id) if camera_frame_id else str(uuid.uuid4()),
                           source_kind='camera_snapshot' if camera_frame_id else 'file',
                           frame_binding='caller UUID + verified SHA256' if camera_frame_id else 'run-local file frame UUID',
                           image_id=image_lookup.get(key, result['id']), source_image_id=image_lookup.get(key),
-                          identity_verified=True)
+                          batch=batches.get(image_lookup.get(key)), identity_verified=True)
             atomic_json(row['result_path'], result)
+        if filtered:
+            from core.inference.results import export_summary, paint
+            from PIL import Image
+            for result, row in zip(filtered, self.vision.repository.results(run['id'])):
+                with Image.open(row['preview_path']) as image:
+                    paint(image, result['boxes'], (result['width'], result['height'])).save(result['annotated_preview'])
+            run['summary'] = export_summary(Path(run['output_dir']), filtered)
+        run['summary']['model_sha256'] = model_sha
+        self.vision.repository.update(run['id'], 'completed', run['summary'])
         return dict(run, task_id=getattr(progress, 'task_id', run['id']), model_sha256=model_sha)
 
     def release_files(self, paths):

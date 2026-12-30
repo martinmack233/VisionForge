@@ -27,6 +27,130 @@ public sealed class ApplicationLanguageCollection;
 public sealed class LanguageSwitchTests
 {
     [Fact]
+    public void PortableCameraExportShowsTheCountSizeAndRelocationRuleInBothLanguages() => RunSta(async () =>
+    {
+        var directory = Directory.CreateTempSubdirectory("vf-package-camera-ui-");
+        using var session = new EditorSession();
+        var language = UiText.Current.Language;
+        var window = new Deployment.ProjectPackageWindow(session, () => Task.FromResult(false)) { ShowInTaskbar = false };
+        try
+        {
+            ApplyWorkspaceTheme(window);
+            var source = Path.Combine(directory.FullName, "project.json");
+            var frames = Directory.CreateDirectory(Path.Combine(directory.FullName, "images")).FullName;
+            File.WriteAllBytes(Path.Combine(frames, "input.pgm"), "P5\n2 2\n255\nABCD"u8.ToArray());
+            await new ProjectStore(session.Registry).SaveAsync(source, new ProjectDocument
+            {
+                ProjectName = "Camera",
+                Nodes = [new("camera", "VirtualCamera", "Camera", JsonDefaults.Element(new VirtualCameraParameters { FolderPath = "images" }))]
+            });
+            var plan = await new ProjectPackageStore(session.Registry).PrepareExportAsync(source, new() { IncludeVirtualImages = false });
+            var package = Path.Combine(directory.FullName, "camera.vspkg");
+            await plan.WriteAsync(package);
+            window.Show();
+            foreach (var (locale, count, hint) in new[]
+                {
+                    ("zh-CN", "虚拟相机 1 张", "含大小写"), ("en-US", "Virtual camera images · 1", "case-sensitive")
+                })
+            {
+                UiText.Current.SetLanguage(locale);
+                var preview = Deployment.ProjectPackageWindow.DescribeExport(plan, false);
+                Assert.Contains(count, preview);
+                Assert.Contains("15 B", preview);
+                Assert.Contains(UiText.Current["PackageExternal"], preview);
+                await window.PreflightAsync(package);
+                Assert.Contains(hint, ((TextBlock)window.FindName("InspectionSummary")).Text);
+                Assert.Contains("15 B", Assert.Single(window.ResourceRows).Name);
+            }
+        }
+        finally
+        {
+            UiText.Current.SetLanguage(language);
+            window.Close();
+            directory.Delete(recursive: true);
+        }
+    });
+
+    [Fact]
+    public void OpeningPortablePackagePreflightsBeforeCreatingOrRunningAProject() => RunSta(async () =>
+    {
+        var directory = Directory.CreateTempSubdirectory("vf-package-ui-");
+        using var session = new EditorSession();
+        MainWindow? window = null;
+        try
+        {
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root is not null && !File.Exists(Path.Combine(root.FullName, "VisionPlatform.sln"))) root = root.Parent;
+            var source = Path.Combine(root!.FullName, "docs", "VF-AI", "demo", "project.json");
+            var package = Path.Combine(directory.FullName, "计数.VSPKG");
+            var destination = Path.Combine(directory.FullName, "imported");
+            await new ProjectPackageStore(session.Registry).ExportAsync(source, package);
+            await new WorkspaceStateStore(directory.FullName).SaveAsync(new(1,
+                new WorkspaceSettings { DefaultProjectDirectory = directory.FullName }, []));
+            window = new MainWindow(session, directory.FullName) { Width = 1340, Height = 1000, ShowInTaskbar = false };
+            ApplyWorkspaceTheme(window);
+            window.Show();
+            await window.WorkspaceReady;
+            var previous = session.ProjectPath;
+            await window.OpenProjectAsync(package);
+            var packages = Assert.Single(window.OwnedWindows.OfType<Deployment.ProjectPackageWindow>());
+            Assert.True(packages.Inspection?.CanImport);
+            Assert.Equal(1, ((TabControl)packages.FindName("PackageTabs")).SelectedIndex);
+            Assert.True(((CheckBox)packages.FindName("IncludeVirtualImages")).IsChecked);
+            Assert.False(((CheckBox)packages.FindName("IncludeModels")).IsChecked);
+            Assert.False(((CheckBox)packages.FindName("Rights")).IsChecked);
+            Assert.Equal(previous, session.ProjectPath);
+            Assert.Empty(session.Results);
+            Assert.False(Directory.Exists(destination));
+            await packages.ImportPackageAsync(package, destination);
+            Assert.True(File.Exists(packages.ImportedProject));
+            await packages.OpenProject!(packages.ImportedProject!);
+            packages.Close();
+            Assert.Equal(Path.Combine(destination, "project.json"), session.ProjectPath);
+            Assert.Empty(session.Results);
+            await session.RunAsync();
+            Assert.NotEmpty(session.Results);
+            Assert.All(session.Results, row => Assert.Equal("Success", row.Status));
+            session.SelectedNode = session.Nodes.Single(n => n.NodeId == "blobs");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var graph = Assert.IsType<GraphEditorView>(window.FindName("GraphView"));
+            graph.FitToContent();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            SaveWorkspaceScreenshot(window, "portable-example.png");
+
+            window.ShowProjectPackages();
+            var export = Assert.Single(window.OwnedWindows.OfType<Deployment.ProjectPackageWindow>());
+            ApplyWorkspaceTheme(export);
+            Assert.Equal(0, ((TabControl)export.FindName("PackageTabs")).SelectedIndex);
+            var sourceBox = (TextBox)export.FindName("SourceProject");
+            Assert.Equal(session.ProjectPath, sourceBox.Text);
+            sourceBox.Text = @"…\亮块计数\project.json";
+            SaveWorkspaceScreenshot(export, "package-options.png");
+            export.Close();
+
+            foreach (var node in session.Nodes.Where(n => n.NodeId != "input").ToArray()) session.RemoveNode(node);
+            session.ProjectName = "单图检测";
+            var input = session.Nodes.Single(n => n.NodeId == "input");
+            session.AddNode("YoloInference", input.X + 380, input.Y);
+            var yolo = session.SelectedNode!;
+            Assert.True(session.TryConnect(input.Outputs.Single(p => p.Name == "Image"),
+                yolo.Inputs.Single(p => p.Name == "Image"), out _));
+            Assert.Equal(Contracts.Recognition.YoloExecutionBackends.BuiltInCpu,
+                yolo.Parameters.GetProperty("ExecutionBackend").GetString());
+            session.SelectedNode = yolo;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            graph.FitToContent();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            SaveWorkspaceScreenshot(window, "yolo-node.png");
+        }
+        finally
+        {
+            if (window is not null) await window.CloseEditorAsync(true);
+            directory.Delete(recursive: true);
+        }
+    });
+
+    [Fact]
     public void GeneratedWorkflowRepairsCanvasCollisionsAndLocalizesLiveResults()
     {
         RunSta(async () =>
@@ -694,7 +818,10 @@ public sealed class LanguageSwitchTests
     {
         if (Environment.GetEnvironmentVariable("VISIONFORGE_WORKSPACE_UI") is not { Length: > 0 } directory) return;
         window.UpdateLayout();
-        var bitmap = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        var content = (FrameworkElement)window.Content;
+        var width = (int)(content.ActualWidth + content.Margin.Left + content.Margin.Right);
+        var height = (int)(content.ActualHeight + content.Margin.Top + content.Margin.Bottom);
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(window);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));

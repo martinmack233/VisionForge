@@ -96,12 +96,14 @@ public partial class CalibrationTaskPage
 
     internal async Task DetectAsync()
     {
-        if (!DetectButton.IsEnabled || Busy) return;
+        if (Busy || (IsPlane ? !PlaneDetect.IsEnabled : !DetectButton.IsEnabled)) return;
         if (!_external && !await InspectImageSizesAsync()) return;
         BoardDetectionOptions board;
         try { board = ReadBoard(); }
         catch (Exception ex) { Error("CalInvalid", ex); return; }
-        var rows = EffectiveSamples;
+        var rows = IsPlane && UseScaraContacts.IsChecked == true
+            ? EffectiveSamples.Where(s => s.Pair?.BaseFromEnd is not null).ToArray() : EffectiveSamples;
+        if (rows.Length == 0) { Status("CalScaraBoardsNeeded"); return; }
         var inputs = rows.Select(s => (s.Path, s.Reference, s.Orientation, s.Confirmed,
             Fixture: s.Duplicate ? null : _fixture?.GetValueOrDefault(s.Name))).ToArray();
         var intrinsics = _intrinsics;
@@ -163,10 +165,15 @@ public partial class CalibrationTaskPage
 
     private static double Distance(Point2D a, Point2D b) => Math.Pow(a.X-b.X, 2) + Math.Pow(a.Y-b.Y, 2);
 
-    private async void Solve_Click(object sender, RoutedEventArgs e) => await SolveAsync();
+    private async void Solve_Click(object sender, RoutedEventArgs e)
+    {
+        if (CanContinueScara) { await ContinueScaraAsync(); return; }
+        await SolveAsync();
+    }
 
     internal async Task SolveAsync()
     {
+        if (IsPlane) { await SolvePlaneAsync(); return; }
         if (Busy || SolveBlocker() is { }) return;
         var included = EffectiveSamples;
         var excluded = Exclusions();
@@ -197,14 +204,20 @@ public partial class CalibrationTaskPage
             }
             else
             {
-                var conditions = new CameraCaptureConditions(CameraName.Text.Trim(), LensName.Text.Trim(), CaptureNotes.Text.Trim());
+                var conditions = CaptureConditions();
                 var views = included.Select(s => new CalibrationCapture(s.SolveName, s.Observation!)).ToArray();
                 await RunJob("CalSolving", ct => { CheckReferences(refs, ct); return CameraCalibrationSolver.Solve(views, conditions, excluded, ct); }, fit =>
                 {
                     _intrinsicFit = fit;
-                    foreach (var sample in included) sample.IntrinsicResiduals = fit.PixelErrors[sample.SolveName];
+                    foreach (var sample in included)
+                    {
+                        var errors = fit.PixelErrors[sample.SolveName];
+                        var board = sample.Observation!.Board;
+                        sample.IntrinsicResiduals = Enumerable.Range(0, errors.Count)
+                            .Select(id => errors[board.DetectionIndex(id, sample.Orientation)] with { Id = id }).ToArray();
+                    }
                     Step(ResultTab);
-                    Status("CalIntrinsicSolved");
+                    Status(fit.HasInsufficientPoseCoverage ? "CalIntrinsicPractice" : "CalIntrinsicSolved");
                 });
             }
         }
@@ -214,6 +227,7 @@ public partial class CalibrationTaskPage
 
     private void Invalidate(bool notify = true)
     {
+        if (_scaraFit is not null || _planeFit is not null && CurrentPlaneInputs.Any(input => !IsCurrent(input))) ResetPlaneResult();
         var hadResult = _intrinsicFit is not null || _externalFit is not null;
         _intrinsicFit = null;
         _externalFit = null;
@@ -236,8 +250,9 @@ public partial class CalibrationTaskPage
 
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
-        if (!ExportButton.IsEnabled || Busy) return;
-        var path = SelectOutputPath(_external ? Mount == CameraMount.EyeInHand ? "end_T_camera.json" : "base_T_camera.json" : "camera-calibration.json");
+        if (!HasExportableResult || Busy) return;
+        var path = SelectOutputPath(IsPlane ? "planar-calibration.json" :
+            _external ? Mount == CameraMount.EyeInHand ? "end_T_camera.json" : "base_T_camera.json" : "camera-calibration.json");
         if (path is null) return;
         var write = CaptureResultWriter();
         await RunJob("CalSaving", ct => { write(path, ct); return path; }, saved =>
@@ -249,6 +264,12 @@ public partial class CalibrationTaskPage
 
     private Action<string, CancellationToken> CaptureResultWriter()
     {
+        if (IsPlane && _planeFit is { Passed: true } plane)
+        {
+            var references = PlaneReferences();
+            var map = plane.Map.WithOutputZ(PlaneZ);
+            return (path, ct) => { CheckReferences(references, ct); map.Save(path, ct); };
+        }
         var ownFit = _intrinsicFit;
         var external = _externalFit;
         var loaded = _intrinsics;
@@ -280,7 +301,7 @@ public partial class CalibrationTaskPage
         {
             var state = reference.Check(ct);
             if (state != CalibrationReferenceState.Matched)
-                throw new InvalidDataException($"{reference.Path}: {state}. {T("CalActionRelocate")}");
+                throw new InvalidDataException($"{reference.Path}: {T("CalReference" + state)}. {T("CalActionRelocate")}");
         }
     }
 
@@ -366,7 +387,7 @@ public partial class CalibrationTaskPage
         StatusText.Text = T(key, arguments);
     }
 
-    private void Error(string key, Exception exception) => Status(key, UiText.Get(exception.GetBaseException().Message));
+    private void Error(string key, Exception exception) => Status(key, new CalibrationMessage(exception.GetBaseException().Message));
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {

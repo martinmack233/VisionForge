@@ -165,7 +165,8 @@ public static class MatrixGeometryProcessor
         if (!transform.IsAffine && (options.Interpolation is not (CropInterpolation.Nearest or CropInterpolation.Linear) || options.BorderMode is not (CropBorderMode.Constant or CropBorderMode.Replicate)))
             throw new ArgumentException("透视首版支持Nearest/Linear与Constant/Replicate；不静默替换插值或边界模式。");
         using var view = RecognitionRegion.Open(image, roi, options.MaximumPixels); ct.ThrowIfCancellationRequested();
-        if (view.Width > 32766 || view.Height > 32766) throw new ArgumentException("OpenCV几何重采样输入每轴最多32766像素，请先显式指定ROI。");
+        if (view.Width > 32766 || view.Height > 32766)
+            throw new ArgumentException($"几何重采样输入 {view.Width}×{view.Height}，每边最多 32766 像素。请缩小 ROI 或先裁切。");
         var inverse = transform.Inverse(); ValidateDomain(transform, new(view.CoordinateSpace.OriginX, view.CoordinateSpace.OriginY, view.Width - 1, view.Height - 1)); ValidateDomain(inverse, new(0, 0, options.Width - 1, options.Height - 1));
         var h = transform.Matrix; var local = new double[9];
         for (var row = 0; row < 3; row++) { local[row * 3] = h[row, 0]; local[row * 3 + 1] = h[row, 1]; local[row * 3 + 2] = h[row, 0] * view.CoordinateSpace.OriginX + h[row, 1] * view.CoordinateSpace.OriginY + h[row, 2]; }
@@ -181,7 +182,8 @@ public static class MatrixGeometryProcessor
     public static EdgePointSet Map(EdgePointSet points, ProjectiveTransform2D transform, CancellationToken ct = default)
     {
         if (points.CoordinateSpaceId != transform.SourceSpaceId) throw new ArgumentException("点集和变换源坐标空间不一致。"); if (points.Points.Count > 100000) throw new ArgumentException("点集超过100000点预算。");
-        var output = new Point2D[points.Points.Count]; for (var i = 0; i < output.Length; i++) { if ((i & 255) == 0) ct.ThrowIfCancellationRequested(); output[i] = transform.Map(points.Points[i]); } return new(Array.AsReadOnly(output), transform.TargetSpaceId);
+        var output = new Point2D[points.Points.Count]; for (var i = 0; i < output.Length; i++) { if ((i & 255) == 0) ct.ThrowIfCancellationRequested(); output[i] = transform.Map(points.Points[i]); }
+        return new(Array.AsReadOnly(output), transform.TargetSpaceId) { SourceFrameId = points.SourceFrameId };
     }
     public static EdgePointSet MapRectangle(RotatedRectRoi roi, ProjectiveTransform2D transform, CancellationToken ct = default)
     { roi.Validate(); if (roi.CoordinateSpaceId != transform.SourceSpaceId) throw new ArgumentException("ROI和变换源坐标空间不一致。"); var corners = roi.Corners(); ValidateConnectedDomain(transform, corners); return Map(new(corners, roi.CoordinateSpaceId), transform, ct); }

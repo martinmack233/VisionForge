@@ -19,6 +19,9 @@ public sealed record CameraCapabilities(bool SupportsSingleCapture, bool Support
 public sealed record CameraOpenOptions
 {
     public string FolderPath { get; init; } = "";
+    [System.ComponentModel.Browsable(false)]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? FrameSequenceSha256 { get; init; }
     public double FrameRate { get; init; } = 5;
     public bool Loop { get; init; } = true;
     public PixelFormat? PixelFormat { get; init; }

@@ -74,6 +74,7 @@ public sealed class Phase4AWorkspaceTests : IDisposable
         using var session = new EditorSession(); using var workspace = new WorkspaceViewModel(session, Path.Combine(_root, "state")); await Configure(workspace);
         await workspace.RememberProjectAsync(path, original.ProjectName); workspace.SelectedProject = Assert.Single(workspace.RecentProjects); workspace.CopyName = "独立副本";
         await workspace.CopySelectedProjectAsync(); var target = workspace.SelectedProject!.Path;
+        Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(target)!, "AGENTS.md")));
         Assert.NotEqual(path, target); var copied = await store.LoadAsync(target); Assert.NotEqual(original.ProjectId, copied.ProjectId);
         var copiedLayout = await EditorLayoutStore.LoadAsync(target, copied.ProjectId); Assert.NotNull(copiedLayout); Assert.Equal(7.5, Assert.Single(copiedLayout!.Nodes).X);
         var input = copied.Nodes.Single().Parameters.Deserialize<ImageInputParameters>(JsonDefaults.Options)!; Assert.Equal(imagePath, input.Path);
@@ -163,6 +164,46 @@ public sealed class Phase4AWorkspaceTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(workspace.RenameSelectedProjectAsync);
         await Assert.ThrowsAsync<InvalidOperationException>(() => workspace.OpenProjectAsync(path));
         Assert.Equal(before, await File.ReadAllBytesAsync(path)); Assert.Null(session.ProjectPath);
+    }
+
+    [Fact]
+    public async Task AmbiguousImageImportDoesNotReplaceTheFirstSource()
+    {
+        using var session = new EditorSession();
+        session.AddNode("ImageInput");
+        var first = session.SelectedNode!;
+        session.AddNode("ImageInput");
+        var second = session.SelectedNode!;
+        session.AddNode("ImageDisplay");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.ImportImageAsync("unused.png"));
+        var original = first.Parameters.GetRawText();
+        session.SelectedNode = second;
+        await session.ImportImageAsync(Directory.EnumerateFiles(WorkspaceSettings.FindExamples(), "sample.png", SearchOption.AllDirectories).First());
+        Assert.Equal(original, first.Parameters.GetRawText());
+        Assert.Contains("sample.png", second.Parameters.GetRawText());
+    }
+
+    [Fact]
+    public async Task PartialPassIsNotAPublishedProductDecision()
+    {
+        using var session = new EditorSession();
+        session.AddNode("LogicNot");
+        var source = session.SelectedNode!;
+        session.AddNode("ResultDisplay");
+        Assert.True(session.TryConnect(source.Outputs.Single(p => p.Name == "Result"),
+            session.SelectedNode!.Inputs.Single(p => p.Name == "IsOk"), out _));
+        using var workspace = new WorkspaceViewModel(session, Path.Combine(_root, "state"));
+        foreach (var mode in new[] { EditorRunMode.Single, EditorRunMode.ToSelected })
+        {
+            await session.RunAsync(mode);
+            Assert.True(session.IsPartialRun);
+            Assert.Equal("UNKNOWN", workspace.CurrentDecision);
+            Assert.Equal("UNKNOWN", workspace.RunHistory.First().Decision);
+            Assert.Contains("F5", session.StatusMessage);
+        }
+        await session.RunAsync();
+        Assert.False(session.IsPartialRun);
+        Assert.Equal("OK", workspace.CurrentDecision);
     }
 
     [Fact]

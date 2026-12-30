@@ -9,7 +9,7 @@ namespace VisionPlatform.Editor.Wpf.Calibration;
 
 public partial class CalibrationTaskPage
 {
-    private CameraMount Mount => Value<CameraMount>(MountSelection);
+    private CameraMount Mount => MountSelection.SelectedItem is Choice<CameraMount> item ? item.Value : CameraMount.EyeToHand;
     private CameraCalibrationResource? _currentIntrinsicResult;
     private string? _intrinsicSourceKey;
     private string? _wrongIntrinsicFile;
@@ -40,7 +40,7 @@ public partial class CalibrationTaskPage
         if (Busy) return;
         _currentIntrinsicResult = value;
         ApplyIntrinsics(value, reference: null, "CalIntrinsicThisResult");
-        Step(PairTab, true);
+        if (!IsPlane) Step(PairTab, true);
     }
 
     private void ApplyIntrinsics(CameraCalibrationResource value, CalibrationReference? reference, string source)
@@ -59,8 +59,9 @@ public partial class CalibrationTaskPage
         if (geometryChanged)
         {
             _changing = true;
-            try { GeometryConfirmed.IsChecked = false; }
+            try { GeometryConfirmed.IsChecked = false; PlaneFullGeometry.IsChecked = false; }
             finally { _changing = false; }
+            ResetPlaneResult();
             // The raw detected image points survive changes to K/distortion if the image size still matches.
             foreach (var row in _samples.Where(s => s.Observation is null ||
                 s.Observation.Width != value.Width || s.Observation.Height != value.Height))
@@ -128,7 +129,7 @@ public partial class CalibrationTaskPage
         _otherJsonCount = scan.OtherJson.Length;
         if (_external)
         {
-            var p = PickCandidate(scan.RobotPoses, "CalImportPoses");
+            var p = IsPlane && scan.RobotPoses.Length > 1 ? -1 : PickCandidate(scan.RobotPoses, "CalImportPoses");
             if (p >= 0) await ImportPoseDocumentAsync(scan.RobotPoses[p]);
             if (_intrinsics is null)
             {
@@ -142,7 +143,7 @@ public partial class CalibrationTaskPage
         Status("CalDatasetLoaded", scan.Images.Length, scan.OtherJson.Length);
     }
 
-    private int PickCandidate(IReadOnlyList<string> options, string title)
+    private int PickCandidate(IReadOnlyList<string> options, string title, string prompt = "CalChooseCandidate")
     {
         if (options.Count <= 1) return options.Count - 1;
         var list = new ListBox { ItemsSource = options, MaxHeight = 240, Margin = new(0, 6, 0, 8) };
@@ -152,7 +153,7 @@ public partial class CalibrationTaskPage
         buttons.Children.Add(new Button { Content = T("Cancel"), IsCancel = true });
         buttons.Children.Add(accept);
         var panel = new StackPanel { Margin = new(14) };
-        panel.Children.Add(new TextBlock { Text = T("CalChooseCandidate"), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = T(prompt), TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(list);
         panel.Children.Add(buttons);
         var dialog = new Window { Title = T(title), Width = 650, SizeToContent = SizeToContent.Height, Content = panel,
@@ -197,9 +198,9 @@ public partial class CalibrationTaskPage
         var failed = rows.Count(s => s.Detected && s.Observation?.Found != true);
         var ambiguous = rows.Count(s => s.Observation?.Found == true && !s.Confirmed);
         var outOfTolerance = rows.Count(IsOutOfTolerance);
-        DatasetActions.Visibility = Show(_samples.Count > 0 && (_external || failed != 0));
-        var issues = rows.Count(s => s.Detected && s.Observation?.Found != true || _external &&
+        var issues = rows.Count(s => s.ReferenceState != CalibrationReferenceState.Matched || s.Detected && s.Observation?.Found != true || _external &&
             (s.Pair?.BaseFromEnd is null || s.Observation?.Found == true && !s.Confirmed || IsOutOfTolerance(s)));
+        DatasetActions.Visibility = Show(_samples.Count > 0 && (_external || issues != 0));
         AllPhotosLink.Content = issues == 0 ? T("CalDatasetPhotos", _samples.Count) : T("CalDatasetIssueCount", _samples.Count, issues);
         PairedLink.Visibility = Show(_external && paired != 0);
         PairedLink.Content = T("CalDatasetPaired", paired);
@@ -214,6 +215,13 @@ public partial class CalibrationTaskPage
         LegacyFeedbackConfirmed.Visibility = Show(_external && HasUnknownFeedback);
         DatasetWarnings.Text = _external && IsDiagnosticOnly(rows) ? T("CalDiagnosticPoseSource") :
             _otherJsonCount > 0 ? T("CalDatasetOtherJson", _otherJsonCount) : "";
+        var folders = ProblemFolders();
+        RelocateButton.IsEnabled = !Busy && (_samples.Count > 0 || folders.Length > 0);
+        RelocateButton.ToolTip = folders.Length > 0 ? string.Join(Environment.NewLine, folders) : null;
+        var action = folders.Length > 0 ? "CalActionRecoverFile" :
+            _inputIssues.FirstOrDefault(i => i.Code is "intrinsics_reference" or "pose_reference")?.Action;
+        if (action is not null)
+            DatasetWarnings.Text = (T(action) + " " + DatasetWarnings.Text).TrimEnd();
         BoardSuggestion.Visibility = Show(!Busy && _suggestedBoard is not null);
         if (_suggestedBoard is { } candidate)
             BoardSuggestion.Content = T("CalDifferentBoard", BoardColumns.Text, BoardRows.Text, candidate.Columns, candidate.Rows);

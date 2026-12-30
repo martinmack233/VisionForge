@@ -69,7 +69,8 @@ public sealed class CameraSession : IAsyncDisposable
     }
     private static bool SameOptions(CameraOpenOptions a, CameraOpenOptions b)
     {
-        if (a.FolderPath != b.FolderPath || a.FrameRate != b.FrameRate || a.Loop != b.Loop || a.PixelFormat != b.PixelFormat) return false;
+        if (a.FolderPath != b.FolderPath || a.FrameSequenceSha256 != b.FrameSequenceSha256 ||
+            a.FrameRate != b.FrameRate || a.Loop != b.Loop || a.PixelFormat != b.PixelFormat) return false;
         if ((a.Parameters?.Count ?? 0) != (b.Parameters?.Count ?? 0)) return false;
         return a.Parameters is null || a.Parameters.All(p => b.Parameters is not null && b.Parameters.TryGetValue(p.Key, out var other) && p.Value.GetRawText() == other.GetRawText());
     }

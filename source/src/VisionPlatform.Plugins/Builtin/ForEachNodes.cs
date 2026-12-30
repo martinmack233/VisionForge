@@ -45,7 +45,7 @@ public sealed class IterationOutputNode : NodeBase<IterationOutputOptions>
                 throw new InvalidOperationException(ocr.FailureReason ?? "OCR execution resource error.");
             text = ocr.Text; confidence = ocr.Confidence; state = ocr.Success ? BusinessState.Ok : BusinessState.Unrecognized; message = ocr.FailureReason;
         }
-        if (c.TryInput<InspectionDecision>("Decision", out var d)) { state = d.IsOk ? BusinessState.Ok : BusinessState.Ng; message = d.Reason; }
+        if (c.TryInput<InspectionDecision>("Decision", out var d)) { state = d.IsIndeterminate ? BusinessState.Unrecognized : d.IsOk ? BusinessState.Ok : BusinessState.Ng; message = d.Reason; }
         if (c.TryInput<bool>("IsOk", out var ok)) state = ok ? BusinessState.Ok : BusinessState.Ng;
         var result = new ItemComputation(text, number, confidence, state, c.TryInput<RotatedRectRoi>("ROI", out var r) ? r : null, measurement, message);
         return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["Result"] = result }));

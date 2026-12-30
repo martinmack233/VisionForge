@@ -1,16 +1,57 @@
 <UserControl xmlns:loc="clr-namespace:VisionPlatform.Editor.Wpf.Localization" x:Class="VisionPlatform.Editor.Wpf.AI.AiWorkspacePage"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:ai="clr-namespace:VisionPlatform.Editor.Wpf.AI" Background="{DynamicResource StudioBackground}" Foreground="{DynamicResource StudioForeground}">
- <UserControl.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="AiLayoutResources.xaml"/></ResourceDictionary.MergedDictionaries><imaging:ThumbnailFileConverter xmlns:imaging="clr-namespace:VisionPlatform.Editor.Wpf.Imaging" x:Key="AiBitmapPath"/><DataTemplate x:Key="AiLocalizedItemLabel"><TextBlock Text="{loc:UiValue Label,EnglishPath=EnglishLabel}"/></DataTemplate></ResourceDictionary></UserControl.Resources>
+ <UserControl.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="AiLayoutResources.xaml"/></ResourceDictionary.MergedDictionaries><imaging:ThumbnailFileConverter xmlns:imaging="clr-namespace:VisionPlatform.Editor.Wpf.Imaging" x:Key="AiBitmapPath"/><BooleanToVisibilityConverter x:Key="AiVisibility"/><DataTemplate x:Key="AiCodeLabel"><TextBlock Text="{ai:AiText .}"/></DataTemplate><DataTemplate x:Key="AiDatasetLabel"><TextBlock Text="{ai:AiText .,Format=Dataset}"/></DataTemplate><DataTemplate x:Key="AiRunLabel"><TextBlock Text="{ai:AiText .}"/></DataTemplate><DataTemplate x:Key="AiLocalizedItemLabel"><TextBlock Text="{loc:UiValue Label,EnglishPath=EnglishLabel}"/></DataTemplate></ResourceDictionary></UserControl.Resources>
  <ScrollViewer x:Name="AiPageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
  <Grid x:Name="AiPageBody" Margin="16"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <DockPanel x:Name="AiHeader" Margin="0,0,0,10"><StackPanel DockPanel.Dock="Left"><TextBlock Text="{loc:Ui AIWorkspace}" FontSize="26" FontWeight="SemiBold"/><TextBlock Text="{loc:Ui DataAnnotationTilingTrainingTesting}" Foreground="{DynamicResource StudioMutedForeground}" Margin="0,4"/></StackPanel><StackPanel HorizontalAlignment="Right"><TextBlock AutomationProperties.AutomationId="AiConnectionState" Text="{loc:UiValue ConnectionDescription}" FontWeight="SemiBold" HorizontalAlignment="Right"/><WrapPanel Margin="0,5,0,0"><Button x:Name="ConnectWorkspaceButton" Content="{loc:Ui ConnectWorkspace}" Click="Connect_Click" Style="{DynamicResource StudioPrimaryButton}" AutomationProperties.AutomationId="AiConnect"/><Button Content="{loc:Ui Refresh}" Click="Refresh_Click"/><Button Content="{loc:Ui EnvironmentDiagnostics}" Click="Diagnose_Click"/></WrapPanel></StackPanel></DockPanel>
+  <Grid x:Name="AiHeader" Margin="0,0,0,10">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+   <StackPanel Margin="0,0,10,0">
+    <TextBlock Text="{loc:Ui AIWorkspace}" FontSize="24" FontWeight="SemiBold"/>
+    <TextBlock Text="{Binding EnvironmentSummary}" ToolTip="{Binding EnvironmentSummary}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource StudioMutedForeground}" Margin="0,4,0,0" AutomationProperties.AutomationId="AiEnvironmentSummary"/>
+   </StackPanel>
+   <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+    <TextBlock AutomationProperties.AutomationId="AiConnectionState" Text="{loc:UiValue ConnectionDescription}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+    <WrapPanel Margin="0,5,0,0" HorizontalAlignment="Right">
+     <Button x:Name="DiagnoseButton" Content="{Binding DiagnosticAction}" Click="Diagnose_Click" IsEnabled="{Binding ConnectionIdle}" ToolTip="{Binding DiagnosticHint}" AutomationProperties.AutomationId="AiDiagnose"/>
+     <Button Content="{loc:Ui Refresh}" Click="Refresh_Click" IsEnabled="{Binding CanOperate}" Visibility="{Binding IsConnected,Converter={StaticResource AiVisibility}}"/>
+     <Button x:Name="ConnectWorkspaceButton" Content="{Binding ConnectionAction}" IsEnabled="{Binding ConnectionIdle}" Click="Connect_Click" Style="{DynamicResource StudioPrimaryButton}" AutomationProperties.AutomationId="AiConnect"/>
+    </WrapPanel>
+   </StackPanel>
+  </Grid>
   <StackPanel x:Name="AiControls" Grid.Row="1" Margin="0,0,0,10">
-   <Expander Header="{loc:Ui WorkspaceEnvironmentAndDataFolders}" IsExpanded="False">
-    <Border Style="{StaticResource AiPanel}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <StackPanel Margin="0,0,12,0"><TextBlock Text="{loc:Ui ExistingYOLOStudioSourceFolder}" Style="{StaticResource AiLabel}"/><DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChooseYoloRoot_Click"/><TextBox Text="{Binding YoloRoot}" ToolTip="{Binding YoloRoot}" Style="{StaticResource AiField}"/></DockPanel><TextBlock Text="{loc:Ui ExistingPythonEnvironment}" Style="{StaticResource AiLabel}"/><DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChoosePython_Click"/><TextBox Text="{Binding PythonPath}" ToolTip="{Binding PythonPath}" Style="{StaticResource AiField}"/></DockPanel><TextBlock Text="{loc:Ui ServiceEntryPointDiagnostics}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding ServiceScript}" ToolTip="{Binding ServiceScript}" Style="{StaticResource AiField}"/></StackPanel>
-     <StackPanel Grid.Column="1"><TextBlock Text="{loc:Ui AIDataFolderSeparateFrom}" Style="{StaticResource AiLabel}"/><DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChooseDataHome_Click"/><TextBox Text="{Binding DataHome}" ToolTip="{Binding DataHome}" Style="{StaticResource AiField}"/></DockPanel><TextBlock Text="{loc:Ui ImageExchangeFolder}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding TransferRoot}" ToolTip="{Binding TransferRoot}" Style="{StaticResource AiField}"/><TextBlock Text="{loc:Ui ExistingDataStaysInPlace}" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}"/></StackPanel>
-    </Grid></Border>
+   <Expander x:Name="EnvironmentOptions" Header="{loc:Ui AiSetupPaths}" IsExpanded="False" ToolTip="{loc:Ui WorkspaceEnvironmentAndDataFolders}">
+    <Border Style="{StaticResource AiPanel}">
+     <StackPanel>
+      <TextBlock Text="{loc:Ui AiSetupLocked}" Visibility="{Binding IsConnected,Converter={StaticResource AiVisibility}}" Style="{StaticResource AiHint}"/>
+      <Grid x:Name="EnvironmentFields" IsEnabled="{Binding CanEditEnvironment}">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <StackPanel Margin="0,0,12,0">
+        <TextBlock Text="{loc:Ui ExistingYOLOStudioSourceFolder}" Style="{StaticResource AiLabel}"/>
+        <DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChooseYoloRoot_Click"/><TextBox x:Name="YoloSource" Text="{Binding YoloRoot}" ToolTip="{Binding YoloRoot}" Style="{StaticResource AiField}"/></DockPanel>
+        <TextBlock Text="{loc:Ui ExistingPythonEnvironment}" Style="{StaticResource AiLabel}"/>
+        <DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChoosePython_Click"/><TextBox x:Name="PythonInput" Text="{Binding PythonPath}" ToolTip="{Binding PythonPath}" Style="{StaticResource AiField}"/></DockPanel>
+       </StackPanel>
+       <StackPanel Grid.Column="1">
+        <TextBlock Text="{loc:Ui AIDataFolderSeparateFrom}" Style="{StaticResource AiLabel}"/>
+        <DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChooseDataHome_Click"/><TextBox x:Name="DataFolderInput" Text="{Binding DataHome}" ToolTip="{Binding DataHome}" Style="{StaticResource AiField}"/></DockPanel>
+        <TextBlock Text="{loc:Ui AiInitialWeights}" Style="{StaticResource AiLabel}"/>
+        <DockPanel ToolTip="{loc:Ui AiInitialWeightHelp}" IsEnabled="{Binding IsNewTraining}"><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChooseTrainingModel_Click"/><TextBlock Text="{Binding TrainingModelName}" ToolTip="{Binding TrainingModel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DockPanel>
+       </StackPanel>
+      </Grid>
+      <Expander x:Name="EnvironmentAdvanced" Header="{loc:Ui AiSetupServiceInfo}" Margin="0,6,0,0">
+       <StackPanel>
+        <Grid IsEnabled="{Binding CanEditEnvironment}">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <StackPanel Margin="0,0,12,0"><TextBlock Text="{loc:Ui ServiceEntryPointDiagnostics}" Style="{StaticResource AiLabel}"/><TextBox x:Name="ServiceScriptInput" Text="{Binding ServiceScript}" ToolTip="{Binding ServiceScript}" Style="{StaticResource AiField}"/></StackPanel>
+         <StackPanel Grid.Column="1"><TextBlock Text="{loc:Ui ImageExchangeFolder}" Style="{StaticResource AiLabel}"/><TextBox x:Name="TransferInput" Text="{Binding TransferRoot}" ToolTip="{Binding TransferRoot}" Style="{StaticResource AiField}"/></StackPanel>
+        </Grid>
+        <TextBox Text="{Binding Diagnostic,Mode=OneWay}" Visibility="{Binding IsConnected,Converter={StaticResource AiVisibility}}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto"/>
+       </StackPanel>
+      </Expander>
+      <TextBlock Text="{Binding LocalProblem}" Style="{StaticResource AiInlineError}"/>
+     </StackPanel>
+    </Border>
    </Expander>
    <Expander x:Name="StarterGuide" Header="{loc:Ui AIQuickstartFromAnnotationTo}" Margin="0,7,0,0" AutomationProperties.AutomationId="AiStarterGuide">
     <Border Style="{StaticResource AiPanel}">
@@ -30,9 +71,9 @@
      </Grid>
     </Border>
    </Expander>
-   <Border Style="{StaticResource AiPanel}" Margin="0,7,0,0"><WrapPanel><TextBlock Text="{loc:Ui CurrentAIProject}" VerticalAlignment="Center" Margin="0,0,10,0"/><ComboBox Width="220" ItemsSource="{Binding Projects}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedProject,Mode=TwoWay}" AutomationProperties.AutomationId="AiProject"/><TextBox Text="{Binding NewProjectName,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="AiProjectName" Width="170" Margin="10,0,6,0"/><Button Content="{loc:Ui NewAIProject}" Click="CreateProject_Click"/><Button Content="{loc:Ui Rename}" Click="RenameProject_Click"/><Button Content="{loc:Ui DeleteAIProject}" Click="DeleteProject_Click" Foreground="{DynamicResource StudioFailure}"/><Button Content="{loc:Ui LinkInspectionProject}" Click="LinkProject_Click" ToolTip="{loc:Ui LinksTheTwoProjectIDs}"/></WrapPanel></Border>
+   <Border x:Name="ProjectSelector" Style="{StaticResource AiPanel}" Margin="0,7,0,0"><WrapPanel IsEnabled="{Binding CanOperate}"><TextBlock Text="{loc:Ui CurrentAIProject}" VerticalAlignment="Center" Margin="0,0,10,0"/><ComboBox Width="220" ItemsSource="{Binding Projects}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedProject,Mode=TwoWay}" AutomationProperties.AutomationId="AiProject"/><WrapPanel x:Name="ProjectActions"><TextBox Text="{Binding NewProjectName,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="AiProjectName" Width="170" Margin="10,0,6,0"/><CheckBox Content="{loc:Ui AiEmptyTemplate}" IsChecked="{Binding EmptyClassTemplate}" Margin="4,0,8,0" VerticalAlignment="Center"/><Button Content="{loc:Ui NewAIProject}" Click="CreateProject_Click"/><Button Content="{loc:Ui Rename}" Click="RenameProject_Click"/><Button Content="{loc:Ui DeleteAIProject}" Click="DeleteProject_Click" Foreground="{DynamicResource StudioFailure}"/><Button Content="{loc:Ui LinkInspectionProject}" IsEnabled="{Binding HasProject}" Click="LinkProject_Click" ToolTip="{loc:Ui LinksTheTwoProjectIDs}"/></WrapPanel></WrapPanel></Border>
   </StackPanel>
-  <TabControl Grid.Row="2" x:Name="AiTabs" MinHeight="510" Height="550" AutomationProperties.AutomationId="AiWorkspaceTabs">
+  <TabControl Grid.Row="2" x:Name="AiTabs" IsEnabled="{Binding ConnectionIdle}" MinHeight="510" Height="550" AutomationProperties.AutomationId="AiWorkspaceTabs">
    <TabItem Header="{loc:Ui ProjectsAndDatasets}"><Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel><WrapPanel><Button Content="{loc:Ui ImportImages}" Click="ImportFiles_Click" AutomationProperties.AutomationId="AiImportFiles"/><Button Content="{loc:Ui ImportFolder}" Click="ImportFolder_Click"/><CheckBox x:Name="RecursiveImport" Content="{loc:Ui IncludeSubfolders}" VerticalAlignment="Center" Margin="5"/><Button Content="{loc:Ui CancelTask}" Click="CancelTask_Click"/><Button Content="{loc:Ui MarkReviewedNormal}" Click="MarkReviewed_Click"/><Button Content="{loc:Ui MarkUnreviewed}" Click="MarkUnreviewed_Click"/></WrapPanel><WrapPanel Margin="0,6"><TextBox Text="{Binding SearchText,UpdateSourceTrigger=PropertyChanged}" Width="180" AutomationProperties.AutomationId="AiImageSearch" ToolTip="{loc:Ui FilterByFilename}"/><ComboBox ItemsSource="{Binding ReviewFilters}" SelectedItem="{Binding ReviewFilter}" Width="142" Margin="7,0" AutomationProperties.AutomationId="AiReviewFilter"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:UiValue .}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox><Button Content="{loc:Ui Filter}" Click="Filter_Click"/><TextBox Text="{Binding BatchName}" Width="150" ToolTip="{loc:Ui AcquisitionBatch}" Margin="10,0,5,0"/><Button Content="{loc:Ui SetBatchForSelection}" Click="AssignBatch_Click"/><Button Content="{loc:Ui AnnotateSelectedImages}" Click="AnnotateSelected_Click"/><Button Content="{loc:Ui DeleteSelectedRecords}" Click="DeleteImages_Click" Foreground="{DynamicResource StudioFailure}"/></WrapPanel></StackPanel>
     <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="245"/></Grid.ColumnDefinitions>
@@ -45,41 +86,414 @@
     </Grid>
     <WrapPanel Grid.Row="2" Margin="0,8"><Button Content="{loc:Ui PreviousPage}" Click="PreviousPage_Click"/><TextBlock AutomationProperties.AutomationId="AiPageCount" Text="{Binding PageDescription}" VerticalAlignment="Center" Margin="10,0"/><Button Content="{loc:Ui NextPage}" Click="NextPage_Click"/></WrapPanel>
    </Grid></TabItem>
-   <TabItem Header="{loc:Ui ImageAnnotation}"><Grid Margin="10"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="310" MinWidth="260"/></Grid.ColumnDefinitions><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <WrapPanel><Button Content="{loc:Ui SelectMoveResize}" Click="SelectAnnotation_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui DrawRectangle}" Click="DrawAnnotation_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui Fit}" Click="AnnotationFit_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui 11Pixels}" Click="AnnotationOneToOne_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui UndoCtrlZ}" Click="UndoAnnotation_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui Save}" Click="SaveAnnotations_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui ImportYOLOLabels}" Click="ImportLabels_Click"/><Button Content="{loc:Ui ExportYOLOLabels}" Click="ExportLabels_Click"/><Button Content="{loc:Ui SizeStatistics}" Click="Analyze_Click" IsEnabled="{Binding HasAnnotationImage}"/><ComboBox Width="140" ItemsSource="{Binding Classes}" ItemTemplate="{StaticResource AiLocalizedItemLabel}" SelectedItem="{Binding SelectedClass}"/></WrapPanel>
+   <TabItem x:Name="AnnotationTab" Header="{loc:Ui ImageAnnotation}"><Grid Margin="10"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="310" MinWidth="260"/></Grid.ColumnDefinitions><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <WrapPanel><Button Content="{loc:Ui SelectMoveResize}" Click="SelectAnnotation_Click" IsEnabled="{Binding HasAnnotationImage}"/><TextBlock Text="{Binding DrawingClassHint}" Margin="8,0,4,0" VerticalAlignment="Center" FontWeight="SemiBold"/><ComboBox Width="168" ItemsSource="{Binding Classes}" ItemTemplate="{StaticResource AiLocalizedItemLabel}" SelectedItem="{Binding SelectedClass}" AutomationProperties.AutomationId="DrawingClass"/><Button Content="{loc:Ui DrawRectangle}" Click="DrawAnnotation_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui Fit}" Click="AnnotationFit_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui 11Pixels}" Click="AnnotationOneToOne_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui UndoCtrlZ}" Click="UndoAnnotation_Click" IsEnabled="{Binding HasAnnotationImage}"/><WrapPanel x:Name="ReviewEditTools" Visibility="Collapsed"><Button Tag="save" Content="{loc:Ui ReviewSave}" Click="ReviewReturn_Click"/><Button Content="{loc:Ui ReviewSuggest}" Click="ReviewSuggest_Click"/><Button Content="{loc:Ui Cancel}" Click="ReviewReturn_Click"/></WrapPanel><WrapPanel x:Name="NormalAnnotationTools"><Button Content="{loc:Ui Save}" Click="SaveAnnotations_Click" IsEnabled="{Binding HasAnnotationImage}"/><Button Content="{loc:Ui ImportYOLOLabels}" Click="ImportLabels_Click"/><Button Content="{loc:Ui ExportYOLOLabels}" Click="ExportLabels_Click"/><Button Content="{loc:Ui SizeStatistics}" Click="Analyze_Click" IsEnabled="{Binding HasAnnotationImage}"/></WrapPanel></WrapPanel>
     <ai:AiAnnotationCanvas Grid.Row="1" x:Name="AnnotationCanvas" PreviewPath="{Binding PreviewPath}" SourceWidth="{Binding ImageWidth}" SourceHeight="{Binding ImageHeight}" Boxes="{Binding Boxes}" SelectedBox="{Binding SelectedBox,Mode=TwoWay}" Classes="{Binding Classes}" ActiveClass="{Binding SelectedClass}" Margin="0,7" AutomationProperties.AutomationId="AiAnnotationCanvas"/>
     <StackPanel Grid.Row="2"><TextBlock Text="{loc:UiValue AnnotationState}" TextWrapping="Wrap"/><TextBlock x:Name="AnnotationCoordinates" Text="{loc:Ui SourcePixelsADPrevious}" Foreground="{DynamicResource StudioMutedForeground}" FontSize="11"/></StackPanel>
    </Grid><GridSplitter Grid.Column="1" Width="4"/><Border Grid.Column="2" Style="{StaticResource AiPanel}" Padding="0"><ScrollViewer x:Name="AnnotationPropertiesScroll" Style="{StaticResource AiSidebarScroll}"><StackPanel>
-    <StackPanel Style="{StaticResource AiSection}"><TextBlock Text="{loc:Ui CurrentImage}" Style="{StaticResource AiGroupTitle}"/><TextBlock Text="{Binding AnnotationImageDescription}" TextWrapping="Wrap" ToolTip="{Binding SelectedImage.Path}"/><Button Content="{loc:Ui MarkReviewedNormal}" Click="ReviewCurrent_Click" Style="{StaticResource AiSidebarButton}" IsEnabled="{Binding HasAnnotationImage}"/></StackPanel>
+    <StackPanel Style="{StaticResource AiSection}"><TextBlock Text="{loc:Ui CurrentImage}" Style="{StaticResource AiGroupTitle}"/><TextBlock Text="{Binding AnnotationImageDescription}" TextWrapping="Wrap" ToolTip="{Binding SelectedImage.Path}"/><Button x:Name="ReviewNormal" Content="{loc:Ui MarkReviewedNormal}" Click="ReviewCurrent_Click" Style="{StaticResource AiSidebarButton}" IsEnabled="{Binding HasAnnotationImage}"/></StackPanel>
     <StackPanel Style="{StaticResource AiSection}"><TextBlock Text="{loc:Ui Annotations}" Style="{StaticResource AiGroupTitle}"/><TextBlock Text="{loc:UiValue AnnotationSelectionDescription}" Style="{StaticResource AiHint}"/><ListBox x:Name="AnnotationList" ItemsSource="{Binding Boxes}" SelectedItem="{Binding SelectedBox}" IsEnabled="{Binding HasAnnotationImage}" MinHeight="70" MaxHeight="180" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" ToolTip="{Binding Id}" TextTrimming="CharacterEllipsis" Margin="4,5"/></DataTemplate></ListBox.ItemTemplate></ListBox></StackPanel>
     <StackPanel Style="{StaticResource AiSection}"><TextBlock Text="{loc:Ui SelectedAnnotation}" Style="{StaticResource AiGroupTitle}"/><StackPanel IsEnabled="{Binding HasSelectedAnnotation}"><TextBlock Text="{loc:Ui Class}" Style="{StaticResource AiLabel}"/><ComboBox ItemsSource="{Binding Classes}" DisplayMemberPath="Name" SelectedItem="{Binding AnnotationClass}" Margin="0,0,0,8"/>
      <TextBlock Text="{loc:Ui XPx}" Style="{StaticResource AiLabel}"/><TextBox x:Name="AnnotationXInput" Text="{Binding AnnotationDraft.XText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiCoordinateField}"/>
      <TextBlock Text="{loc:Ui YPx}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding AnnotationDraft.YText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiCoordinateField}"/>
      <TextBlock Text="{loc:Ui WidthPx}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding AnnotationDraft.WidthText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiCoordinateField}"/>
      <TextBlock Text="{loc:Ui HeightPx}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding AnnotationDraft.HeightText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiCoordinateField}"/>
-     <TextBlock Text="{Binding AnnotationEditError}" Style="{StaticResource AiInlineError}" AutomationProperties.AutomationId="AnnotationEditError"/>
+     <TextBlock Text="{loc:UiValue AnnotationEditError,Message=True}" Style="{StaticResource AiInlineError}" AutomationProperties.AutomationId="AnnotationEditError"/>
      <Button x:Name="ApplyAnnotationButton" Content="{loc:Ui ApplyCoordinatesClass}" Click="ApplyCoordinates_Click" Style="{StaticResource AiSidebarButton}"/>
      <Button x:Name="DeleteAnnotationButton" Content="{loc:Ui DeleteSelectedAnnotation}" Click="DeleteAnnotation_Click" Style="{StaticResource AiSidebarButton}" Foreground="{DynamicResource StudioFailure}"/>
     </StackPanel></StackPanel><StackPanel Style="{StaticResource AiSection}"><TextBlock Text="{loc:Ui Instructions}" Style="{StaticResource AiGroupTitle}"/><TextBlock Text="{loc:Ui DragABoxToMove}" Style="{StaticResource AiHint}"/></StackPanel>
    </StackPanel></ScrollViewer></Border></Grid></TabItem>
-   <TabItem Header="{loc:Ui LineScanTilingAndPreparation}"><Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Border Grid.ColumnSpan="3" Padding="10" Margin="0,0,0,10" Background="{DynamicResource StudioToolbox}"><DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui UseForTraining}" Click="UseDatasetForTraining_Click" IsEnabled="{Binding CanUsePreparedDataset}" AutomationProperties.AutomationId="UseDatasetForTraining" Margin="10,0,0,0"/><StackPanel><TextBlock Text="{loc:UiValue DataPreparationStatus}" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.AutomationId="DataPreparationStatus"/><TextBlock Text="{Binding PreparedDatasetPath}" TextTrimming="CharacterEllipsis" ToolTip="{Binding PreparedDatasetPath}" FontSize="11" Margin="0,4,0,0"/></StackPanel></DockPanel></Border><ScrollViewer Grid.Row="1" Style="{StaticResource AiSidebarScroll}"><StackPanel>
-    <TextBlock Text="{loc:Ui TilingAndLabelMapping}" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{loc:Ui TileWidthHeight}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="2"><TextBox Text="{Binding TileWidthText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding TileHeightText}" Style="{StaticResource AiField}"/></UniformGrid><TextBlock Text="{loc:Ui OverlapBoundaryHandling}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="2"><TextBox Text="{Binding OverlapText}" Style="{StaticResource AiField}"/><ComboBox ItemsSource="{Binding BoundaryModes}" SelectedItem="{Binding BoundaryMode}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:UiValue .}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox></UniformGrid><TextBlock Text="{loc:Ui PreviewTileIndex1For}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding TileIndexText}"/><Button Content="{loc:Ui PreviewActualTiles}" Click="PreviewSlices_Click" Margin="0,8"/><Button Content="{loc:Ui StartTiling}" Click="StartSlices_Click"/><Separator Margin="0,10"/>
-    <TextBlock Text="{loc:Ui DatasetSplit}" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{loc:Ui SplitByOriginalImageOr}" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}"/><ComboBox ItemsSource="{Binding Groupings}" SelectedItem="{Binding Grouping}" Margin="0,7"/><TextBlock Text="{loc:Ui TrainValidationTestRatiosTotal}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="3"><TextBox Text="{Binding TrainRatioText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding ValidationRatioText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding TestRatioText}" Style="{StaticResource AiField}"/></UniformGrid><CheckBox Content="{loc:Ui GenerateTiledDatasetAfterSplitting}" IsChecked="{Binding DatasetTiled}"/>
-    <TextBlock Text="{loc:Ui 16BitGrayscalePreprocessingSnapshot}" Style="{StaticResource AiLabel}"/><ComboBox ItemsSource="{Binding GrayMappings}" SelectedItem="{Binding GrayMapping}"/><UniformGrid Columns="2" Margin="0,7"><TextBox Text="{Binding GrayLowText}" Style="{StaticResource AiField}" ToolTip="{loc:Ui LowPercentile}"/><TextBox Text="{Binding GrayHighText}" Style="{StaticResource AiField}" ToolTip="{loc:Ui HighPercentile}"/></UniformGrid><TextBlock Text="{loc:Ui FixedMappingMinimumMaximumGamma}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="3"><TextBox Text="{Binding GrayFixedLowText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding GrayFixedHighText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding GammaText}" Style="{StaticResource AiField}"/></UniformGrid><Button Content="{loc:Ui SavePreprocessingSnapshot}" Click="SavePreprocessing_Click"/><TextBlock Text="{loc:Ui OutputParentFolderBlankUses}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding DatasetOutput}" ToolTip="{Binding DatasetOutput}"/><Button Content="{loc:Ui GenerateTrainingDataset}" Click="BuildDataset_Click" Style="{DynamicResource StudioPrimaryButton}" Margin="0,9"/><Button Content="{loc:Ui CancelCurrentTask}" Click="CancelTask_Click"/>
-   </StackPanel></ScrollViewer><Grid Grid.Row="1" Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="180"/></Grid.RowDefinitions><ai:AiAnnotationCanvas x:Name="SliceCanvas" IsReadOnly="True" PreviewPath="{Binding SlicePreviewPath}" SourceWidth="{Binding SliceImageWidth}" SourceHeight="{Binding SliceImageHeight}" Boxes="{Binding SliceBoxes}" Classes="{Binding Classes}"/><GroupBox Grid.Row="1" Header="{loc:Ui ProcessingHistoryAndPreprocessingSnapshots}" Margin="0,8,0,0"><ListBox ItemsSource="{Binding History}" HorizontalContentAlignment="Stretch"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" Margin="4"/></DataTemplate></ListBox.ItemTemplate></ListBox></GroupBox></Grid></Grid></TabItem>
-   <TabItem Header="{loc:Ui ModelTraining}"><Grid Margin="10"><Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><ScrollViewer Style="{StaticResource AiSidebarScroll}"><StackPanel>
-    <TextBlock Text="{loc:Ui TrainingSettings}" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{loc:UiValue TrainingContextError}" Style="{StaticResource AiInlineError}"/><TextBlock Text="{loc:Ui DatasetDataYaml}" Style="{StaticResource AiLabel}"/><ComboBox IsEditable="True" ItemsSource="{Binding DatasetPaths}" x:Name="TrainingDatasetInput" Text="{Binding TrainingDataset,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding TrainingDataset}"/><Button Content="{loc:Ui SelectDataset}" Click="ChooseTrainingDataset_Click" Margin="0,5"/><TextBlock Text="{loc:UiValue TrainingDatasetError}" Style="{StaticResource AiInlineError}"/><TextBlock Text="{loc:Ui LocalInitialWeightsNoAutomatic}" Style="{StaticResource AiLabel}"/><DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChooseTrainingModel_Click"/><TextBox x:Name="TrainingModelInput" Text="{Binding TrainingModel,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding TrainingModel}"/></DockPanel><TextBlock Text="{loc:Ui SelectAnExistingLocalPt}" Style="{StaticResource AiHint}"/><TextBlock Text="{loc:UiValue TrainingModelError}" Style="{StaticResource AiInlineError}" AutomationProperties.AutomationId="TrainingModelError"/><TextBlock Text="{loc:Ui CUDADeviceIndexTrainingService}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding Device}"/><TextBlock Text="{loc:Ui EpochsBatchInputSize}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="3"><TextBox x:Name="TrainingEpochsInput" Text="{Binding EpochsText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiField}"/><TextBox Text="{Binding BatchText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding InputSizeText}" Style="{StaticResource AiField}"/></UniformGrid><TextBlock Text="{loc:Ui OptimizerLearningRate}" Style="{StaticResource AiLabel}"/><ComboBox ItemsSource="{Binding Optimizers}" SelectedItem="{Binding Optimizer}"/><TextBox Text="{Binding LearningRateText}" Margin="0,6"/><CheckBox Content="{loc:Ui MixedPrecisionAMP}" IsChecked="{Binding UseAmp}"/><TextBlock Text="{loc:UiValue TrainingSettingsError}" Style="{StaticResource AiInlineError}"/><WrapPanel Margin="0,10"><Button Content="{loc:Ui StartTraining}" Click="Train_Click" Style="{DynamicResource StudioPrimaryButton}" AutomationProperties.AutomationId="AiTrain"/><Button Content="{loc:Ui StopSafely}" Click="StopTraining_Click"/><Button Content="{loc:Ui ResumeTraining}" Click="ResumeTraining_Click"/></WrapPanel><TextBlock Text="{loc:Ui TrainingContinuesWhileYouSwitch}" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}"/><Button Content="{loc:Ui OpenTrainingOutputFolder}" Click="OpenTrainingOutput_Click" Margin="0,8"/>
-   </StackPanel></ScrollViewer><Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="130"/><RowDefinition Height="1*"/><RowDefinition Height="1*"/></Grid.RowDefinitions><DataGrid ItemsSource="{Binding TrainingHistory}" SelectedItem="{Binding SelectedTask}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="{loc:Ui Task}" Binding="{Binding Id}" Width="*"/><DataGridTextColumn Header="{loc:Ui Status}" Binding="{loc:UiValue Status}" Width="90"/><DataGridTextColumn Header="Epoch" Binding="{Binding Current}" Width="65"/><DataGridTextColumn Header="{loc:Ui Model}" Binding="{loc:UiValue Message}" Width="*"/></DataGrid.Columns></DataGrid><ai:AiTrainingChart Grid.Row="1" Points="{Binding Metrics}" MinHeight="150" Margin="0,8"/><TextBox Grid.Row="2" Text="{Binding LogText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="11" ToolTip="{loc:Ui LatestTrainingLogUpTo}"/></Grid></Grid></TabItem>
+   <TabItem x:Name="PrepareTab" Header="{loc:Ui LineScanTilingAndPreparation}"><Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Border Grid.ColumnSpan="3" Padding="10" Margin="0,0,0,10" Background="{DynamicResource StudioToolbox}"><DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui UseForTraining}" Click="UseDatasetForTraining_Click" IsEnabled="{Binding CanUsePreparedDataset}" AutomationProperties.AutomationId="UseDatasetForTraining" Margin="10,0,0,0"/><StackPanel><TextBlock Text="{loc:UiValue DataPreparationStatus}" ToolTip="{loc:Ui AiPreparationReset}" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.AutomationId="DataPreparationStatus"/><TextBlock Text="{Binding PreparedDatasetPath}" TextTrimming="CharacterEllipsis" ToolTip="{Binding PreparedDatasetPath}" FontSize="11" Margin="0,4,0,0"/></StackPanel></DockPanel></Border><ScrollViewer Grid.Row="1" Style="{StaticResource AiSidebarScroll}"><StackPanel>
+    <DockPanel Margin="0,0,0,6">
+     <Button DockPanel.Dock="Right" Click="ResetSplit_Click" Content="{loc:Ui ResetDefaults}" ToolTip="{loc:Ui AiSplitHelp}"/>
+     <TextBlock Text="{loc:Ui DatasetSplit}" FontSize="16" VerticalAlignment="Center" FontWeight="SemiBold"/>
+    </DockPanel>
+    <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding Grouping}" ToolTip="{loc:Ui SplitByOriginalImageOr}">
+     <ComboBoxItem Tag="batch" Content="{loc:Ui AiByBatch}"/>
+     <ComboBoxItem Tag="image" Content="{loc:Ui AiByImage}"/>
+    </ComboBox>
+    <TextBlock Text="{loc:Ui AiSplitOrder}" Style="{StaticResource AiLabel}" ToolTip="{loc:Ui AiSplitHelp}"/>
+    <ComboBox x:Name="SplitChoices" SelectedIndex="{Binding SplitPreset}" Margin="0,0,0,6" ToolTip="{loc:Ui AiSplitHelp}">
+     <ComboBoxItem Content="{loc:Ui AiSplitNormal}"/>
+     <ComboBoxItem Content="70%   /   20%   /   10%"/>
+     <ComboBoxItem Content="{Binding StarterSplitLabel}"/>
+     <ComboBoxItem Content="{loc:Ui AiSplitCustom}"/>
+    </ComboBox>
+    <StackPanel Visibility="{Binding CustomSplit,Converter={StaticResource AiVisibility}}">
+     <UniformGrid Columns="3">
+      <TextBox Text="{Binding TrainPercent,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiPercent}" ToolTip="{loc:Ui AiTrainPercent}"/>
+      <TextBox Text="{Binding ValidationPercent,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiPercent}" ToolTip="{loc:Ui AiValPercent}"/>
+      <TextBox Text="{Binding TestPercent,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiPercent}" ToolTip="{loc:Ui AiTestPercent}"/>
+     </UniformGrid>
+     <TextBlock Text="{Binding SplitError}" Style="{StaticResource AiInlineError}"/>
+    </StackPanel>
+    <CheckBox Content="{loc:Ui GenerateTiledDatasetAfterSplitting}" IsChecked="{Binding DatasetTiled}" Margin="0,3,0,8"/>
+    <Button x:Name="GenerateDataset" Content="{loc:Ui GenerateTrainingDataset}" Click="BuildDataset_Click" Style="{DynamicResource StudioPrimaryButton}" Margin="0,5,0,9"/>
+    <Button Content="{loc:Ui CancelCurrentTask}" Click="CancelTask_Click" Visibility="{Binding HasRunningTasks,Converter={StaticResource AiVisibility}}" Margin="0,0,0,6"/>
+    <Expander Header="{loc:Ui TilingAndLabelMapping}" Margin="0,0,0,6">
+     <StackPanel>
+      <TextBlock Text="{loc:Ui TileWidthHeight}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="2"><TextBox Text="{Binding TileWidthText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding TileHeightText}" Style="{StaticResource AiField}"/></UniformGrid><TextBlock Text="{loc:Ui OverlapBoundaryHandling}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="2"><TextBox Text="{Binding OverlapText}" Style="{StaticResource AiField}"/><ComboBox ItemsSource="{Binding BoundaryModes}" SelectedItem="{Binding BoundaryMode}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:UiValue .}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox></UniformGrid>
+      <TextBlock Text="{loc:Ui PreviewTileIndex1For}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding TileIndexText}"/><Button Content="{loc:Ui PreviewActualTiles}" Click="PreviewSlices_Click" Margin="0,8"/><Button Content="{loc:Ui StartTiling}" Click="StartSlices_Click"/>
+     </StackPanel>
+    </Expander>
+    <Expander Header="{loc:Ui AiDatasetOptions}"><StackPanel>
+    <TextBlock Text="{loc:Ui 16BitGrayscalePreprocessingSnapshot}" Style="{StaticResource AiLabel}"/><ComboBox ItemTemplate="{StaticResource AiCodeLabel}" ItemsSource="{Binding GrayMappings}" SelectedItem="{Binding GrayMapping}"/><UniformGrid Columns="2" Margin="0,7"><TextBox Text="{Binding GrayLowText}" Style="{StaticResource AiField}" ToolTip="{loc:Ui LowPercentile}"/><TextBox Text="{Binding GrayHighText}" Style="{StaticResource AiField}" ToolTip="{loc:Ui HighPercentile}"/></UniformGrid><TextBlock Text="{loc:Ui FixedMappingMinimumMaximumGamma}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="3"><TextBox Text="{Binding GrayFixedLowText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding GrayFixedHighText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding GammaText}" Style="{StaticResource AiField}"/></UniformGrid><Button Content="{loc:Ui SavePreprocessingSnapshot}" Click="SavePreprocessing_Click"/><TextBlock Text="{loc:Ui OutputParentFolderBlankUses}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding DatasetOutput}" ToolTip="{Binding DatasetOutput}"/>
+    </StackPanel></Expander>
+   </StackPanel></ScrollViewer><Grid Grid.Row="1" Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,8">
+       <Button DockPanel.Dock="Right" Content="{loc:Ui CancelTask}" Click="CancelProjectTask_Click" Visibility="{Binding CanCancelProjectTask,Converter={StaticResource AiVisibility}}"/>
+     <Expander Header="{loc:Ui VersionTitle}" ToolTip="{loc:Ui VersionHint}">
+      <Border Padding="10" CornerRadius="4" Background="{DynamicResource StudioBackground}">
+     <StackPanel>
+      <DockPanel LastChildFill="False">
+       <Button DockPanel.Dock="Right" Content="{loc:Ui VersionPreview}" Click="Version_Click" Style="{DynamicResource StudioPrimaryButton}" Margin="6,0,0,0" AutomationProperties.AutomationId="PreviewDatasetVersion"/>
+       <Button DockPanel.Dock="Right" Content="{loc:Ui ModeIncremental}" Click="QueueIncremental_Click"/>
+       <Button DockPanel.Dock="Right" Content="{loc:Ui VersionQueue}" Click="Queue_Click"/>
+      </DockPanel>
+      <Grid Margin="0,4,0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+       <StackPanel Margin="0,0,10,0"><TextBlock Text="{loc:Ui VersionParent}" Style="{StaticResource AiLabel}"/>
+        <ComboBox ItemsSource="{Binding VersionParents}" SelectedItem="{Binding VersionParent}" DisplayMemberPath="Label" ToolTip="{Binding VersionParent.Label}"/>
+       </StackPanel>
+       <StackPanel Grid.Column="1"><TextBlock Text="{loc:Ui VersionStrategy}" Style="{StaticResource AiLabel}"/>
+        <ComboBox SelectedIndex="{Binding VersionStrategy}" IsEnabled="{Binding IncludeHistory}"><ComboBoxItem Content="{loc:Ui VersionAll}"/><ComboBoxItem Content="{loc:Ui VersionRepresentative}"/></ComboBox>
+       </StackPanel>
+      </Grid>
+      <TextBlock Text="{loc:Ui VersionOnlyNew}" Visibility="{Binding OnlyNew,Converter={StaticResource AiVisibility}}" FontWeight="SemiBold" Foreground="{DynamicResource StudioFailure}"/>
+      <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding VersionState}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+       <Expander Header="{loc:Ui VersionAdvanced}">
+        <WrapPanel><TextBlock Text="{loc:Ui VersionSeed}" VerticalAlignment="Center"/><TextBox Text="{Binding VersionSeed,UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="6,0,14,0"/>
+         <CheckBox Content="{loc:Ui VersionOnlyNew}" IsChecked="{Binding OnlyNew}" VerticalAlignment="Center"/></WrapPanel>
+       </Expander>
+      </DockPanel>
+     </StackPanel>
+      </Border>
+     </Expander>
+    </DockPanel>
+    <ai:AiAnnotationCanvas Grid.Row="1" x:Name="SliceCanvas" IsReadOnly="True" PreviewPath="{Binding SlicePreviewPath}" SourceWidth="{Binding SliceImageWidth}" SourceHeight="{Binding SliceImageHeight}" Boxes="{Binding SliceBoxes}" Classes="{Binding Classes}"/><Expander Grid.Row="2" Header="{loc:Ui ProcessingHistoryAndPreprocessingSnapshots}" MaxHeight="146" Margin="0,8,0,0"><ListBox ItemsSource="{Binding History}" HorizontalContentAlignment="Stretch"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{ai:AiText .,Format=History}" TextTrimming="CharacterEllipsis" ToolTip="{ai:AiText .,Format=History}" Margin="4"/></DataTemplate></ListBox.ItemTemplate></ListBox></Expander></Grid></Grid></TabItem>
+   <TabItem x:Name="TrainTab" Header="{loc:Ui ModelTraining}"><Grid Margin="10"><Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><ScrollViewer Style="{StaticResource AiSidebarScroll}"><StackPanel>
+    <ComboBox SelectedIndex="{Binding TrainingMode}" Margin="0,0,0,6" AutomationProperties.AutomationId="TrainingMode">
+     <ComboBoxItem Content="{loc:Ui ModeNew}"/><ComboBoxItem Content="{loc:Ui ModeIncremental}"/><ComboBoxItem Content="{loc:Ui ResumeTraining}"/>
+    </ComboBox>
+    <StackPanel Visibility="{Binding IsIncremental,Converter={StaticResource AiVisibility}}">
+     <TextBlock Text="{loc:Ui CandidateName}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding CandidateName,UpdateSourceTrigger=PropertyChanged}"/>
+     <Button Click="CandidateSource_Click" Content="{loc:Ui CandidateRead}" Margin="0,5"/>
+     <TextBlock Text="{Binding ParentDescription}" TextWrapping="Wrap" MaxHeight="96" ToolTip="{Binding ParentDescription}"/>
+    </StackPanel>
+    <TextBlock Text="{loc:UiValue TrainingContextError}" Style="{StaticResource AiInlineError}"/>
+    <StackPanel Visibility="{Binding UsesTrainingInputs,Converter={StaticResource AiVisibility}}">
+     <TextBlock Text="{loc:Ui DatasetDataYaml}" Style="{StaticResource AiLabel}"/>
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" ToolTip="{loc:Ui SelectDataset}" Click="ChooseTrainingDataset_Click" Margin="5,0,0,0"/>
+      <ComboBox IsEditable="True" ItemsSource="{Binding DatasetPaths}" x:Name="TrainingDatasetInput" Text="{Binding TrainingDataset,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding TrainingDataset}"/>
+     </DockPanel>
+     <TextBlock Text="{loc:UiValue TrainingDatasetError}" Style="{StaticResource AiInlineError}"/>
+     <TextBlock Text="{loc:Ui AiInitialWeights}" Style="{StaticResource AiLabel}" ToolTip="{loc:Ui AiInitialWeightHelp}"/>
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChooseTrainingModel_Click" ToolTip="{loc:Ui SelectAnExistingLocalPt}" Margin="5,0,0,0"/>
+      <Border Background="{DynamicResource StudioToolbox}" CornerRadius="4" Padding="9,6">
+       <TextBlock Text="{Binding TrainingModelName}" ToolTip="{Binding TrainingModel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      </Border>
+     </DockPanel>
+     <TextBlock Text="{loc:UiValue TrainingModelError}" Style="{StaticResource AiInlineError}" AutomationProperties.AutomationId="TrainingModelError"/>
+     <DockPanel Margin="0,10,0,6">
+      <Button DockPanel.Dock="Right" Click="ResetTraining_Click" Content="{loc:Ui ResetDefaults}" ToolTip="{loc:Ui AiResetTrainingHelp}"/>
+      <TextBlock Text="{Binding TrainingSummary}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource StudioMutedForeground}"/>
+     </DockPanel>
+     <TextBlock Text="{Binding TrainingCoverage}" TextWrapping="Wrap" Margin="0,3,0,6"/>
+     <Expander x:Name="TrainOptions" Header="{loc:Ui TrainingSettings}" Margin="0,3,0,3">
+      <StackPanel>
+       <TextBlock Text="{loc:Ui LocalInitialWeightsNoAutomatic}" Style="{StaticResource AiLabel}" TextWrapping="Wrap"/>
+       <TextBox x:Name="TrainingModelInput" Text="{Binding TrainingModel,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding TrainingModel}"/>
+       <TextBlock Text="{loc:Ui CUDADeviceIndexTrainingService}" Style="{StaticResource AiLabel}" TextWrapping="Wrap"/>
+       <TextBox Text="{Binding Device}"/>
+       <TextBlock Text="{loc:Ui EpochsBatchInputSize}" Style="{StaticResource AiLabel}"/>
+       <UniformGrid Columns="3">
+        <TextBox x:Name="TrainingEpochsInput" Text="{Binding EpochsText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiPercent}"/>
+        <TextBox Text="{Binding BatchText}" Style="{StaticResource AiPercent}"/>
+        <TextBox Text="{Binding InputSizeText}" Style="{StaticResource AiPercent}"/>
+       </UniformGrid>
+       <TextBlock Text="{loc:Ui OptimizerLearningRate}" Style="{StaticResource AiLabel}"/>
+       <ComboBox ItemTemplate="{StaticResource AiCodeLabel}" ItemsSource="{Binding Optimizers}" SelectedItem="{Binding Optimizer}"/>
+       <TextBox Text="{Binding LearningRateText}" Margin="0,6"/>
+       <CheckBox Content="{loc:Ui MixedPrecisionAMP}" IsChecked="{Binding UseAmp}"/>
+      </StackPanel>
+     </Expander>
+     <TextBlock Text="{loc:UiValue TrainingSettingsError}" Style="{StaticResource AiInlineError}"/>
+    </StackPanel>
+    <WrapPanel Margin="0,10">
+     <Button Content="{loc:Ui StartTraining}" Click="Train_Click" Style="{DynamicResource StudioPrimaryButton}" AutomationProperties.AutomationId="AiTrain" ToolTip="{loc:Ui TrainingContinuesWhileYouSwitch}"/>
+     <Button Content="{loc:Ui StopSafely}" Click="StopTraining_Click" Margin="5,0" Visibility="{Binding HasRunningTasks,Converter={StaticResource AiVisibility}}"/>
+     <Button Content="{loc:Ui CancelTask}" Click="CancelProjectTask_Click" Visibility="{Binding CanCancelProjectTask,Converter={StaticResource AiVisibility}}"/>
+    </WrapPanel>
+    <Button Content="{loc:Ui OpenTrainingOutputFolder}" Click="OpenTrainingOutput_Click" Margin="0,4"/>
+   </StackPanel></ScrollViewer><Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="130"/><RowDefinition Height="1*"/><RowDefinition Height="1*"/></Grid.RowDefinitions><DataGrid ItemsSource="{Binding TrainingHistory}" SelectedItem="{Binding SelectedTask}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="{loc:Ui Task}" Binding="{Binding Id}" Width="*"/><DataGridTextColumn Header="{loc:Ui Status}" Binding="{ai:AiText Status}" Width="90"/><DataGridTextColumn Header="{loc:Ui AiLocEpoch}" Binding="{Binding Current}" Width="65"/><DataGridTextColumn Header="{loc:Ui Model}" Binding="{Binding Message}" Width="*"/></DataGrid.Columns></DataGrid><ai:AiTrainingChart Grid.Row="1" Points="{Binding Metrics}" MinHeight="150" Margin="0,8"/><TextBox Grid.Row="2" Text="{Binding LogText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="11" ToolTip="{loc:Ui LatestTrainingLogUpTo}"/></Grid></Grid></TabItem>
    <TabItem Header="{loc:Ui ModelTestingAndEvaluation}"><Grid Margin="10"><Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="9"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><ScrollViewer Style="{StaticResource AiSidebarScroll}"><StackPanel>
-    <TextBlock Text="{loc:Ui TestModel}" FontSize="17" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedTestModel}" ItemTemplate="{StaticResource AiLocalizedItemLabel}" Margin="0,7" ToolTip="{loc:Ui SelectAnExistingTrainedOr}"/><TextBlock Text="{Binding TestModelDescription}" TextWrapping="Wrap" FontSize="11" Margin="0,4"/><DockPanel Margin="0,8"><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChooseTestModel_Click"/><TextBox Text="{Binding TestModelPath,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding TestModelPath}"/></DockPanel><UniformGrid Columns="2"><StackPanel><TextBlock Text="{loc:Ui InferenceBackend}" Style="{StaticResource AiLabel}"/><ComboBox ItemsSource="{Binding TestBackends}" SelectedItem="{Binding TestBackend}"/></StackPanel><StackPanel Margin="8,0,0,0"><TextBlock Text="{loc:Ui DeviceCpuGPUIndex}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding TestDevice}"/></StackPanel></UniformGrid><TextBlock Text="{loc:Ui InputSizeInferenceBatchSize}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="2"><TextBox Text="{Binding TestInputSizeText,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding TestSizeEditable}" Style="{StaticResource AiField}"/><TextBox Text="{Binding TestBatchText,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding TestBatchEditable}" Style="{StaticResource AiField}"/></UniformGrid><Button Content="{loc:Ui CheckModelInputs}" Click="InspectTestInput_Click"/><TextBlock Text="{loc:UiValue TestContractMessage}" TextWrapping="Wrap" Margin="0,6,0,8"/><TextBlock Text="{loc:Ui ConfidenceIoUMergeIoU}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="3"><TextBox Text="{Binding ConfidenceText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding IouText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding MergeIouText}" Style="{StaticResource AiField}"/></UniformGrid><TextBlock Text="{loc:Ui ClassIDsBlankMeansAll}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding ClassIdsText}"/><CheckBox Content="{loc:Ui LineScanTiledInference}" IsChecked="{Binding TestTiled}" Margin="0,8"/><TextBlock Text="{loc:Ui TileSizeAndOverlapCome}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource StudioMutedForeground}"/><TextBlock Text="{loc:Ui ImagesOrFoldersOnePath}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding TestInputsText}" AcceptsReturn="True" Height="85" VerticalScrollBarVisibility="Auto"/><WrapPanel Margin="0,6"><Button Content="{loc:Ui AddImages}" Click="ChooseTestImages_Click"/><Button Content="{loc:Ui AddFolder}" Click="ChooseTestFolder_Click"/><Button Content="{loc:Ui UseProjectImages}" Click="UseProjectImages_Click"/></WrapPanel><WrapPanel><Button Content="{loc:Ui RunDetection}" Click="Infer_Click" Style="{DynamicResource StudioPrimaryButton}"/><Button Content="{loc:Ui Cancel}" Click="CancelTask_Click"/><Button Content="{loc:Ui RefreshResults}" Click="RefreshResults_Click"/></WrapPanel><TextBlock Text="{loc:Ui EvaluationDataset}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding EvaluationDataset}"/><TextBlock Text="{loc:Ui ONNXComparisonModel}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding CompareOnnxPath}"/><WrapPanel Margin="0,7"><Button Content="{loc:Ui EvaluateAgainstLabels}" Click="Evaluate_Click"/><Button Content="{loc:Ui ComparePTAndONNX}" Click="Compare_Click"/></WrapPanel><TextBlock Text="{loc:Ui VisualFlowsUseTheValidated}" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}" FontSize="11"/><WrapPanel Margin="0,8"><Button Content="{loc:Ui ApplyToCurrentYOLONode}" Click="ApplyModel_Click"/><Button Content="{loc:Ui CreateYOLODetectionNode}" Click="CreateYoloNode_Click"/></WrapPanel></StackPanel></ScrollViewer>
+    <TextBlock Text="{loc:Ui TestModel}" FontSize="17" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedTestModel}" ItemTemplate="{StaticResource AiLocalizedItemLabel}" Margin="0,7" ToolTip="{loc:Ui SelectAnExistingTrainedOr}"/><TextBlock Text="{Binding TestModelDescription}" TextWrapping="Wrap" FontSize="11" Margin="0,4"/><DockPanel Margin="0,8"><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="ChooseTestModel_Click"/><TextBox Text="{Binding TestModelPath,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding TestModelPath}"/></DockPanel><UniformGrid Columns="2"><StackPanel><TextBlock Text="{loc:Ui InferenceBackend}" Style="{StaticResource AiLabel}"/><ComboBox ItemTemplate="{StaticResource AiCodeLabel}" ItemsSource="{Binding TestBackends}" SelectedItem="{Binding TestBackend}"/></StackPanel><StackPanel Margin="8,0,0,0"><TextBlock Text="{loc:Ui DeviceCpuGPUIndex}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding TestDevice}"/></StackPanel></UniformGrid><TextBlock Text="{loc:Ui InputSizeInferenceBatchSize}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="2"><TextBox Text="{Binding TestInputSizeText,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding TestSizeEditable}" Style="{StaticResource AiField}"/><TextBox Text="{Binding TestBatchText,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding TestBatchEditable}" Style="{StaticResource AiField}"/></UniformGrid><Button Content="{loc:Ui CheckModelInputs}" Click="InspectTestInput_Click"/><TextBlock Text="{loc:UiValue TestContractMessage}" TextWrapping="Wrap" Margin="0,6,0,8"/><TextBlock Text="{loc:Ui ConfidenceIoUMergeIoU}" Style="{StaticResource AiLabel}"/><UniformGrid Columns="3"><TextBox x:Name="EvaluationConfidence" Text="{Binding ConfidenceText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiField}"/><TextBox Text="{Binding IouText}" Style="{StaticResource AiField}"/><TextBox Text="{Binding MergeIouText}" Style="{StaticResource AiField}"/></UniformGrid><Expander Header="{loc:Ui AiDecisionOptions}" Margin="0,5"><StackPanel>
+    <TextBlock Text="{loc:Ui AiKeepIds}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding ClassIdsText,UpdateSourceTrigger=PropertyChanged}"/>
+    <TextBlock Text="{loc:Ui AiNgIds}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding NgClassesText}"/>
+    <TextBlock Text="{loc:Ui AiNgMinimum}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding NgCountText}"/>
+    <TextBlock Text="{loc:Ui AiMatchThreshold}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding MatchIouText}"/>
+    </StackPanel></Expander><CheckBox Content="{loc:Ui LineScanTiledInference}" IsChecked="{Binding TestTiled}" Margin="0,8"/>
+    <StackPanel Visibility="{Binding TestTiled,Converter={StaticResource AiVisibility}}">
+     <TextBlock Text="{loc:Ui AiTileSettings}" Style="{StaticResource AiHint}"/>
+     <UniformGrid Columns="3">
+      <TextBox Text="{Binding TileWidthText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiField}" AutomationProperties.AutomationId="TestTileWidth"/>
+      <TextBox Text="{Binding TileHeightText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiField}" AutomationProperties.AutomationId="TestTileHeight"/>
+      <TextBox Text="{Binding OverlapText,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AiField}" AutomationProperties.AutomationId="TestTileOverlap"/>
+     </UniformGrid>
+    </StackPanel>
+    <TextBlock Text="{loc:Ui ImagesOrFoldersOnePath}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding TestInputsText,UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="85" VerticalScrollBarVisibility="Auto"/><WrapPanel Margin="0,6"><Button Content="{loc:Ui AddImages}" Click="ChooseTestImages_Click"/><Button Content="{loc:Ui AddFolder}" Click="ChooseTestFolder_Click"/><Button Content="{loc:Ui UseProjectImages}" Click="UseProjectImages_Click"/></WrapPanel><TextBlock Text="{Binding TestImagePlan}" TextWrapping="Wrap" Margin="0,3,0,5"/><WrapPanel><Button Content="{loc:Ui RunDetection}" Click="Infer_Click" Style="{DynamicResource StudioPrimaryButton}"/><Button Content="{loc:Ui Cancel}" Click="CancelTask_Click"/><Button Content="{loc:Ui RefreshResults}" Click="RefreshResults_Click"/></WrapPanel><TextBlock Text="{loc:Ui EvaluationDataset}" Style="{StaticResource AiLabel}"/><DockPanel><Button DockPanel.Dock="Right" Content="{loc:Ui Browse}" Click="EvaluationBrowse_Click"/><TextBox Text="{Binding EvaluationDataset}"/></DockPanel>
+    <ComboBox ItemTemplate="{StaticResource AiCodeLabel}" ItemsSource="{Binding EvaluationSplits}" SelectedItem="{Binding EvaluationSplit}"/>
+    <TextBlock Text="{loc:Ui AiTruthHint}" TextWrapping="Wrap" Margin="0,4"/>
+    <Button Content="{loc:Ui AnalysisTitle}" Click="ShowAnalysis_Click"/>
+    <Button Content="{loc:Ui AiIndustrial}" Click="Evaluate_Click" Style="{DynamicResource StudioPrimaryButton}"/><TextBlock Text="{loc:Ui ONNXComparisonModel}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding CompareOnnxPath}"/><WrapPanel Margin="0,7"><Button Content="{loc:Ui AiOfficial}" Click="Official_Click" IsEnabled="{Binding OfficialAvailable}" ToolTipService.ShowOnDisabled="True" ToolTip="{loc:Ui AiPtRestriction}"/><Button Content="{loc:Ui ComparePTAndONNX}" Click="Compare_Click" IsEnabled="{Binding CompareAvailable}" ToolTipService.ShowOnDisabled="True" ToolTip="{loc:Ui AiPtRestriction}"/></WrapPanel><ComboBox SelectedIndex="{Binding DeploymentBackend}" MinWidth="164" Margin="0,4,6,4"><ComboBoxItem Content="{loc:Ui AiNativeCpu}"/><ComboBoxItem Content="{loc:Ui AiExternalCpu}"/></ComboBox><TextBlock Text="{Binding TestBackendHint}" Style="{StaticResource AiHint}"/>
+    <TextBlock Text="{Binding TestModelWarning}" Foreground="{DynamicResource StudioWarning}" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.AutomationId="TestModelWarning"/>
+    <TextBlock Text="{loc:Ui AiNodeLimits}" TextWrapping="Wrap" Margin="0,4"/><TextBlock Text="{loc:Ui VisualFlowsUseTheValidated}" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}" FontSize="11"/><Button Margin="0,8" Content="{Binding DeploymentAction}" Click="DeployModel_Click" IsEnabled="{Binding CanDeployTestModel}" ToolTipService.ShowOnDisabled="True" ToolTip="{loc:Ui AiDeployLocation}"/></StackPanel></ScrollViewer>
     <Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="180"/></Grid.RowDefinitions><DockPanel><WrapPanel DockPanel.Dock="Top"><TextBlock Text="{loc:Ui DetectionImage}" VerticalAlignment="Center" Margin="0,0,7,0"/><ComboBox ItemsSource="{Binding InferenceImages}" SelectedItem="{Binding SelectedInferenceImage}" DisplayMemberPath="Name" Width="220"/><TextBlock Text="{Binding ResultPageDescription}" VerticalAlignment="Center" Margin="8,0"/><Button Content="{loc:Ui PreviousPage}" Click="PreviousResultPage_Click"/><Button Content="{loc:Ui NextPage}" Click="NextResultPage_Click"/></WrapPanel><ai:AiAnnotationCanvas x:Name="TestCanvas" PreviewPath="{Binding TestPreviewPath}" SourceWidth="{Binding TestImageWidth}" SourceHeight="{Binding TestImageHeight}" Boxes="{Binding DetectionBoxes}" Classes="{Binding DetectionClasses}" IsReadOnly="True"/></DockPanel><TextBlock Grid.Row="1" Text="{loc:UiValue TestSummary}" TextWrapping="Wrap" Margin="0,7"/><DataGrid Grid.Row="2" ItemsSource="{Binding Detections}" SelectedItem="{Binding SelectedDetection}" SelectionChanged="DetectionSelection_Changed" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="{loc:Ui Class}" Binding="{Binding ClassName}" Width="*"/><DataGridTextColumn Header="{loc:Ui Confidence}" Binding="{Binding Confidence,StringFormat=F4}"/><DataGridTextColumn Header="X" Binding="{Binding X,StringFormat=F2}"/><DataGridTextColumn Header="Y" Binding="{Binding Y,StringFormat=F2}"/><DataGridTextColumn Header="{loc:Ui Width}" Binding="{Binding Width,StringFormat=F2}"/><DataGridTextColumn Header="{loc:Ui Height}" Binding="{Binding Height,StringFormat=F2}"/></DataGrid.Columns></DataGrid></Grid>
    </Grid></TabItem>
-   <TabItem Header="{loc:Ui ModelManagementAndDeployment}"><Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><WrapPanel><Button Content="{loc:Ui RefreshModels}" Click="RefreshModels_Click"/><Button Content="{loc:Ui UseForTesting}" Click="UseModelForTest_Click"/><Button Content="{loc:Ui OpenModelLocation}" Click="OpenModelLocation_Click"/><Button Content="{loc:Ui ValidateDeploymentContract}" Click="InspectDeployment_Click"/><Button Content="{loc:Ui ApplyToCurrentYOLONode}" Click="ApplyModel_Click" Style="{DynamicResource StudioPrimaryButton}"/><Button Content="{loc:Ui CreateYOLODetectionNode}" Click="CreateYoloNode_Click"/></WrapPanel>
-    <Grid Grid.Row="1" Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions><DataGrid ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="{loc:Ui Model}" Binding="{Binding Name}" Width="*"/><DataGridTextColumn Header="{loc:Ui Type}" Binding="{loc:UiValue Kind}" Width="80"/><DataGridTextColumn Header="{loc:Ui Availability}" Binding="{loc:UiValue Availability}" Width="85"/><DataGridTextColumn Header="{loc:Ui TrainingSource}" Binding="{Binding RunId}" Width="*"/><DataGridTextColumn Header="{loc:Ui Created}" Binding="{Binding Created}" Width="*"/></DataGrid.Columns></DataGrid><ScrollViewer Grid.Column="2" Style="{StaticResource AiSidebarScroll}"><StackPanel><TextBlock Text="{loc:Ui ModelIdentityAndOrigin}" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{Binding SelectedModel.Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedModel.Path}" Margin="0,8"/><TextBlock Text="{Binding SelectedModel.Sha256,StringFormat=SHA256：{0}}" TextWrapping="Wrap"/><TextBlock Text="{Binding SelectedModel.Metrics}" TextWrapping="Wrap" Margin="0,8"/><TextBlock Text="{loc:Ui ExportPTToONNX}" FontSize="17" FontWeight="SemiBold"/><TextBox Text="{Binding ExportModelPath}" ToolTip="{Binding ExportModelPath}" Margin="0,8"/><TextBlock Text="{loc:Ui ExportFolderValidatedByService}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding ExportDirectory}"/><UniformGrid Columns="2" Margin="0,7"><StackPanel><TextBlock Text="Opset"/><TextBox Text="{Binding ExportOpsetText}"/></StackPanel><StackPanel Margin="8,0,0,0"><CheckBox Content="{loc:Ui DynamicInput}" IsChecked="{Binding ExportDynamic}"/><CheckBox Content="{loc:Ui FP16RequiresEnvironmentSupport}" IsChecked="{Binding ExportHalf}"/></StackPanel></UniformGrid><Button Content="{loc:Ui ExportONNXAndDeploymentJson}" Click="ExportModel_Click"/><TextBlock Text="{loc:Ui TrainingTestingAndFlowModels}" Foreground="{DynamicResource StudioMutedForeground}" TextWrapping="Wrap" Margin="0,10"/><Expander Header="{loc:Ui DeploymentValidationDetails}"><TextBox Text="{Binding DeploymentInfo,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" MaxHeight="260" VerticalScrollBarVisibility="Auto"/></Expander></StackPanel></ScrollViewer></Grid>
-    <Expander Grid.Row="2" Header="{loc:Ui TasksAndDiagnostics}" IsExpanded="False"><Grid><Grid.RowDefinitions><RowDefinition Height="130"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><DataGrid ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTask}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="{loc:Ui Task}" Binding="{Binding Id}" Width="*"/><DataGridTextColumn Header="{loc:Ui Type}" Binding="{loc:UiValue Kind}"/><DataGridTextColumn Header="{loc:Ui Status}" Binding="{loc:UiValue Status}"/><DataGridTextColumn Header="{loc:Ui Progress}" Binding="{loc:UiValue ProgressText,EnglishPath=EnglishProgressText}"/><DataGridTextColumn Header="{loc:Ui Message}" Binding="{loc:UiValue Message}" Width="*"/><DataGridTextColumn Header="{loc:Ui Error}" Binding="{loc:UiValue Error}" Width="*"/></DataGrid.Columns></DataGrid><TextBox Grid.Row="1" Text="{Binding Diagnostic,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" MaxHeight="120" VerticalScrollBarVisibility="Auto"/></Grid></Expander>
+   <TabItem Header="{loc:Ui ModelManagementAndDeployment}" Selector.Selected="Management_Selected"><Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel>
+     <WrapPanel>
+      <Button Content="{loc:Ui RefreshModels}" Click="RefreshModels_Click" IsEnabled="{Binding HasProject}"/>
+      <Button x:Name="UseModelForTest" Content="{loc:Ui UseForTesting}" Click="UseModelForTest_Click" IsEnabled="{Binding CanTestSelectedModel}"/>
+      <ComboBox x:Name="ModelBackendChoice" SelectedIndex="{Binding DeploymentBackend}" MinWidth="164" Margin="0,4,6,4"><ComboBoxItem Content="{loc:Ui AiNativeCpu}"/><ComboBoxItem Content="{loc:Ui AiExternalCpu}"/></ComboBox><Button x:Name="DeployModel" Content="{Binding DeploymentAction}" Click="DeployModel_Click" IsEnabled="{Binding CanDeploySelection}" Style="{DynamicResource StudioPrimaryButton}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding DeploymentHint}"/>
+      <Button x:Name="DeploymentTools" Content="{loc:Ui AiDeployMore}" Click="AnalysisMenu_Click">
+       <Button.ContextMenu>
+        <ContextMenu DataContext="{Binding PlacementTarget.DataContext,RelativeSource={RelativeSource Self}}">
+         <MenuItem Header="{loc:Ui CandidateFromModel}" Click="ModelIncremental_Click" IsEnabled="{Binding CanIncremental}"/>
+         <MenuItem Header="{loc:Ui OpenModelLocation}" Click="OpenModelLocation_Click" IsEnabled="{Binding CanPickModel}"/>
+         <MenuItem Header="{loc:Ui ValidateDeploymentContract}" Click="InspectDeployment_Click" IsEnabled="{Binding CanInspectModel}"/>
+         <Separator/>
+         <MenuItem Header="{loc:Ui RollbackNode}" Click="Restore_Click" IsEnabled="{Binding CanRollbackNode}"/>
+        </ContextMenu>
+       </Button.ContextMenu>
+      </Button>
+     </WrapPanel>
+     <TextBlock Text="{Binding DeploymentHint}" Style="{StaticResource AiHint}"/><TextBlock Text="{Binding ModelBackendHint}" Style="{StaticResource AiHint}"/>
+     <TextBlock Text="{Binding ModelWarning}" Foreground="{DynamicResource StudioWarning}" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.AutomationId="ModelWarning"/>
+    </StackPanel>
+    <TabControl Grid.Row="1" Margin="0,6"><TabItem Header="{loc:Ui ModelIdentityAndOrigin}"><Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions><DataGrid ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="{loc:Ui Model}" Binding="{Binding Name}" Width="*"/><DataGridTextColumn Header="{loc:Ui Type}" Binding="{loc:UiValue Kind}" Width="80"/><DataGridTextColumn Header="{loc:Ui Availability}" Binding="{loc:UiValue Availability}" Width="85"/><DataGridTextColumn Header="{loc:Ui TrainingSource}" Binding="{Binding RunId}" Width="*"/><DataGridTextColumn Header="{loc:Ui Created}" Binding="{Binding Created}" Width="*"/></DataGrid.Columns></DataGrid><ScrollViewer Grid.Column="2" Style="{StaticResource AiSidebarScroll}"><StackPanel><TextBlock Text="{loc:Ui ModelIdentityAndOrigin}" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{Binding SelectedModel.Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedModel.Path}" Margin="0,8"/><TextBlock Text="{Binding SelectedModel.Sha256,StringFormat=SHA256：{0}}" TextWrapping="Wrap"/><TextBlock Text="{Binding ModelEvidence}" TextWrapping="Wrap" Margin="0,8"/><TextBlock Text="{Binding SelectedModel.Metrics}" TextWrapping="Wrap" Margin="0,8"/><Expander Header="{loc:Ui ExportPTToONNX}" Margin="0,6"><StackPanel><TextBox Text="{Binding ExportModelPath}" ToolTip="{Binding ExportModelPath}" Margin="0,8"/><TextBlock Text="{loc:Ui ExportFolderValidatedByService}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding ExportDirectory}"/><UniformGrid Columns="2" Margin="0,7"><StackPanel><TextBlock Text="{loc:Ui AiLocOpset}"/><TextBox Text="{Binding ExportOpsetText}"/></StackPanel><StackPanel Margin="8,0,0,0"><CheckBox Content="{loc:Ui DynamicInput}" IsChecked="{Binding ExportDynamic}"/><CheckBox Content="{loc:Ui FP16RequiresEnvironmentSupport}" IsChecked="{Binding ExportHalf}"/></StackPanel></UniformGrid><Button Content="{loc:Ui ExportONNXAndDeploymentJson}" Click="ExportModel_Click"/></StackPanel></Expander><Expander x:Name="DeploymentValidation" Header="{loc:Ui DeploymentValidationDetails}"><TextBox Text="{Binding DeploymentInfo,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" MaxHeight="260" VerticalScrollBarVisibility="Auto"/></Expander></StackPanel></ScrollViewer></Grid>
+    </TabItem>
+    <TabItem Header="{loc:Ui StudyCompare}">
+     <Grid Margin="8"><Grid.ColumnDefinitions><ColumnDefinition Width="335"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <ScrollViewer Style="{StaticResource AiSidebarScroll}"><StackPanel Margin="0,0,10,0">
+       <TextBlock Text="{Binding NodeLabel}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+       <TextBlock Text="{loc:Ui AiStudyGuide}" Style="{StaticResource AiHint}"/>
+       <TextBlock Text="{Binding SelectedModel.Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedModel.Path}"/>
+       <TextBlock Text="{loc:Ui StudyDataset}" Style="{StaticResource AiLabel}"/>
+       <DockPanel><Button DockPanel.Dock="Right" Click="EvaluationBrowse_Click" Content="{loc:Ui Browse}"/><TextBox Text="{Binding EvaluationDataset,UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
+       <CheckBox Content="{loc:Ui StudyProfiles}" IsChecked="{Binding CompareProfiles}" Margin="0,6"/>
+       <Button Content="{loc:Ui StudyLive}" Style="{DynamicResource StudioPrimaryButton}" Click="StudyLive_Click"/>
+       <Button Content="{loc:Ui CancelTask}" Click="CancelProjectTask_Click" Visibility="{Binding CanCancelProjectTask,Converter={StaticResource AiVisibility}}"/>
+       <Expander Header="{loc:Ui StudyConditions}" Margin="0,6"><StackPanel>
+        <TextBlock Text="{loc:Ui StudyLimits}" TextWrapping="Wrap"/>
+        <UniformGrid Columns="2"><TextBox Text="{Binding CompareMiss}"/><TextBox Text="{Binding CompareOverkill}"/></UniformGrid>
+        <TextBlock Text="{loc:Ui StudyCritical}"/><TextBox Text="{Binding CriticalIds}"/>
+       </StackPanel></Expander>
+       <TextBlock Text="{loc:Ui StudyArchive}" Style="{StaticResource AiLabel}"/>
+       <TextBlock Text="{loc:Ui AiStudyPair}" Style="{StaticResource AiHint}"/>
+       <ComboBox ItemsSource="{Binding StudyRuns}" SelectedItem="{Binding BaselineRun}" ItemTemplate="{StaticResource AiRunLabel}" ToolTip="{ai:AiText BaselineRun}"/>
+       <ComboBox ItemsSource="{Binding StudyRuns}" SelectedItem="{Binding CandidateRun}" ItemTemplate="{StaticResource AiRunLabel}" ToolTip="{ai:AiText CandidateRun}" Margin="0,5"/>
+       <WrapPanel><Button Content="{loc:Ui Refresh}" Click="StudyRefresh_Click"/><Button Content="{loc:Ui StudyCompare}" Click="StudyCompare_Click"/></WrapPanel>
+      </StackPanel></ScrollViewer>
+      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"><TextBlock Text="{Binding CompareSummary}" TextWrapping="Wrap" Margin="10,2" LineHeight="22"/></ScrollViewer>
+      <DockPanel Grid.Column="2"><ComboBox DockPanel.Dock="Top" SelectedIndex="{Binding OutcomeGroup}">
+       <ComboBoxItem Content="{loc:Ui Analysis_all}"/><ComboBoxItem Content="{loc:Ui Study_fixed}"/><ComboBoxItem Content="{loc:Ui Study_added}"/>
+       <ComboBoxItem Content="{loc:Ui Study_both_wrong}"/><ComboBoxItem Content="{loc:Ui Study_correct}"/><ComboBoxItem Content="{loc:Ui Study_incomplete}"/>
+      </ComboBox><Button DockPanel.Dock="Bottom" Content="{loc:Ui StudyOpen}" Click="StudyOpen_Click"/>
+       <ListBox x:Name="StudyList" ItemsSource="{Binding VisibleChanges}" DisplayMemberPath="Label" MouseDoubleClick="StudyOpen_Click"/></DockPanel>
+     </Grid>
+    </TabItem></TabControl>
+    <Expander Grid.Row="2" Header="{loc:Ui TasksAndDiagnostics}" IsExpanded="False"><Grid><Grid.RowDefinitions><RowDefinition Height="130"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><DataGrid ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTask}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"><DataGrid.Columns><DataGridTextColumn Header="{loc:Ui Task}" Binding="{Binding Id}" Width="*"/><DataGridTextColumn Header="{loc:Ui Type}" Binding="{ai:AiText Kind}"/><DataGridTextColumn Header="{loc:Ui Status}" Binding="{ai:AiText Status}"/><DataGridTextColumn Header="{loc:Ui Progress}" Binding="{ai:AiText .}"/><DataGridTextColumn Header="{loc:Ui Message}" Binding="{loc:UiValue Message,Message=True}" Width="*"/><DataGridTextColumn Header="{loc:Ui Error}" Binding="{loc:UiValue Error,Message=True}" Width="*"/></DataGrid.Columns></DataGrid><TextBox Grid.Row="1" Text="{Binding Diagnostic,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" MaxHeight="120" VerticalScrollBarVisibility="Auto"/></Grid></Expander>
    </Grid></TabItem>
+   <TabItem x:Name="AnalysisTab" Header="{loc:Ui AnalysisTitle}" Selector.Selected="AnalysisTab_Selected" PreviewKeyDown="Analysis_KeyDown">
+     <Grid Margin="10" x:Name="AnalysisLayout">
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+       <RowDefinition/><RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <DockPanel>
+       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button Content="{loc:Ui CancelTask}" Click="CancelProjectTask_Click" Visibility="{Binding CanCancelProjectTask,Converter={StaticResource AiVisibility}}"/>
+        <Button Visibility="{Binding HasProject,Converter={StaticResource AiVisibility}}" Content="{loc:Ui Refresh}" Click="RefreshAnalysis_Click" IsEnabled="{Binding HasProject}" Margin="6,0"/>
+        <Button Content="{loc:Ui InspectTitle}" Click="Inspection_Click" ToolTip="{loc:Ui AiInspectionHelp}"/>
+        <Button Visibility="{Binding HasProject,Converter={StaticResource AiVisibility}}" x:Name="AnalysisTools" Content="{loc:Ui AiMoreTools}" Click="AnalysisMenu_Click" Margin="6,0,0,0">
+         <Button.ContextMenu>
+          <ContextMenu>
+           <MenuItem Header="{loc:Ui InspectGlare}" Tag="glare" Click="OpenExample_Click"/>
+           <MenuItem Header="{loc:Ui InspectScratch}" Tag="scratch" Click="OpenExample_Click"/>
+           <Separator/>
+           <MenuItem Header="{loc:Ui ReviewField}" ToolTip="{loc:Ui ReviewFieldHelp}" Click="Field_Click" IsEnabled="{Binding HasProject}"/>
+           <MenuItem Header="{loc:Ui ReviewCsv}" ToolTip="{loc:Ui ReviewCsvHelp}" Click="ReviewCsv_Click" IsEnabled="{Binding HasAnalysis}"/>
+           <Separator/>
+           <MenuItem Header="{loc:Ui ReviewAgain}" Click="Reanalyze_Click" IsEnabled="{Binding HasAnalysis}"/>
+           <MenuItem Header="{loc:Ui SweepTitle}" Click="Threshold_Click" IsEnabled="{Binding HasProject}"/>
+           <MenuItem Header="{loc:Ui ReportExcel}" Click="Report_Click" IsEnabled="{Binding HasAnalysis}"/>
+          </ContextMenu>
+         </Button.ContextMenu>
+        </Button>
+       </StackPanel>
+       <ComboBox Width="168" Margin="0,0,12,0" ToolTip="{loc:Ui CurrentAIProject}" ItemsSource="{Binding Projects}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedProject,Mode=TwoWay}" Visibility="{Binding HasProject,Converter={StaticResource AiVisibility}}"/>
+       <TextBlock Visibility="{Binding HasProject,Converter={StaticResource AiVisibility}}" Text="{loc:Ui AiRecord}" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold"/>
+       <ComboBox Visibility="{Binding HasProject,Converter={StaticResource AiVisibility}}" x:Name="AnalysisRunPicker" ItemsSource="{Binding AnalysisRuns}" SelectedItem="{Binding SelectedAnalysisRun}" ToolTip="{ai:AiText SelectedAnalysisRun}" IsEnabled="{Binding HasProject}">
+        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{ai:AiText .,Format=Short}" ToolTip="{ai:AiText .}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+       </ComboBox>
+      </DockPanel>
+      <Expander Grid.Row="1" Header="{loc:Ui AiAnalysisFilters}" x:Name="AnalysisFilters" Visibility="{Binding HasProject,Converter={StaticResource AiVisibility}}" Margin="0,5,0,3" IsEnabled="{Binding HasProject}">
+       <Grid Margin="0,4,0,7">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel Margin="0,0,6,0"><TextBlock Text="{loc:Ui Model}" Style="{StaticResource AiLabel}"/><ComboBox ItemsSource="{Binding AnalysisModels}" SelectedItem="{Binding AnalysisModel}" ToolTip="{Binding AnalysisModel}"/></StackPanel>
+        <StackPanel Grid.Column="1" Margin="0,0,6,0"><TextBlock Text="{loc:Ui AnalysisDataset}" Style="{StaticResource AiLabel}"/><ComboBox ItemTemplate="{StaticResource AiDatasetLabel}" ItemsSource="{Binding AnalysisDatasets}" SelectedItem="{Binding AnalysisDataset}" ToolTip="{ai:AiText AnalysisDataset,Format=Dataset}"/></StackPanel>
+        <StackPanel Grid.Column="2" Margin="0,0,6,0"><TextBlock Text="{loc:Ui Class}" Style="{StaticResource AiLabel}"/><ComboBox ItemsSource="{Binding AnalysisClasses}" SelectedItem="{Binding AnalysisClass}"/></StackPanel>
+        <StackPanel Grid.Column="3" Margin="0,0,6,0"><TextBlock Text="{loc:Ui AnalysisBatch}" Style="{StaticResource AiLabel}"/><ComboBox ItemsSource="{Binding AnalysisBatches}" SelectedItem="{Binding AnalysisBatch}"/></StackPanel>
+        <StackPanel Grid.Column="4"><TextBlock Text="{loc:Ui Filter}" Style="{StaticResource AiLabel}"/>
+         <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding AnalysisFilterKey,Mode=TwoWay}">
+          <ComboBoxItem Tag="all" Content="{loc:Ui Analysis_all}"/>
+          <ComboBoxItem Tag="miss" Content="{loc:Ui Analysis_miss}"/>
+          <ComboBoxItem Tag="overkill" Content="{loc:Ui Analysis_overkill}"/>
+          <ComboBoxItem Tag="pending" Content="{loc:Ui Analysis_pending}"/>
+          <ComboBoxItem Tag="failed" Content="{loc:Ui Analysis_failed}"/>
+          <ComboBoxItem Tag="valid" Content="{loc:Ui Analysis_valid}"/>
+          <ComboBoxItem Tag="correct_ok" Content="{loc:Ui Analysis_correct_ok}"/>
+          <ComboBoxItem Tag="correct_ng" Content="{loc:Ui Analysis_correct_ng}"/>
+          <ComboBoxItem Tag="tp" Content="{loc:Ui Analysis_tp}"/>
+          <ComboBoxItem Tag="fp" Content="{loc:Ui Analysis_fp}"/>
+          <ComboBoxItem Tag="fn" Content="{loc:Ui Analysis_fn}"/>
+         </ComboBox>
+        </StackPanel>
+        <DockPanel Grid.Row="1" Grid.ColumnSpan="5" Margin="0,6,0,0">
+         <Button DockPanel.Dock="Right" Content="{loc:Ui ResetDefaults}" Click="ResetAnalysis_Click"/>
+         <CheckBox Content="{loc:Ui AnalysisObjects}" IsChecked="{Binding ObjectLevel}" VerticalAlignment="Center"/>
+        </DockPanel>
+       </Grid>
+      </Expander>
+      <ListBox Grid.Row="2" x:Name="AnalysisOutcomes" SelectedValuePath="Tag" SelectedValue="{Binding AnalysisFilterKey,Mode=TwoWay}"
+               ItemContainerStyle="{StaticResource AiOutcome}" Visibility="{Binding HasAnalysis,Converter={StaticResource AiVisibility}}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+               Padding="3" BorderThickness="0" Background="{DynamicResource StudioBackground}" Margin="0,0,0,7">
+       <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+       <ListBoxItem Tag="all" ToolTip="{loc:Ui ReviewSampling}"><TextBlock><Run Text="{loc:Ui Analysis_all}"/>   <Run FontWeight="Bold" Text="{Binding AnalysisTotal,Mode=OneWay}"/></TextBlock></ListBoxItem>
+       <ListBoxItem Tag="miss" ToolTip="{loc:Ui AiMissHelp}"><TextBlock><Run Text="{loc:Ui Analysis_miss}"/>   <Run FontWeight="Bold" Text="{Binding MissCount,Mode=OneWay}"/></TextBlock></ListBoxItem>
+       <ListBoxItem Tag="overkill" ToolTip="{loc:Ui AiOverkillHelp}"><TextBlock><Run Text="{loc:Ui Analysis_overkill}"/>   <Run FontWeight="Bold" Text="{Binding OverkillCount,Mode=OneWay}"/></TextBlock></ListBoxItem>
+       <ListBoxItem Tag="pending" ToolTip="{loc:Ui AnalysisUnverified}"><TextBlock><Run Text="{loc:Ui Analysis_pending}"/>   <Run FontWeight="Bold" Text="{Binding AnalysisPending,Mode=OneWay}"/></TextBlock></ListBoxItem>
+       <ListBoxItem Tag="failed" ToolTip="{loc:Ui AiFailureHelp}"><TextBlock><Run Text="{loc:Ui Analysis_failed}"/>   <Run FontWeight="Bold" Text="{Binding AnalysisFailed,Mode=OneWay}"/></TextBlock></ListBoxItem>
+      </ListBox>
+      <Border Grid.Row="3" Margin="0,6,0,0" Style="{StaticResource AiPanel}" Visibility="{Binding AnalysisIsEmpty,Converter={StaticResource AiVisibility}}">
+       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="510">
+        <TextBlock Text="{Binding AnalysisPrompt}" FontWeight="SemiBold" FontSize="16" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,12"/>
+        <WrapPanel HorizontalAlignment="Center" Visibility="{Binding HasProject,Converter={StaticResource AiVisibility}}">
+         <Button Content="{loc:Ui AiTestFirst}" Click="GoToTest_Click" Style="{DynamicResource StudioPrimaryButton}" Margin="0,0,8,0"/>
+         <Button Content="{loc:Ui ReviewField}" ToolTip="{loc:Ui ReviewFieldHelp}" Click="Field_Click"/>
+        </WrapPanel>
+        <TextBlock Text="{loc:Ui AiPracticeOffline}" TextAlignment="Center" Style="{StaticResource AiHint}" Margin="0,16,0,8"/>
+        <UniformGrid Columns="2">
+         <Button x:Name="PracticeGlare" Tag="glare" Click="OpenExample_Click" Margin="3" Padding="15,12"
+                 ToolTip="{loc:Ui AiOverkillHelp}" AutomationProperties.Name="{loc:Ui InspectGlare}">
+          <StackPanel><Image Source="{x:Static ai:InspectionWindow.GlarePreview}" Width="196" Margin="0,0,0,9" Stretch="Uniform"/>
+           <TextBlock FontSize="16" FontWeight="SemiBold" Text="{loc:Ui InspectGlare}"/>
+           <TextBlock Margin="0,4,0,0" Text="{loc:Ui AiGlareVerdict}"/></StackPanel>
+         </Button>
+         <Button x:Name="PracticeScratch" Tag="scratch" Click="OpenExample_Click" Margin="3" Padding="15,12"
+                 ToolTip="{loc:Ui AiMissHelp}" AutomationProperties.Name="{loc:Ui InspectScratch}">
+          <StackPanel><Image Source="{x:Static ai:InspectionWindow.ScratchPreview}" Width="196" Margin="0,0,0,9" Stretch="Uniform"/>
+           <TextBlock FontSize="16" FontWeight="SemiBold" Text="{loc:Ui InspectScratch}"/>
+           <TextBlock Margin="0,4,0,0" Text="{loc:Ui AiScratchVerdict}"/></StackPanel>
+         </Button>
+        </UniformGrid>
+       </StackPanel>
+      </Border>
+      <Grid Grid.Row="3" Visibility="{Binding HasAnalysis,Converter={StaticResource AiVisibility}}">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="258"/></Grid.ColumnDefinitions>
+       <Grid>
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <ai:AiAnnotationCanvas x:Name="AnalysisCanvas" IsReadOnly="True" ClipToBounds="True" SourceWidth="{Binding AnalysisWidth}" SourceHeight="{Binding AnalysisHeight}" Boxes="{Binding AnalysisBoxes}" Classes="{Binding AnalysisColors}"/>
+        <Border Visibility="{Binding NoAnalysisMatch,Converter={StaticResource AiVisibility}}" Background="{DynamicResource StudioBackground}">
+         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+          <TextBlock Text="{loc:Ui AnalysisNoMatch}" Margin="0,0,0,8"/>
+          <Button Content="{loc:Ui ResetDefaults}" Click="ResetAnalysis_Click"/>
+         </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="1" Margin="0,6,0,0">
+         <TextBlock DockPanel.Dock="Right" Text="{Binding AnalysisCount}" VerticalAlignment="Center" Margin="4,0"/>
+         <WrapPanel>
+          <Button Content="{loc:Ui AnalysisPrevious}" Click="PreviousAnalysis_Click"/>
+          <Button Content="{loc:Ui AnalysisNext}" Click="NextAnalysis_Click" Margin="4,0"/>
+          <Button Content="{loc:Ui AnalysisLocate}" Click="LocateAnalysis_Click" ToolTip="{loc:Ui AnalysisLegend}"/>
+          <Button Content="{loc:Ui Fit}" Click="FitAnalysis_Click" Margin="4,0" ToolTip="{loc:Ui InspectHintZoom}"/>
+          <CheckBox Content="{loc:Ui AnalysisTruth}" IsChecked="{Binding ShowTruth}" ToolTip="{loc:Ui AnalysisLegend}" VerticalAlignment="Center" Margin="5,3"/>
+          <CheckBox Content="{loc:Ui AnalysisPred}" IsChecked="{Binding ShowPrediction}" ToolTip="{loc:Ui AnalysisLegend}" VerticalAlignment="Center" Margin="5,3"/>
+         </WrapPanel>
+        </DockPanel>
+       </Grid>
+       <Border Grid.Column="1" Margin="10,0,0,0" Style="{StaticResource AiPanel}" Padding="10">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+         <StackPanel>
+          <DockPanel ToolTip="{Binding AnalysisInfo}">
+           <TextBlock DockPanel.Dock="Right" Text="{Binding AnalysisFilter}" Foreground="{DynamicResource StudioMutedForeground}"/>
+           <TextBlock Text="{Binding AnalysisUnit}" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}"/>
+          </DockPanel>
+          <TextBlock Text="{Binding AnalysisVerdict}" FontSize="18" FontWeight="SemiBold" Margin="0,7,0,2" ToolTip="{Binding AnalysisEvidence}"/>
+          <TextBlock Text="{Binding AnalysisDecision}" ToolTip="{Binding AnalysisEvidence}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+          <TextBlock Text="{Binding AnalysisWarning}" Style="{StaticResource AiInlineError}"/>
+          <StackPanel Visibility="{Binding ReviewReady,Converter={StaticResource AiVisibility}}">
+           <TextBlock Text="{Binding ReviewStatus}" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}" Margin="0,3,0,6" ToolTip="{loc:Ui ReviewSampling}"/>
+           <UniformGrid Columns="2">
+            <Button x:Name="ReviewAsOk" Tag="OK" ToolTip="{loc:Ui AiOkKey}" Click="ReviewAction_Click" Content="{Binding ReviewOkLabel}" Padding="3,7" MinWidth="0" Margin="2,3"/>
+            <Button x:Name="ReviewAsNg" Tag="NG" ToolTip="{loc:Ui AiNgKey}" Click="ReviewAction_Click" Content="{Binding ReviewNgLabel}" Padding="3,7" MinWidth="0" Margin="2,3"/>
+           </UniformGrid>
+           <Button Tag="edit" ToolTip="Ctrl+E" Click="ReviewAction_Click" Content="{loc:Ui ReviewEdit}" Padding="4,6" Margin="2,3"/>
+           <Button Tag="queue" x:Name="QueueReview" ToolTip="{Binding ReviewQueueHint}" ToolTipService.ShowOnDisabled="True"
+                   IsEnabled="{Binding CanQueueReview}" Click="ReviewAction_Click" Content="{loc:Ui AiImproveSample}"
+                   Style="{DynamicResource StudioPrimaryButton}" Padding="4,6" Margin="2,3"/>
+           <DockPanel Margin="0,5,0,7">
+            <Button DockPanel.Dock="Right" Tag="undo" ToolTip="Ctrl+Z" Click="ReviewAction_Click" Content="{loc:Ui ReviewUndo}" Margin="5,0,0,0"/>
+            <TextBlock Text="{loc:Ui ReviewReason}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox Padding="5,4" Text="{Binding ReviewReason,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ReviewReason}"/>
+           </DockPanel>
+           <Expander Header="{loc:Ui AiMoreReview}" ToolTip="{loc:Ui ReviewAdvanced}">
+            <StackPanel>
+             <UniformGrid Columns="2">
+              <Button Tag="defer" Click="ReviewAction_Click" Content="{loc:Ui Review_defer}" Padding="4,6" MinWidth="0" Margin="2,3"/>
+              <Button Tag="ignore" Click="ReviewAction_Click" Content="{loc:Ui Review_ignore}" Padding="4,6" MinWidth="0" Margin="2,3"/>
+             </UniformGrid>
+             <TextBlock Text="{loc:Ui AnalysisBatch}" Style="{StaticResource AiLabel}"/><TextBox Text="{Binding ReviewBatch,UpdateSourceTrigger=PropertyChanged}"/>
+             <TextBlock Text="{loc:Ui ReviewPart}" Style="{StaticResource AiLabel}" TextWrapping="Wrap"/><TextBox Text="{Binding ReviewPart,UpdateSourceTrigger=PropertyChanged}"/>
+             <Button Tag="remove" Click="ReviewAction_Click" Content="{loc:Ui ReviewRemove}" Padding="4,6" MinWidth="0" Margin="2,3"/>
+             <Button Tag="validation" Click="ReviewAction_Click" Content="{loc:Ui ReviewValidation}" Padding="4,6" MinWidth="0" Margin="2,3"/>
+             <Button Tag="replacement" Click="ReviewAction_Click" Content="{loc:Ui ReviewReplacement}" Padding="4,6" MinWidth="0" Margin="2,3"/>
+             <Button Tag="promote" Click="ReviewAction_Click" Content="{loc:Ui ReviewPromote}" Padding="4,6" MinWidth="0" Margin="2,3"/>
+             <TextBlock Text="{Binding ReviewHistory}" TextWrapping="Wrap"/>
+            </StackPanel>
+           </Expander>
+          </StackPanel>
+          <Expander Header="{loc:Ui AnalysisReason}" Margin="0,6,0,0">
+           <StackPanel>
+            <TextBlock Text="{Binding AnalysisEvidence}" TextWrapping="Wrap" Margin="0,6"/>
+            <TextBlock Text="{Binding AnalysisInfo}" TextWrapping="Wrap" Style="{StaticResource AiHint}"/>
+            <TextBlock TextWrapping="Wrap"><Run Text="{loc:Ui Analysis_valid}"/> <Run Text="{Binding AnalysisValid,Mode=OneWay}"/></TextBlock>
+            <TextBlock TextWrapping="Wrap" ToolTip="{loc:Ui AiMissHelp}"><Run Text="{loc:Ui Analysis_miss}"/> <Run Text="{Binding AnalysisMiss,Mode=OneWay}"/></TextBlock>
+            <TextBlock TextWrapping="Wrap" ToolTip="{loc:Ui AiOverkillHelp}"><Run Text="{loc:Ui Analysis_overkill}"/> <Run Text="{Binding AnalysisOverkill,Mode=OneWay}"/></TextBlock>
+            <Expander Header="{loc:Ui AnalysisSnapshot}" Margin="0,6,0,0"><TextBlock Text="{Binding AnalysisConfig}" TextWrapping="Wrap" FontSize="11"/></Expander>
+           </StackPanel>
+          </Expander>
+         </StackPanel>
+        </ScrollViewer>
+       </Border>
+      </Grid>
+     <ListBox Grid.Row="4" Height="94" Visibility="{Binding HasAnalysis,Converter={StaticResource AiVisibility}}" x:Name="AnalysisStrip" ItemsSource="{Binding AnalysisRows}" SelectedItem="{Binding SelectedAnalysisRow,Mode=TwoWay}"
+        ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+        VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" Margin="0,6,0,0">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemTemplate><DataTemplate><StackPanel Width="115" ToolTip="{Binding Name}">
+       <Image Source="{Binding Thumbnail,Converter={StaticResource AiBitmapPath},IsAsync=True}" Height="46"/>
+       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="11"/>
+      </StackPanel></DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+    </Grid>
+   </TabItem>
   </TabControl>
-  <StackPanel x:Name="AiFooter" Grid.Row="3" Margin="0,9,0,0"><ProgressBar Height="5" Minimum="0" Maximum="100" Value="{Binding SelectedTask.Percent,Mode=OneWay}"/><TextBlock Text="{loc:UiValue SelectedTask.ProgressText,EnglishPath=SelectedTask.EnglishProgressText}" Foreground="{DynamicResource StudioMutedForeground}" FontSize="10"/><TextBlock Text="{loc:UiValue Status}" TextTrimming="CharacterEllipsis" ToolTip="{loc:UiValue Status}" AutomationProperties.AutomationId="AiStatus"/><TextBlock Text="{loc:UiValue Error}" Foreground="{DynamicResource StudioFailure}" TextWrapping="Wrap" MaxHeight="70" ToolTip="{loc:UiValue Error}" AutomationProperties.AutomationId="AiError"/></StackPanel>
+  <StackPanel x:Name="AiFooter" Grid.Row="3" Margin="0,9,0,0"><ProgressBar Height="5" Minimum="0" Maximum="100" Value="{Binding SelectedTask.Percent,Mode=OneWay}"/><TextBlock Text="{ai:AiText SelectedTask}" Foreground="{DynamicResource StudioMutedForeground}" FontSize="10"/><TextBlock Text="{loc:UiValue Status,Message=True}" TextTrimming="CharacterEllipsis" ToolTip="{loc:UiValue Status,Message=True}" AutomationProperties.AutomationId="AiStatus"/><TextBlock Text="{loc:UiValue Error,Message=True}" Foreground="{DynamicResource StudioFailure}" TextWrapping="Wrap" MaxHeight="70" ToolTip="{loc:UiValue Error,Message=True}" AutomationProperties.AutomationId="AiError"/></StackPanel>
  </Grid>
  </ScrollViewer>
 </UserControl>

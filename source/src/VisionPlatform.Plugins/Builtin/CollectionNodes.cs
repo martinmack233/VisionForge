@@ -14,6 +14,8 @@ public sealed record EmptyCollectionOptions;
 public sealed record CollectionAdapterOptions
 {
     [DisplayName("最多适配项目数"), Range(1, 100000)] public int MaximumItems { get; init; } = 10000;
+    [DisplayName("依次连接点集"), Description("按输入顺序连成开放轮廓，至少需要两个点。")]
+    public bool ConnectOrderedPoints { get; init; }
 }
 /// <summary>Explicit typed boundary to existing results; never selects an item implicitly.</summary>
 [SubflowSafe]
@@ -52,7 +54,16 @@ public sealed class CollectionAdapterNode : NodeBase<CollectionAdapterOptions>
         }
         else if (c.TryInput<CodeReadResult>("Codes", out var code)) result = new(VisionItemKind.Code, code.Codes.Select((v, i) => new CodeItem(Origin(i, code.CoordinateSpaceId), v.Text, v.Format, Array.AsReadOnly(v.Points.ToArray()))));
         else if (c.TryInput<RotatedRectRoi>("ROI", out var r)) result = new(VisionItemKind.Roi, [new RoiItem(Origin(0, r.CoordinateSpaceId), r)]);
-        else if (c.TryInput<EdgePointSet>("Points", out var p)) result = new(VisionItemKind.PointSet, [new PointSetItem(Origin(0, p.CoordinateSpaceId), Array.AsReadOnly(p.Points.ToArray()))]);
+        else if (c.TryInput<EdgePointSet>("Points", out var p))
+        {
+            if (c.Parameters<CollectionAdapterOptions>().ConnectOrderedPoints)
+            {
+                result = new(VisionItemKind.Contour, p.Points.Count < 2
+                    ? []
+                    : [new ContourItem(Origin(0, p.CoordinateSpaceId), p.Points, Closed: false)]);
+            }
+            else result = new(VisionItemKind.PointSet, [new PointSetItem(Origin(0, p.CoordinateSpaceId), p.Points)]);
+        }
         else if (c.TryInput<LineGeometry>("Line", out var l)) result = new(VisionItemKind.Line, [new LineItem(Origin(0, l.CoordinateSpaceId), l)]);
         else if (c.TryInput<CircleGeometry>("Circle", out var circle)) result = new(VisionItemKind.Circle, [new CircleItem(Origin(0, circle.CoordinateSpaceId), circle)]);
         else if (c.TryInput<MeasurementResult>("Measurement", out var m)) result = new(VisionItemKind.Measurement, [new MeasurementItem(Origin(0, m.CoordinateSpaceId), m)]);
@@ -114,7 +125,8 @@ public sealed class CollectionSelectNode : NodeBase<CollectionIndexOptions>
     public override ValueTask<NodeOutput> ExecuteAsync(NodeExecutionContext c, CancellationToken ct)
     {
         var items = c.Input<VisionCollection>("Collection"); var i = c.Parameters<CollectionIndexOptions>().Index;
-        if (i < 0 || i >= items.Count) throw new ArgumentOutOfRangeException(nameof(i), $"Zero-based index {i} is outside collection count {items.Count}.");
+        if (items.Count == 0) throw new InvalidOperationException("本帧未检出目标，集合为空。请先判断目标数量大于 0，再通过条件分支取项。");
+        if (i < 0 || i >= items.Count) throw new ArgumentOutOfRangeException(nameof(i), $"索引 {i} 超出范围。共 {items.Count} 个目标，请选择 0 至 {items.Count - 1}。");
         return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["Item"] = items.Items[i] }));
     }
 }
@@ -245,6 +257,11 @@ public sealed class ItemToRoiNode : NodeBase<ItemRoiOptions>
         ct.ThrowIfCancellationRequested(); var item = c.Input<VisionItem>("Item"); var roi = ItemRoiConversion.Convert(item, c.TryInput<CoordinateTransform2D>("Transform", out var t) ? t : null, c.Parameters<ItemRoiOptions>().AxisAlignedEnvelope);
         var angle = roi.AngleDegrees * Math.PI / 180;
         var origin = ItemRoiConversion.Origin(item, roi, c.TryInput<ImageFrame>("TargetImage", out var target) ? target : null);
+        // Mapping may give the item a new target identity. The measured frame must still be available to calibration.
+        var measuredFrame = item is RoiItem existingRoi
+            ? existingRoi.Roi.SourceFrameId ?? existingRoi.OriginalItem?.Origin.FrameId
+            : item.Origin.FrameId;
+        if (measuredFrame.HasValue && measuredFrame != Guid.Empty) roi = roi with { SourceFrameId = measuredFrame };
         return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["ROI"] = roi, ["Item"] = new RoiItem(origin, roi) { OriginalItem = item is RoiItem existing ? existing.OriginalItem : item },
             ["Center"] = new Point2D(roi.CenterX, roi.CenterY), ["Right"] = new Point2D(roi.CenterX + Math.Cos(angle) * roi.Width / 2, roi.CenterY + Math.Sin(angle) * roi.Width / 2) }));
     }

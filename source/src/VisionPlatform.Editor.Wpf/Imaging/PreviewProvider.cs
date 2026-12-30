@@ -66,7 +66,7 @@ public sealed class OpenCvPreviewProvider : IPreviewProvider
             else height = checked((int)Math.Max(1, pixelBudget / width));
         }
         using var thumbnail = new Mat(height, width, channels == 1 ? MatType.CV_8UC1 : MatType.CV_8UC3);
-        if (image.PixelFormat.IsBayer())
+        if (image.PixelFormat.IsBayer() || ImageFile.IsLargeGrayFrame(image))
         {
             // Decode bounded stripes with their physical Bayer phase preserved. Never allocate a whole color copy
             // of an 82MP mosaic merely to display a thumbnail. This resampling is preview-only.
@@ -77,10 +77,11 @@ public sealed class OpenCvPreviewProvider : IPreviewProvider
                 var rows = Math.Min(outputRowsPerStripe, height - outputY);
                 var sourceY = (int)((long)outputY * image.Height / height);
                 var sourceEnd = (int)((long)(outputY + rows) * image.Height / height);
-                var top = Math.Max(0, sourceY - 2); var bottom = Math.Min(image.Height, sourceEnd + 2);
+                var halo = image.PixelFormat.IsBayer() ? 2 : 0;
+                var top = Math.Max(0, sourceY - halo); var bottom = Math.Min(image.Height, sourceEnd + halo);
                 using var stripe = image.CreateView(0, top, image.Width, bottom - top);
-                using var converted = PixelFormatConverter.Convert(stripe, PixelFormat.BGR8);
-                using var pixels = new OpenCvImageLease(converted.Image);
+                using var converted = image.PixelFormat.IsBayer() ? PixelFormatConverter.Convert(stripe, PixelFormat.BGR8) : null;
+                using var pixels = new OpenCvImageLease(converted?.Image ?? stripe);
                 using var useful = new Mat(pixels.Mat, new Rect(0, sourceY - top, image.Width, Math.Max(1, sourceEnd - sourceY)));
                 using var destination = new Mat(thumbnail, new Rect(0, outputY, width, rows));
                 Cv2.Resize(useful, destination, new Size(width, rows), 0, 0, InterpolationFlags.Area);

@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using VisionPlatform.Algorithms.CameraCalibration;
+using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.Calibration;
 
@@ -102,13 +103,13 @@ public partial class CalibrationTaskPage
             var settings = new UniformGrid { Columns = 2 };
             fields.Children.Add(settings);
             Choices(_length, Enum.GetValues<CalibrationLengthUnit>(), unit => unit == CalibrationLengthUnit.Metres ? "m" : "mm", default);
-            AddField(settings, T("CalManualPositionUnit"), _length, automationPrefix + "LengthUnit");
+            AddField(settings, "CalManualPositionUnit", _length, automationPrefix + "LengthUnit");
             Choices(_angle, Enum.GetValues<RobotPoseAngleUnit>(), unit => unit == RobotPoseAngleUnit.Degrees ? "°" : "rad", default);
-            AddField(settings, T("CalManualAngleUnit"), _angle, automationPrefix + "AngleUnit");
+            AddField(settings, "CalManualAngleUnit", _angle, automationPrefix + "AngleUnit");
             Choices(_mode, Enum.GetValues<RobotPoseRotationMode>(), value => T("CalManual" + value), default);
-            AddField(settings, T("CalManualOrientation"), _mode, automationPrefix + "RotationMode");
+            AddField(settings, "CalManualOrientation", _mode, automationPrefix + "RotationMode");
             _axes.ItemsSource = new[] { "XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX", "XYX", "XZX", "YXY", "YZY", "ZXZ", "ZYZ" };
-            _axisField = AddField(settings, T("CalManualAxisOrder"), _axes, automationPrefix + "AxisOrder");
+            _axisField = AddField(settings, "CalManualAxisOrder", _axes, automationPrefix + "AxisOrder");
             fields.Children.Add(_hint);
             _settings = new Expander { Content = fields, Margin = new(0, 1, 0, 4) };
             AutomationProperties.SetAutomationId(_settings, automationPrefix + "Advanced");
@@ -159,8 +160,23 @@ public partial class CalibrationTaskPage
                 UsesEuler ? _axes.SelectedItem as string : null);
         }
 
+        private bool _updatingLanguage;
+        internal void RefreshLanguage()
+        {
+            var selected = _mode.SelectedValue;
+            _updatingLanguage = true;
+            try
+            {
+                Choices(_mode, Enum.GetValues<RobotPoseRotationMode>(), value => T("CalManual" + value), default);
+                _mode.SelectedValue = selected;
+                RefreshLabels();
+            }
+            finally { _updatingLanguage = false; }
+        }
+
         private void EntryChanged()
         {
+            if (_updatingLanguage) return;
             Error.Text = "";
             RefreshLabels();
             Changed?.Invoke();
@@ -180,8 +196,10 @@ public partial class CalibrationTaskPage
         private static StackPanel AddField(Panel parent, string label, Control control, string automationId)
         {
             var field = new StackPanel { Margin = new(0, 0, 8, 6) };
-            field.Children.Add(new TextBlock { Text = label, Margin = new(0, 0, 0, 3) });
-            AutomationProperties.SetName(control, label);
+            var text = new TextBlock { Margin = new(0, 0, 0, 3) };
+            text.SetBinding(TextBlock.TextProperty, UiText.LabelBinding(label));
+            control.SetBinding(AutomationProperties.NameProperty, UiText.LabelBinding(label));
+            field.Children.Add(text);
             AutomationProperties.SetAutomationId(control, automationId);
             field.Children.Add(control);
             parent.Children.Add(field);

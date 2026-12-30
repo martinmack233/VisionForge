@@ -12,14 +12,22 @@ public sealed partial class AiWorkspaceViewModel
     private long _modelSelectionRevision;
     public event Action? TestPageRequested;
     public AiModelItem? SelectedTestModel { get => _testModel; set { if (Set(ref _testModel, value) && value is not null) _ = RunUiAsync(() => SelectTestModelAsync(value)); } }
-    public string TestModelPath { get => _testModelPath; set { if (Set(ref _testModelPath, value)) { _modelSelectionRevision++; _inspectedTestModel = ""; TestBatchEditable = TestSizeEditable = true; TestContractMessage = "模型已改变，请校验实际输入；未执行检测。"; Notify(nameof(TestModelDescription)); } } }
-    public string TestBackend { get => _testBackend; set { if (Set(ref _testBackend, value)) Notify(nameof(TestModelDescription)); } }
+    public string TestModelPath { get => _testModelPath; set { if (Set(ref _testModelPath, value)) { _modelSelectionRevision++; _testInput = ModelInput.Read(value); _testModelHash = ""; _inspectedTestModel = ""; NotifyDeployment(); TestBatchEditable = TestSizeEditable = true; TestContractMessage = "模型已改变，请校验实际输入；未执行检测。"; Notify(nameof(TestModelDescription)); Notify(nameof(CanDeployTestModel)); } } }
+    public string TestBackend { get => _testBackend; set { if (Set(ref _testBackend, value)) { Notify(nameof(TestModelDescription)); NotifyEvaluationModes(); Notify(nameof(CanDeployTestModel)); } } }
     public string TestDevice { get => _testDevice; set { if (Set(ref _testDevice, value)) Notify(nameof(TestModelDescription)); } }
     public string TestInputSizeText { get => _testInputSize; set => Set(ref _testInputSize, value); }
     public string TestBatchText { get => _testBatch; set => Set(ref _testBatch, value); }
     public bool TestBatchEditable { get => _testBatchEditable; private set => Set(ref _testBatchEditable, value); }
     public bool TestSizeEditable { get => _testSizeEditable; private set => Set(ref _testSizeEditable, value); }
-    public string TestContractMessage { get => _testContractMessage; private set => Set(ref _testContractMessage, value); }
+    private (string Shape, bool FixedBatch, bool FixedSize)? _inputContract;
+    public string TestContractMessage
+    {
+        get => _inputContract is { } data ? AiDisplay.Format("TestCheck", data.Shape,
+            data.FixedBatch ? AiDisplay.Format("FixedBatch", TestBatchText) : T("AiLocDynamicBatch"),
+            data.FixedSize ? AiDisplay.Format("FixedSize", TestInputSizeText) : T("AiLocDynamicSize"),
+            AiDisplay.Token(TestDevice)) : _testContractMessage;
+        private set { _inputContract = null; _testContractMessage = value; Notify(nameof(TestContractMessage)); }
+    }
     public string TestModelDescription => string.Format(UiText.Current["AiTestModelReadout"],
         SelectedProject?.Name ?? UiText.Current["AiNoSelection"], Path.GetExtension(TestModelPath), TestBackend, TestDevice,
         Models.FirstOrDefault(m => string.Equals(m.Path, TestModelPath, StringComparison.OrdinalIgnoreCase))?.RunId ?? UiText.Current["AiManualSelection"],
@@ -64,18 +72,24 @@ public sealed partial class AiWorkspaceViewModel
         var info = await Call("models.input_contract", new { model_path = path, project_id = SelectedProject?.Id,
             image_size = AiJson.Integer(TestInputSizeText, "测试输入尺寸", 32, 4096), batch = AiJson.Integer(TestBatchText, "测试批大小", 1, 64) });
         if (revision != _modelSelectionRevision || path != TestModelPath) return;
+        _testModelHash = AiJson.Text(info, "model_sha256");
+        _testInput = ModelInput.From(AiJson.Field(info, "deployment"));
+        NotifyDeployment();
         var batch = AiJson.Optional(info, "fixed_batch"); var size = AiJson.Optional(info, "fixed_size");
         if (batch is { } b) TestBatchText = b.ToString("0", CultureInfo.InvariantCulture);
         if (size is { } s) TestInputSizeText = s.ToString("0", CultureInfo.InvariantCulture);
         TestBatchEditable = batch is null; TestSizeEditable = size is null; _inspectedTestModel = path;
-        TestContractMessage = $"实际ONNX输入：{AiJson.Field(info, "shape")} · {(batch is null ? "动态Batch" : "固定Batch=" + TestBatchText)} · {(size is null ? "动态尺寸" : "固定尺寸=" + TestInputSizeText)}\n已校验模型哈希、deployment.json及原DetectorBackend（仅CPU检查输入，未检测）；当前测试设备仍为 {TestDevice}。";
+        _inputContract = (AiJson.Field(info, "shape").ToString(), batch.HasValue, size.HasValue);
+        Notify(nameof(TestContractMessage));
         Notify(nameof(TestModelDescription));
     }
     private async Task ValidateTestBeforeRequestAsync()
     {
         RequireProject();
         // Always revalidate current file/hash. A historical completed status does not establish availability.
+        var revision = _modelSelectionRevision;
         await InspectTestModelAsync();
+        if (revision != _modelSelectionRevision || _inspectedTestModel != TestModelPath) throw new OperationCanceledException();
         if (TestBackend == "pt" && (!int.TryParse(TestDevice, out var gpu) || gpu < 0)) throw new ArgumentException("现有PT推理后端需要明确CUDA设备编号（如0）；不会静默改为GPU或CPU。ONNX可显式选择cpu。");
         if (TestBackend == "onnx" && TestDevice != "cpu" && (!int.TryParse(TestDevice, out var device) || device < 0)) throw new ArgumentException("ONNX设备须为cpu或明确GPU编号，是否可用由原引擎最终验证。");
     }

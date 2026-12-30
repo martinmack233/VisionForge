@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -79,6 +79,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         SwitchLanguageCommand = new(async _ => await ToggleLanguageAsync(), () => _languageReady && !_changingLanguage);
         InitializeComponent();DataContext=Session;
         WorkspacePages.SetupRequested += (_, _) => ShowSetup();
+        WorkspacePages.GuideRequested += Guide_Click;
         WorkspacePages.PackagesRequested += (_, _) => ShowProjectPackages();
         WorkspacePages.CalibrationRequested += (_, _) => ShowCalibration();
         InitializeShellCommands();
@@ -87,6 +88,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Workspace.OpenDialogAction=OpenProjectDialogAsync;
         GraphView.NodeInspectionRequested += (_, _) => ShowInspector(0);
         GraphView.OutputInspectionRequested += (_, _) => ShowInspector(Session.SelectedOutputs.Any(o => o.Value is VisionPlatform.Contracts.Collections.VisionCollection or VisionPlatform.Contracts.Collections.CollectionDisplayResult or VisionPlatform.Runtime.Execution.IterationTraceStore) ? 2 : 1);
+        GraphView.StationOutputRequested += async (node, port) => await OpenDeliveryAsync(true, node, port);
         GraphView.RunRequested += async (_, mode) => await RunCurrentAsync(mode);
         var outputView = CollectionViewSource.GetDefaultView(Session.SelectedOutputs);
         if (outputView.CanGroup && outputView.GroupDescriptions.Count == 0) outputView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(OutputValueRow.Category)));
@@ -111,12 +113,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         AiServiceSettings aiSettings;
         try { aiSettings = await _aiSettingsStore.LoadAsync(); }
         catch (Exception ex) { aiSettings = AiServiceSettings.Discover(); Session.SetStatus("AI 工作区设置未恢复：" + ex.Message); }
-        try
-        {
-            var machine = new VisionPlatform.Contracts.Deployment.MachineConfigurationStore().Load();
-            if (machine.TrainingEnabled) aiSettings = aiSettings with { YoloRoot = machine.TrainingRoot, PythonPath = machine.TrainingPython };
-        }
-        catch (Exception ex) { Session.SetStatus("可选训练配置尚未加载：" + ex.Message); }
+        // LoadAsync already uses the optional machine defaults on first use.
+        // An explicitly connected workspace takes precedence on subsequent launches.
         AiPage = new AiWorkspacePage(Session, _aiClient, aiSettings);
         AiPage.ViewModel.LinkProjectAsync = selection =>
         {
@@ -124,6 +122,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return Task.CompletedTask;
         };
         AiPage.ViewModel.ApplyModelAsync = ApplyAiModelAsync;
+        AiPage.ViewModel.RestoreModelAsync = RestoreAiModelAsync;
         AiPage.ViewModel.SaveSettingsAsync = settings => _aiSettingsStore.SaveAsync(settings);
         WorkspacePages.SetAiPage(AiPage);
         await AiPage.InitializeAsync();
@@ -162,6 +161,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         var window = CalibrationWindow();
         if (window.IsVisible) window.Activate(); else window.ShowDialog();
+    }
+
+    internal async Task ResumeCalibrationAsync(string path)
+    {
+        var document = await Task.Run(() => Algorithms.CameraCalibration.CalibrationTaskStore.Load(path));
+        var window = CalibrationWindow();
+        var task = window.SelectTask(document.Mode, offerProjectIntrinsics: false);
+        if (!window.IsVisible) window.Show();
+        await task.OpenTaskAsync(path);
+        await task.DetectAsync();
     }
 
     private async Task<bool> AddCalibrationCaptureAsync(Algorithms.CameraCalibration.CalibrationTaskMode mode, string path,
@@ -242,11 +251,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public async Task OpenProjectAsync(string path,bool discardChanges=false)
     {
         await WorkspaceReady;
+        if (Path.GetExtension(path).Equals(".vspkg", StringComparison.OrdinalIgnoreCase))
+        {
+            if (CreatePackageWindow() is { } packages) await packages.PreflightAsync(path);
+            return;
+        }
         if(discardChanges)
         {
             var full=Path.GetFullPath(path);
             if(Workspace.IsExamplePath(full))full=await Examples.CopyProjectPathAsync(full);
-            await Session.OpenAsync(full);await Workspace.RememberProjectAsync(full,Session.ProjectName);Navigate(WorkspacePage.Editor);
+            await Session.OpenAsync(full);
+            if (!string.Equals(Session.ProjectPath, full, StringComparison.OrdinalIgnoreCase)) return;
+            await Workspace.RememberProjectAsync(full,Session.ProjectName);Navigate(WorkspacePage.Editor);
         }
         else await Workspace.OpenProjectAsync(path);
         FitEditorViews();
@@ -269,37 +285,70 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private async void Open_Click(object sender,RoutedEventArgs e)=>await Execute(OpenProjectDialogAsync);
     private async Task OpenProjectDialogAsync()
     {
-        var dialog=new OpenFileDialog {Title=UiText.Current["OpenProject"],Filter=UiText.Current["ProjectFileFilter"],CheckFileExists=true,InitialDirectory=Directory.Exists(Workspace.Settings.DefaultProjectDirectory)?Workspace.Settings.DefaultProjectDirectory:null};
+        var dialog=new OpenFileDialog {Title=UiText.Current["OpenProject"],Filter=UiText.Current["OpenProjectFileFilter"],CheckFileExists=true,InitialDirectory=Directory.Exists(Workspace.Settings.DefaultProjectDirectory)?Workspace.Settings.DefaultProjectDirectory:null};
         if(dialog.ShowDialog(this)==true)await OpenProjectAsync(dialog.FileName);
     }
     private async void Save_Click(object sender,RoutedEventArgs e)=>await SaveProject(false);
     private async void SaveAs_Click(object sender,RoutedEventArgs e)=>await SaveProject(true);
-    private async Task<bool> SaveProject(bool choosePath)
+    private bool PrepareOperatorParameters()
     {
+        if (ParametersView.ApplyPendingChanges()) return true;
+        Navigate(WorkspacePage.Editor);
+        ShowInspector(0);
+        return false;
+    }
+
+    private async Task<bool> SaveProject(bool choosePath, bool prepareAi = true)
+    {
+        if (!PrepareOperatorParameters()) return false;
         string? path=Session.ProjectPath;
-        if(choosePath||path is null||Workspace.IsTemplateProject)
+        if(choosePath||path is null||Workspace.IsTemplateProject||VisionPlatform.Plugins.Deployment.RecipeChannel.IsManagedPath(path))
         {
             path = _chooseProjectSavePath(path);
             if (path is null) return false;
         }
+        if (VisionPlatform.Plugins.Deployment.RecipeChannel.IsManagedPath(path))
+        {
+            Session.SetStatus(UiText.Current["RecipeProtected"]);
+            return false;
+        }
         if(Workspace.IsExamplePath(path)){Session.SetStatus("内置示例是只读模板，请保存到默认工程目录或其他用户目录。");return false;}
+        var firstSave = !File.Exists(path);
         try { await Session.SaveAsync(path); }
         catch (Exception ex) { Session.SetStatus(ex.Message); return false; }
+        var generation = Session.ProjectGeneration;
+        var savedPath = Session.ProjectPath;
+        if (prepareAi && firstSave && savedPath is not null) await PrepareLocalAiAsync(savedPath, automatic: true);
+        if (Session.ProjectGeneration != generation || Session.ProjectPath != savedPath) return false;
         try { await Workspace.RememberProjectAsync(path, Session.ProjectName); }
         catch (Exception ex) { Session.SetStatus("工程已保存，最近工程记录未保存：" + ex.Message); }
         return true;
     }
     private string? ChooseProjectSavePath(string? path)
     {
-        var dialog = new SaveFileDialog { Title = UiText.Current["SaveProjectDialog"], Filter = UiText.Current["ProjectFileFilter"],
+        var dialog = new SaveFileDialog { Title = UiText.Current["ProjectJsonSaveTitle"], Filter = UiText.Current["ProjectFileFilter"],
             DefaultExt = ".json", FileName = Path.GetFileName(path) is { Length: > 0 } name ? name : "inspection.json" };
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
     private async void Import_Click(object sender,RoutedEventArgs e)
     {
+        var sources = Session.Nodes.Where(n => n.TypeId == "ImageInput").ToArray();
+        var input = Session.SelectedNode is { TypeId: "ImageInput" } selected ? selected : sources.FirstOrDefault();
+        if (sources.Length > 1 && Session.SelectedNode != input)
+        {
+            Session.SetStatus("有多个图像输入，请先选中需要换图的输入节点。");
+            return;
+        }
         var dialog=new OpenFileDialog {Title=UiText.Current["ImportImage"],Filter=UiText.Current["ImageFileFilter"]};
         if(dialog.ShowDialog(this)!=true)return;
-        var text=(ImportFormat.SelectedItem as ComboBoxItem)?.Content?.ToString();
+        var text=(ImportFormat.SelectedItem as ComboBoxItem)?.Tag as string;
+        if (text == "Auto" && input is { } node)
+        {
+            var previous = node.Parameters.Deserialize<ImageInputParameters>(JsonDefaults.Options) ?? new();
+            await Execute(() => Session.SelectImageFileAsync(node,
+                JsonDefaults.Element(previous with { Path = dialog.FileName, PixelFormat = null })));
+            return;
+        }
         PixelFormat? format=Enum.TryParse<PixelFormat>(text,out var parsed) ? parsed : null;
         await Execute(()=>Session.ImportImageAsync(dialog.FileName,format));
     }
@@ -322,7 +371,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private async void Single_Click(object sender,RoutedEventArgs e) => await RunCurrentAsync(EditorRunMode.Single);
     private async void Prefix_Click(object sender,RoutedEventArgs e) => await RunCurrentAsync(EditorRunMode.ToSelected);
     private void Cancel_Click(object sender,RoutedEventArgs e)=>Session.Cancel();
-    private void BindRoi_Click(object sender,RoutedEventArgs e) {try {Session.BindRoiToSelectedNode();}catch(Exception ex){Session.SetStatus(ex.Message);}}
+    private void CompleteDecisionBranch_Click(object sender, RoutedEventArgs e)
+    {
+        if (Session is not EditorSession editor || Session.IsBusy || !PrepareOperatorParameters()) return;
+        try { editor.CompleteDecisionBranch(); FitEditorViews(); GraphView.FocusAfterMenuEdit(); }
+        catch (Exception ex) { Session.SetStatus(ex.Message); }
+    }
+    private void BindRoi_Click(object sender, RoutedEventArgs e)
+    {
+        try { Session.BindRoiToSelectedNode(); GraphView.FocusAfterMenuEdit(); }
+        catch (Exception ex) { Session.SetStatus(ex.Message); }
+    }
     private async void Teach_Click(object sender,RoutedEventArgs e)=>await Execute(Session.TeachTemplateAsync);
     private void ResultSelection_Changed(object sender,SelectionChangedEventArgs e)
     {if((sender as DataGrid)?.SelectedItem is NodeResultRow result)Session.SelectedNode=Session.Nodes.FirstOrDefault(n=>n.NodeId==result.NodeId);}
@@ -330,11 +389,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {if((sender as ListBox)?.SelectedItem is OutputValueRow output)Session.SelectOutput(output);}
     private async Task<bool> ConfirmDiscard()
     {
-        var drafts = ParametersView.HasAnyUnappliedDraft;
-        if(!Session.HasChanges)
-            return !drafts || MessageBox.Show(this, UiText.Current["DiscardDraftQuestion"], UiText.Current["SaveProjectDialog"],
-                MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
-        var message = UiText.Current["SaveUnsavedChanges"] + (drafts ? "\n\n" + UiText.Current["DiscardDraftQuestion"] : "");
+        if (!Session.HasChanges && !ParametersView.HasAnyUnappliedDraft) return true;
+        var message = UiText.Current["SaveUnsavedChanges"];
         var result=MessageBox.Show(this,message,UiText.Current["SaveProjectDialog"],MessageBoxButton.YesNoCancel,MessageBoxImage.Question);
         return result==MessageBoxResult.No || result==MessageBoxResult.Yes && await SaveProject(false);
     }
@@ -409,8 +465,42 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
     private async Task RunCurrentAsync(EditorRunMode mode)
     {
-        await Execute(async()=>{await WorkspaceReady;await Devices.StopAsync();await Session.RunAsync(mode);});
+        if (!PrepareOperatorParameters()) return;
+        try
+        {
+            await WorkspaceReady;
+            await Devices.StopAsync();
+            await Session.RunAsync(mode);
+        }
+        catch (VisionPlatform.Runtime.Graph.GraphValidationException ex)
+        {
+            Navigate(WorkspacePage.Editor);
+            var problem = ex.Errors.FirstOrDefault() ?? ex.Message;
+            var node = Session.Nodes.FirstOrDefault(n => problem.Contains($"'{n.NodeId}.", StringComparison.Ordinal) ||
+                problem.Contains($"'{n.NodeId}'", StringComparison.Ordinal) || problem.Contains($"({n.NodeId})", StringComparison.Ordinal));
+            if (node != null)
+            {
+                GraphView.FocusNode(node);
+                var port = node.Inputs.FirstOrDefault(p => problem.Contains($"'{node.NodeId}.{p.Name}'", StringComparison.Ordinal));
+                if (port != null)
+                {
+                    var example = Session.Nodes.Where(n => n.IsEnabled && n != node && n.TypeId is "ImageInput" or "GenerateImage")
+                        .SelectMany(n => n.Outputs).FirstOrDefault(o => NodePorts.Compatible(o.Definition, port.Definition));
+                    var message = string.Format(UiText.Current["MissingPortHint"], node.Name, port.Name);
+                    if (example != null) message += " " + string.Format(UiText.Current["DragPortHint"], example.Node.Name, example.Name, port.Name);
+                    node.ErrorMessage = message + " · " + problem;
+                    Session.SetStatus(message);
+                    return;
+                }
+                node.ErrorMessage = problem;
+            }
+            Session.SetStatus(problem);
+            return;
+        }
+        catch (Exception ex) { Session.SetStatus(ex.Message); }
         Navigate(WorkspacePage.Editor);ShowInspector(1);
+        if (Session.Results.FirstOrDefault(r => r.Status == "Failed") is { } failure &&
+            Session.Nodes.FirstOrDefault(n => n.NodeId == failure.NodeId) is { } failed) GraphView.FocusNode(failed);
     }
     public static bool IsTextEditing(DependencyObject? target) => GraphEditorView.IsTextEditingFocus(target);
     public void FitEditorViews()

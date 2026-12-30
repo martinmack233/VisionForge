@@ -10,10 +10,9 @@ namespace VisionPlatform.Acquisition;
 /// <summary>Deterministic pull-based file acquisition. There is no queued producer and at most one in-flight decode.</summary>
 public sealed class VirtualCameraDevice : ICameraDevice
 {
-    public const int MaximumFiles = 10000;
+    public const int MaximumFiles = VirtualCameraFiles.MaximumFiles;
     public const long MaximumPixels = 100_000_000;
     public const long MaximumEncodedBytes = 512L * 1024 * 1024;
-    private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase) { ".png", ".bmp", ".jpg", ".jpeg", ".tif", ".tiff", ".pgm" };
     private readonly SemaphoreSlim _operation = new(1, 1);
     private readonly object _disposeGate = new();
     private CancellationTokenSource? _stream;
@@ -71,7 +70,7 @@ public sealed class VirtualCameraDevice : ICameraDevice
                 if (_options == options) return;
                 throw new InvalidOperationException("Close the camera or stop and edit a supported parameter before changing its configuration.");
             }
-            var files = await ReadFileListAsync(options.FolderPath, cancellationToken).ConfigureAwait(false);
+            var files = await ReadFileListAsync(options, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             ReplaceConfiguration(options, files); SetState(CameraState.Open);
         }
@@ -133,7 +132,12 @@ public sealed class VirtualCameraDevice : ICameraDevice
         {
             _lastError = e.Message;
             // Invalid operation requests do not fault a healthy device; an actual IO/format/decode failure does.
-            if (e is not InvalidOperationException && State is CameraState.Open or CameraState.Acquiring) { SetState(CameraState.Faulted); CancelStream(); }
+            if (e is not InvalidOperationException && State is CameraState.Open or CameraState.Acquiring)
+            {
+                Volatile.Write(ref _lastFrame, null);
+                SetState(CameraState.Faulted);
+                CancelStream();
+            }
             throw;
         }
         finally { loaded?.Dispose(); _operation.Release(); }
@@ -225,7 +229,8 @@ public sealed class VirtualCameraDevice : ICameraDevice
             options = NormalizeOptions(options);
             if (!string.Equals(options.FolderPath, _options!.FolderPath, StringComparison.Ordinal))
             {
-                var files = await ReadFileListAsync(options.FolderPath, cancellationToken).ConfigureAwait(false);
+                options = options with { FrameSequenceSha256 = null };
+                var files = await ReadFileListAsync(options, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested(); ReplaceConfiguration(options, files);
             }
             else { _options = options; _lastError = null; }
@@ -247,20 +252,12 @@ public sealed class VirtualCameraDevice : ICameraDevice
         }
         finally { _operation.Release(); }
     }
-    private static async Task<string[]> ReadFileListAsync(string folder, CancellationToken ct) => await Task.Run(() =>
+    private static Task<string[]> ReadFileListAsync(CameraOpenOptions options, CancellationToken ct) => Task.Run(() =>
     {
-        ct.ThrowIfCancellationRequested();
-        if (!Directory.Exists(folder)) throw new DirectoryNotFoundException("Virtual-camera folder does not exist: " + folder);
-        if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0) throw new IOException("Virtual-camera folders must not be symbolic links.");
-        var files = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = false, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false }))
-        {
-            ct.ThrowIfCancellationRequested(); if (!Extensions.Contains(Path.GetExtension(file))) continue;
-            files.Add(Path.GetFullPath(file)); if (files.Count > MaximumFiles) throw new InvalidDataException("Virtual-camera directory exceeds the 10000-image budget.");
-        }
-        if (files.Count == 0) throw new InvalidDataException("Virtual-camera folder contains no supported images.");
-        return files.Order(StringComparer.Ordinal).ToArray();
-    }, ct).ConfigureAwait(false);
+        var files = VirtualCameraFiles.Read(options.FolderPath, ct);
+        VirtualCameraFiles.CheckSequence(files, options.FrameSequenceSha256);
+        return files;
+    }, ct);
     private void ReplaceConfiguration(CameraOpenOptions options, string[] files)
     { _options = options; _files = files; _index = 0; _sequence = 0; _lastFrame = null; _lastError = null; }
     private static PixelFormat? ParseFormat(string value) => value == "Auto" ? null : Enum.TryParse<PixelFormat>(value, false, out var format) && Enum.IsDefined(format) && Enum.GetName(format) == value ? format : throw new ArgumentException("Unknown camera pixel format.");

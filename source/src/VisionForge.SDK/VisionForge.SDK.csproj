@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>$(VisionProductVersion)</Version>
+    <Description>VisionForge local inspection client for Windows x64</Description>
+  </PropertyGroup>
+</Project>

@@ -6,6 +6,9 @@
              xmlns:local="clr-namespace:VisionPlatform.Editor.Wpf.Graph"
              x:Name="Root" Background="{DynamicResource StudioBackground}" Foreground="{DynamicResource StudioForeground}">
     <UserControl.Resources>
+        <DataTemplate x:Key="WireOption">
+            <TextBlock Text="{loc:UiValue Label, EnglishPath=EnglishLabel}" TextTrimming="CharacterEllipsis"/>
+        </DataTemplate>
         <local:ToolboxCategoryIcon x:Key="ToolboxCategoryIcon"/>
         <Style x:Key="GraphButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Padding" Value="9,5"/><Setter Property="Margin" Value="3"/>
@@ -74,11 +77,10 @@
                           StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                           Data="{Binding Category, Converter={StaticResource ToolboxCategoryIcon}}"/>
                 </Border>
-                <Grid Grid.Column="1"><Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="15"/><RowDefinition Height="15"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <TextBlock Text="{loc:UiValue DisplayName, EnglishPath=EnglishName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{loc:UiValue DisplayName, EnglishPath=EnglishName}"/>
-                    <TextBlock Grid.Row="1" Text="{Binding TypeId}" FontSize="10" Foreground="{DynamicResource StudioMutedForeground}" TextTrimming="CharacterEllipsis" ToolTip="{Binding TypeId}"/>
-                    <TextBlock Grid.Row="2" Text="{loc:UiValue Category}" FontSize="10" Foreground="{DynamicResource StudioMutedForeground}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Grid.Row="3" Text="{loc:UiValue OperationHint, EnglishPath=EnglishOperationHint}"
+                <Grid Grid.Column="1"><Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="17"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <TextBlock Text="{loc:UiValue DisplayName, EnglishPath=EnglishName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding TypeId}"/>
+                    <TextBlock Grid.Row="1" Text="{loc:UiValue Category}" FontSize="10" Foreground="{DynamicResource StudioMutedForeground}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Row="2" Text="{loc:UiValue OperationHint, EnglishPath=EnglishOperationHint}"
                                FontSize="10" Foreground="{DynamicResource StudioPrimary}" TextTrimming="CharacterEllipsis"
                                ToolTip="{loc:UiValue OperationHint, EnglishPath=EnglishOperationHint}"
                                AutomationProperties.AutomationId="ToolboxOperationHint">
@@ -96,36 +98,47 @@
         <DataTemplate DataType="{x:Type local:GraphNodeViewModel}">
             <n:Node Input="{Binding Inputs}" Output="{Binding Outputs}" Width="{x:Static layout:GraphLayout.CardWidth}" ContentPadding="8,0"
                     Background="{DynamicResource StudioPanel}" ContentBrush="{DynamicResource StudioPanel}" HeaderBrush="{DynamicResource StudioCard}" FooterBrush="{DynamicResource StudioBackground}"
-                    Foreground="{DynamicResource StudioForeground}" BorderThickness="0" ToolTip="{loc:UiValue Node.ErrorMessage}">
+                    Foreground="{DynamicResource StudioForeground}" BorderThickness="0" ToolTip="{loc:UiValue Node.ErrorMessage, Message=True}">
                 <n:Node.Style><Style TargetType="n:Node"><Style.Triggers><DataTrigger Binding="{Binding Node.IsEnabled}" Value="False"><Setter Property="Opacity" Value="0.48"/></DataTrigger></Style.Triggers></Style></n:Node.Style>
                 <n:Node.Header>
                     <StackPanel Height="{x:Static layout:GraphLayout.HeaderHeight}"><TextBlock Text="{loc:UiValue DisplayName, EnglishPath=EnglishDisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="300" ToolTip="{Binding Node.Name}"/>
-                        <TextBlock Text="{Binding Node.NodeId}" FontSize="10" Foreground="{DynamicResource StudioMutedForeground}" TextTrimming="CharacterEllipsis" MaxWidth="300" ToolTip="{Binding Node.NodeId}"/></StackPanel>
+                        <TextBlock Text="{loc:UiValue OperatorLabel, EnglishPath=EnglishOperatorLabel}" FontSize="10" Foreground="{DynamicResource StudioMutedForeground}" TextTrimming="CharacterEllipsis" MaxWidth="300" ToolTip="{Binding IdentityHint}" AutomationProperties.AutomationId="OperatorIdentity"/></StackPanel>
                 </n:Node.Header>
                 <n:Node.InputConnectorTemplate>
                     <DataTemplate>
                         <n:NodeInput Anchor="{Binding Anchor,Mode=OneWayToSource}" BorderBrush="{DynamicResource StudioPrimary}" Height="{x:Static layout:GraphLayout.PortHeight}"
-                            IsEnabled="{Binding IsEnabled}" IsConnected="{Binding IsConnected}" ToolTip="{Binding Label}" Foreground="{DynamicResource StudioForeground}" Background="Transparent">
-                            <n:NodeInput.Header><TextBlock Text="{loc:UiValue DisplayName}" MaxWidth="130" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding IsControl}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StudioWarning}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></n:NodeInput.Header>
+                            IsEnabled="{Binding IsEnabled}" IsConnected="{Binding IsConnected}" ToolTip="{loc:UiValue Label, EnglishPath=EnglishLabel}" Foreground="{DynamicResource StudioForeground}" Background="Transparent">
+                            <n:NodeInput.Header>
+                                <TextBlock Text="{loc:UiValue DisplayName, Term=True}" MaxWidth="130" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsControl}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StudioWarning}"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding NeedsConnection}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource StudioFailure}"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                            <Setter Property="TextDecorations" Value="Underline"/>
+                                        </DataTrigger>
+                                    </Style.Triggers></Style></TextBlock.Style>
+                                </TextBlock>
+                            </n:NodeInput.Header>
                         </n:NodeInput>
                     </DataTemplate>
                 </n:Node.InputConnectorTemplate>
                 <n:Node.OutputConnectorTemplate>
                     <DataTemplate>
                         <n:NodeOutput Anchor="{Binding Anchor,Mode=OneWayToSource}" BorderBrush="{DynamicResource StudioPrimary}" Height="{x:Static layout:GraphLayout.PortHeight}"
-                            IsEnabled="{Binding IsEnabled}" IsConnected="{Binding IsConnected}" ToolTip="{Binding Label}" Foreground="{DynamicResource StudioForeground}" Background="Transparent">
-                            <n:NodeOutput.Header><TextBlock Text="{loc:UiValue DisplayName}" MaxWidth="130" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding IsControl}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StudioWarning}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></n:NodeOutput.Header>
+                            IsEnabled="{Binding IsEnabled}" IsConnected="{Binding IsConnected}" ToolTip="{loc:UiValue Label, EnglishPath=EnglishLabel}" Foreground="{DynamicResource StudioForeground}" Background="Transparent">
+                            <n:NodeOutput.Header><TextBlock Text="{loc:UiValue DisplayName, Term=True}" MaxWidth="130" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding IsControl}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StudioWarning}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></n:NodeOutput.Header>
                         </n:NodeOutput>
                     </DataTemplate>
                 </n:Node.OutputConnectorTemplate>
                 <n:Node.Footer>
                     <StackPanel Margin="4,3">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{loc:UiValue Node.Status}" Style="{StaticResource NodeStatus}"/>
+                            <TextBlock Text="{loc:UiValue Node.Status, Term=True}" Style="{StaticResource NodeStatus}"/>
                             <TextBlock Text="{Binding Node.ExecutionMilliseconds,StringFormat={}{0:F3} ms}" FontSize="11" Foreground="{DynamicResource StudioMutedForeground}" Margin="12,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         <TextBlock Text="{loc:UiValue Node.Summary, EnglishPath=Node.EnglishSummary}" MaxHeight="{x:Static layout:GraphLayout.SummaryHeight}" MaxWidth="300" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{loc:Ui SelectAnOutputToInspect}" Margin="0,4,0,2"/>
-                        <TextBlock Text="{loc:UiValue Node.ErrorMessage}" MaxHeight="{x:Static layout:GraphLayout.ErrorHeight}" MaxWidth="300" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource StudioFailure}" FontSize="10"/>
+                        <TextBlock Text="{loc:UiValue Node.ErrorMessage, Message=True}" MaxHeight="{x:Static layout:GraphLayout.ErrorHeight}" MaxWidth="300" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource StudioFailure}" FontSize="10"/>
                     </StackPanel>
                 </n:Node.Footer>
             </n:Node>
@@ -172,13 +185,13 @@
             <StackPanel>
                 <WrapPanel>
                     <TextBlock Text="{loc:Ui Output}" VerticalAlignment="Center" Margin="5"/>
-                    <ComboBox x:Name="SourcePortBox" AutomationProperties.Name="{loc:Ui SourceOutputPort}" ItemsSource="{Binding AllOutputPorts}" DisplayMemberPath="Label" Style="{StaticResource GraphCombo}"/>
+                    <ComboBox x:Name="SourcePortBox" AutomationProperties.Name="{loc:Ui SourceOutputPort}" ItemsSource="{Binding AllOutputPorts}" ItemTemplate="{StaticResource WireOption}" Style="{StaticResource GraphCombo}"/>
                     <TextBlock Text="{loc:Ui Input}" VerticalAlignment="Center" Margin="5"/>
-                    <ComboBox x:Name="TargetPortBox" AutomationProperties.Name="{loc:Ui TargetInputPort}" ItemsSource="{Binding AllInputPorts}" DisplayMemberPath="Label" Style="{StaticResource GraphCombo}"/>
+                    <ComboBox x:Name="TargetPortBox" AutomationProperties.Name="{loc:Ui TargetInputPort}" ItemsSource="{Binding AllInputPorts}" ItemTemplate="{StaticResource WireOption}" Style="{StaticResource GraphCombo}"/>
                     <Button Content="{loc:Ui Connect}" Click="ConnectClicked" Style="{StaticResource GraphButton}" AutomationProperties.Name="{loc:Ui ConnectSelectedPorts}"/>
                 </WrapPanel>
                 <WrapPanel>
-                    <ComboBox x:Name="ConnectionBox" AutomationProperties.Name="{loc:Ui ExistingConnections}" ItemsSource="{Binding Connections}" DisplayMemberPath="Label" Style="{StaticResource GraphCombo}" MinWidth="320" MaxWidth="530"/>
+                    <ComboBox x:Name="ConnectionBox" AutomationProperties.Name="{loc:Ui ExistingConnections}" ItemsSource="{Binding Connections}" ItemTemplate="{StaticResource WireOption}" Style="{StaticResource GraphCombo}" MinWidth="320" MaxWidth="530"/>
                     <Button Content="{loc:Ui Disconnect}" Click="DisconnectClicked" Style="{StaticResource GraphButton}" AutomationProperties.Name="{loc:Ui DisconnectSelectedConnection}"/>
                     <TextBlock Text="{loc:UiValue ConnectionMessage}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource StudioWarning}" MaxWidth="520" Margin="6"/>
                 </WrapPanel>

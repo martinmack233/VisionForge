@@ -107,17 +107,20 @@
           "OpenCvSharp4": "[4.13.0.20260627, )"
         }
       },
+      "visionforge.sdk": {
+        "type": "Project"
+      },
       "visionplatform.acquisition": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Contracts": "[0.6.2-preview.1, )",
-          "VisionPlatform.Imaging": "[0.6.2-preview.1, )"
+          "VisionPlatform.Contracts": "[0.7.2, )",
+          "VisionPlatform.Imaging": "[0.7.2, )"
         }
       },
       "visionplatform.acquisition.boq": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Contracts": "[0.6.2-preview.1, )"
+          "VisionPlatform.Contracts": "[0.7.2, )"
         }
       },
       "visionplatform.algorithms": {
@@ -126,8 +129,8 @@
           "CvInspect": "[0.34.0, )",
           "Microsoft.ML.OnnxRuntime": "[1.32.0, )",
           "Tesseract": "[5.2.0, )",
-          "VisionPlatform.Contracts": "[0.6.2-preview.1, )",
-          "VisionPlatform.Imaging": "[0.6.2-preview.1, )",
+          "VisionPlatform.Contracts": "[0.7.2, )",
+          "VisionPlatform.Imaging": "[0.7.2, )",
           "ZXing.Net": "[0.16.11, )"
         }
       },
@@ -135,18 +138,25 @@
         "type": "Project",
         "dependencies": {
           "System.IO.Ports": "[8.0.0, )",
-          "VisionPlatform.Contracts": "[0.6.2-preview.1, )"
+          "VisionPlatform.Contracts": "[0.7.2, )"
         }
       },
       "visionplatform.contracts": {
         "type": "Project"
       },
+      "visionplatform.editor.core": {
+        "type": "Project",
+        "dependencies": {
+          "VisionPlatform.Acquisition": "[0.7.2, )",
+          "VisionPlatform.Plugins": "[0.7.2, )"
+        }
+      },
       "visionplatform.hosting": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Communication": "[0.6.2-preview.1, )",
-          "VisionPlatform.Contracts": "[0.6.2-preview.1, )",
-          "VisionPlatform.Runtime": "[0.6.2-preview.1, )"
+          "VisionPlatform.Communication": "[0.7.2, )",
+          "VisionPlatform.Contracts": "[0.7.2, )",
+          "VisionPlatform.Runtime": "[0.7.2, )"
         }
       },
       "visionplatform.imaging": {
@@ -154,24 +164,25 @@
         "dependencies": {
           "OpenCvSharp4": "[4.13.0.20260627, )",
           "OpenCvSharp4.runtime.win.slim": "[4.13.0.20260627, )",
-          "VisionPlatform.Contracts": "[0.6.2-preview.1, )"
+          "VisionPlatform.Contracts": "[0.7.2, )"
         }
       },
       "visionplatform.plugins": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Acquisition": "[0.6.2-preview.1, )",
-          "VisionPlatform.Acquisition.Boq": "[0.6.2-preview.1, )",
-          "VisionPlatform.Algorithms": "[0.6.2-preview.1, )",
-          "VisionPlatform.Communication": "[0.6.2-preview.1, )",
-          "VisionPlatform.Runtime": "[0.6.2-preview.1, )"
+          "VisionPlatform.Acquisition": "[0.7.2, )",
+          "VisionPlatform.Acquisition.Boq": "[0.7.2, )",
+          "VisionPlatform.Algorithms": "[0.7.2, )",
+          "VisionPlatform.Communication": "[0.7.2, )",
+          "VisionPlatform.Runtime": "[0.7.2, )"
         }
       },
       "visionplatform.runtime": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[8.0.3, )",
-          "VisionPlatform.Contracts": "[0.6.2-preview.1, )"
+          "VisionForge.SDK": "[0.7.8, )",
+          "VisionPlatform.Contracts": "[0.7.2, )"
         }
       }
     },

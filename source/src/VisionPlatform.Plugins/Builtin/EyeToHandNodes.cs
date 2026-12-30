@@ -3,6 +3,7 @@ using VisionPlatform.Algorithms.CameraCalibration;
 using VisionPlatform.Contracts.Collections;
 using VisionPlatform.Contracts.Geometry;
 using VisionPlatform.Contracts.Images;
+using VisionPlatform.Contracts.Measurement;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Runtime.Projects;
 
@@ -12,6 +13,8 @@ public sealed record EyeToHandResourceOptions
 {
     [DisplayName("相机外参 JSON 路径")] public string Path { get; init; } = "";
     [DisplayName("资源 SHA-256（可留空）")] public string ExpectedSha256 { get; init; } = "";
+    [DisplayName(CalibrationOutput.StrictLabel), Description(CalibrationOutput.StrictHint)]
+    public bool RequirePoseCoverage { get; init; }
 }
 
 public enum CameraPointUnit { Metres, Millimetres }
@@ -67,7 +70,8 @@ public sealed class LoadFrameRobotPoseNode : NodeBase<FrameRobotPoseOptions>
 [SubflowSafe]
 public sealed class LoadEyeToHandCalibrationNode : NodeBase<EyeToHandResourceOptions>
 {
-    public override NodeDescriptor Descriptor => Describe("LoadEyeToHandCalibration", [], [new("Extrinsics", typeof(EyeToHandCalibration))]);
+    public override NodeDescriptor Descriptor => Describe("LoadEyeToHandCalibration", [],
+        [new("Extrinsics", typeof(EyeToHandCalibration)), new("CalibrationWarning", typeof(string), false)]);
     protected override IReadOnlyList<string> Validate(EyeToHandResourceOptions options) =>
         string.IsNullOrWhiteSpace(options.Path) ? ["请选择相机外参 JSON。"] :
         !string.IsNullOrEmpty(options.ExpectedSha256) && (options.ExpectedSha256.Length != 64 || !options.ExpectedSha256.All(Uri.IsHexDigit))
@@ -77,7 +81,8 @@ public sealed class LoadEyeToHandCalibrationNode : NodeBase<EyeToHandResourceOpt
     {
         var options = context.Parameters<EyeToHandResourceOptions>();
         var resource = EyeToHandCalibration.Load(ProjectStore.ResolveResourcePath(context.ResourceRoot, options.Path), cancellationToken, options.ExpectedSha256);
-        return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["Extrinsics"] = resource }));
+        return CalibrationOutput.Create(new() { ["Extrinsics"] = resource },
+            resource.IntrinsicsMaximumViewNormalAngle, options.RequirePoseCoverage);
     }
 }
 
@@ -87,7 +92,8 @@ public sealed class CameraPointToBaseNode : NodeBase<CameraPointToBaseOptions>
     public override NodeDescriptor Descriptor => Describe("CameraPointToBase",
         [new("Extrinsics", typeof(EyeToHandCalibration)), new("CameraX", typeof(double)), new("CameraY", typeof(double)), new("CameraZ", typeof(double)),
             new("Image", typeof(ImageFrame), false), new("BaseFromEnd", typeof(FrameRobotPose), false)],
-        [new("BaseXmm", typeof(double)), new("BaseYmm", typeof(double)), new("BaseZmm", typeof(double))]);
+        [new("BaseXmm", typeof(double)), new("BaseYmm", typeof(double)), new("BaseZmm", typeof(double)),
+         new("CalibrationWarning", typeof(string), false)]);
 
     protected override IReadOnlyList<string> Validate(CameraPointToBaseOptions options) =>
         Enum.IsDefined(options.InputUnit) ? [] : ["请选择米或毫米。"];
@@ -98,9 +104,11 @@ public sealed class CameraPointToBaseNode : NodeBase<CameraPointToBaseOptions>
         var scale = context.Parameters<CameraPointToBaseOptions>().InputUnit == CameraPointUnit.Millimetres ? .001 : 1;
         context.TryInput<ImageFrame>("Image", out var image);
         context.TryInput<FrameRobotPose>("BaseFromEnd", out var pose);
-        var (x, y, z) = context.Input<EyeToHandCalibration>("Extrinsics").CameraToBaseMetres(
+        var extrinsics = context.Input<EyeToHandCalibration>("Extrinsics");
+        var (x, y, z) = extrinsics.CameraToBaseMetres(
             scale * context.Input<double>("CameraX"), scale * context.Input<double>("CameraY"), scale * context.Input<double>("CameraZ"), image?.FrameId, pose);
-        return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["BaseXmm"] = 1000 * x, ["BaseYmm"] = 1000 * y, ["BaseZmm"] = 1000 * z }));
+        return CalibrationOutput.Create(new() { ["BaseXmm"] = 1000 * x, ["BaseYmm"] = 1000 * y, ["BaseZmm"] = 1000 * z },
+            extrinsics.IntrinsicsMaximumViewNormalAngle);
     }
 }
 
@@ -109,8 +117,10 @@ public sealed class PixelToBasePlaneNode : NodeBase<PixelToBasePlaneOptions>
 {
     public override NodeDescriptor Descriptor => Describe("PixelToBasePlane",
         [new("Image", typeof(ImageFrame)), new("Calibration", typeof(CameraCalibrationResource)), new("Extrinsics", typeof(EyeToHandCalibration)),
-        new("TargetRoi", typeof(RotatedRectRoi), false), new("PixelU", typeof(double), false), new("PixelV", typeof(double), false)],
-        [new("Found", typeof(bool)), new("BaseXmm", typeof(double), false), new("BaseYmm", typeof(double), false), new("BaseZmm", typeof(double), false)]);
+        new("TargetRoi", typeof(RotatedRectRoi), false), new("PixelU", typeof(double), false), new("PixelV", typeof(double), false),
+        new("TargetPoints", typeof(EdgePointSet), false)],
+        [new("Found", typeof(bool)), new("BaseXmm", typeof(double), false), new("BaseYmm", typeof(double), false), new("BaseZmm", typeof(double), false),
+         new("CalibrationWarning", typeof(string), false)]);
 
     protected override IReadOnlyList<string> Validate(PixelToBasePlaneOptions options) =>
         options.PlaneZMm is double z && double.IsFinite(z) ? [] : ["请填写工作平面实测高度（mm）。"];
@@ -125,15 +135,13 @@ public sealed class PixelToBasePlaneNode : NodeBase<PixelToBasePlaneOptions>
             source.CoordinateSpace.OriginX != 0 || source.CoordinateSpace.OriginY != 0 || source.CoordinateSpace.Id != "image")
             throw new ArgumentException("像素投影需要与标定对应的完整原始图像坐标。");
         extrinsics.RequireMatchingIntrinsics(intrinsics);
-        var hasRoi = context.TryInput<RotatedRectRoi>("TargetRoi", out var roi);
-        var hasU = context.TryInput<double>("PixelU", out var u);
-        var hasV = context.TryInput<double>("PixelV", out var v);
-        if (hasU != hasV || hasRoi && hasU) throw new ArgumentException("请选择 ROI 中心，或完整连接 PixelU 和 PixelV。");
-        if (!hasRoi && !hasU) return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["Found"] = false }));
-        if (hasRoi && roi.CoordinateSpaceId != source.CoordinateSpace.Id) throw new ArgumentException("目标 ROI 与原图坐标系不一致。");
-        var point = hasRoi ? new Point2D(roi.CenterX, roi.CenterY) : new Point2D(u, v);
+        if (ProjectionTarget.Read(context, source) is not { } point)
+            return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["Found"] = false }));
         var (x, y, z) = extrinsics.IntersectBasePlaneMetres(point, context.Parameters<PixelToBasePlaneOptions>().PlaneZMm!.Value * .001);
-        return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object>
-            { ["Found"] = true, ["BaseXmm"] = 1000 * x, ["BaseYmm"] = 1000 * y, ["BaseZmm"] = 1000 * z }));
+        // Matching geometry fingerprints permit different capture records. Retain the weakest known evidence.
+        var angle = extrinsics.IntrinsicsMaximumViewNormalAngle is double embedded && intrinsics.MaximumViewNormalAngle is double current
+            ? Math.Min(embedded, current) : extrinsics.IntrinsicsMaximumViewNormalAngle ?? intrinsics.MaximumViewNormalAngle;
+        return CalibrationOutput.Create(new()
+            { ["Found"] = true, ["BaseXmm"] = 1000 * x, ["BaseYmm"] = 1000 * y, ["BaseZmm"] = 1000 * z }, angle);
     }
 }

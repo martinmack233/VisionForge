@@ -86,7 +86,7 @@ public partial class CalibrationTaskPage
         var orientation = sample is { Observation.Found: true, Confirmed: false };
         var text = sample?.Pair switch
         {
-            { Error: { } error } => UiText.Get(error),
+            { Error: { } error } => CalibrationMessage.Resolve(error),
             { Provenance: RobotPoseProvenance.Target or RobotPoseProvenance.Unverified } => T("CalDiagnosticPoseSource"),
             _ when sample?.Capture is not null && sample.MatchedManualPose?.SettledConfirmed != true => T("CalSelectedPoseTimePending"),
             { Provenance: RobotPoseProvenance.Unknown } when PoseSourceUnknown(sample!) => T("CalSelectedPoseSourcePending"),

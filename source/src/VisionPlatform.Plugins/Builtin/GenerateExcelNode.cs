@@ -85,7 +85,8 @@ public sealed class GenerateExcelNode : NodeBase<GenerateExcelOptions>
         c.TryInput<string>("Text", out var text);
         c.TryInput<string>("ImagePath", out var imagePath);
         c.TryInput<string>("Identifier", out var identifier);
-        bool? sharedOk = c.TryInput<bool>("IsOk", out var flag) ? flag : decision?.IsOk;
+        bool? sharedOk = decision is { IsIndeterminate: true } ? null :
+            c.TryInput<bool>("IsOk", out var flag) ? flag : decision?.IsOk;
         if (ocr?.Status is OcrStatus.MissingLanguageModel or OcrStatus.EngineError or OcrStatus.ResourceLimit)
             throw new InvalidOperationException(ocr.FailureReason ?? "OCR 未执行成功。");
         var count = collection?.Count ?? 1;

@@ -60,11 +60,14 @@
           "runtime.native.System.IO.Ports": "8.0.0"
         }
       },
+      "visionforge.sdk": {
+        "type": "Project"
+      },
       "visionplatform.communication": {
         "type": "Project",
         "dependencies": {
           "System.IO.Ports": "[8.0.0, )",
-          "VisionPlatform.Contracts": "[0.6.2-preview.1, )"
+          "VisionPlatform.Contracts": "[0.6.7, )"
         }
       },
       "visionplatform.contracts": {
@@ -74,7 +77,8 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[8.0.3, )",
-          "VisionPlatform.Contracts": "[0.6.2-preview.1, )"
+          "VisionForge.SDK": "[0.7.8, )",
+          "VisionPlatform.Contracts": "[0.6.7, )"
         }
       }
     },

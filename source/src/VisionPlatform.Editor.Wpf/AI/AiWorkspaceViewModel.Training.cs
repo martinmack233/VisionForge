@@ -34,8 +34,9 @@ public sealed partial class AiWorkspaceViewModel
         TrainingValidationFailed?.Invoke(field);
         throw new ArgumentException(message);
     }
-    public async Task StartTrainingAsync(bool resume)
+    public async Task StartTrainingAsync(bool resume,Func<string,bool>? confirmCandidate=null)
     {
+        var generation=_projectGeneration;
         TrainingContextError = "";
         if (!IsConnected) FailTraining("Context", "请先配置已有 Python 环境并连接 AI 工作区。");
         if (SelectedProject is null) FailTraining("Context", "请先选择 AI 项目。");
@@ -73,13 +74,24 @@ public sealed partial class AiWorkspaceViewModel
             catch (ArgumentException ex) { FailTraining("Settings", ex.Message); throw; }
         }
         System.Text.Json.JsonElement response;
-        try { response = await Call(resume ? "training.resume" : "training.start", payload); }
+        try
+        {
+            if (!resume && TrainingMode==1)
+            {
+                if (confirmCandidate==null) throw new InvalidOperationException(T("CandidateConfirm"));
+                var candidate=await LaunchCandidateAsync(payload,confirmCandidate);
+                if (!candidate.HasValue) return;
+                response=candidate.Value;
+            }
+            else response = await Call(resume ? "training.resume" : "training.start", payload);
+        }
         catch (VisionPlatform.AI.AiServiceException ex)
         {
             var field = resume ? "Context" : ex.Code switch { "model_missing" or "model_type" or "absolute_path_required" => "Model", "dataset_missing" => "Dataset", _ => "Settings" };
             if (field == "Model") TrainingModelError = ex.Message; else if (field == "Dataset") TrainingDatasetError = ex.Message; else if (field == "Context") TrainingContextError = ex.Message; else TrainingSettingsError = ex.Message;
             TrainingValidationFailed?.Invoke(field); throw;
         }
+        if (generation!=_projectGeneration) return;
         _trainingTaskId = AiJson.Text(response, "task_id", "id"); _logOffset = 0; LogText = ""; Metrics.Clear(); RememberTask(response, "training");
     }
 }

@@ -1,4 +1,69 @@
 # Stable key	Simplified Chinese	English
+MissingPortHint	「{0}」缺少输入 {1}。请连接画布中带下划线的红色端口。	“{0}” needs input {1}. Connect the red underlined port on the canvas.
+DragPortHint	从「{0}」的 {1} 拖到 {2}。	Drag {1} from “{0}” to {2}.
+MessageEmptyPoints	本帧没有检出目标点。请先检查上游 Found、标定板内角点行列数和检测区域，再按索引取点。	No target points were detected in this frame. Check Found, the calibration board inner-corner count and the search region before selecting a point.
+MessageEmptyCollection	本帧未检出目标，集合为空。请先判断目标数量大于 0，再通过条件分支取项。	No targets were detected in this frame. Use a conditional branch and select an item only when the count is positive.
+CompleteDecisionBranch	补齐判定分支	Complete decision branch
+CompleteDecisionBranchTip	给只在真分支产生的判定条件插入合并节点，假分支取 false。可撤销。	Insert a merge for a decision condition produced only on the true branch. The false path supplies false. Undo is supported.
+MessageNoTargetDisplay	本帧未检出目标，已跳过可选 ROI 显示。	No target was found. The optional ROI display was skipped.
+RoiReferenceDraft	参考框 · 当前节点未使用	Reference only · not used by this node
+RoiPointAFixed	使用固定点 A（关闭时必须接线）	Use fixed point A (otherwise connect a port)
+RoiPointBFixed	使用固定点 B（关闭时必须接线）	Use fixed point B (otherwise connect a port)
+RoiLineAFixed	使用固定直线 A（关闭时必须接线）	Use fixed line A (otherwise connect a port)
+RoiLineBFixed	使用固定直线 B（关闭时必须接线）	Use fixed line B (otherwise connect a port)
+RoiPointA	固定点 A	Fixed point A
+RoiPointB	固定点 B	Fixed point B
+RoiLineA	固定直线 A	Fixed line A
+RoiLineB	固定直线 B	Fixed line B
+Term_CableArrow	排线方向箭头	Cable direction arrow
+ScaraBoardsProgress	可用棋盘格 {0}/6 组。请将原图与实测位姿配对，检测并确认棋盘格方向。	{0}/6 usable boards. Pair original photos with measured poses, detect the boards and confirm their orientation.
+ScaraContactsProgress	已有 {0} 个拟合点、{1} 个独立验证点。至少需要 2 个拟合点和 1 个验证点，请从不同工件照片补录接触读数。	{0} fit contacts and {1} independent checks. Add contacts from separate product photos for at least two fit contacts and one check.
+ScaraFrameMismatch	棋盘格基座为“{0}”，接触基座为“{1}”。请核对控制器坐标系，将读数转换到同一基座后重录。	Board frame “{0}” differs from contact frame “{1}”. Check the controller, transform readings to one frame and re-enter them.
+ScaraStaleContacts	有 {0} 个接触点已失效。请核对原图、工作面 Z 和基座，重测或移除表中失效的点。	{0} expired contacts. Check the original photos, plane Z and base frame. Remeasure or remove the affected rows.
+ScaraTooFewAfterExclusion	排除指定照片后仅剩 {0}/6 组可用棋盘格。请核对排除清单，补充配对照片和实测位姿。	{0}/6 usable boards remain after exclusions. Review the exclusion list and add photos with measured poses.
+ScaraBoardOverLimit	棋盘格验证 RMS {0:G6} px 超过 {1:G6} px。请核对照片与位姿的配对及角点方向。	Board validation RMS {0:G6} px exceeds {1:G6} px. Check photo and pose pairing and corner orientation.
+ScaraPositionOverLimit	{0} 的 XY 验证偏差 {1:G6} mm 超过 {2:G6} mm。请复核中心点、工作面 Z 和接触 TCP。	XY error for {0} is {1:G6} mm, above {2:G6} mm. Check the center, plane Z and contact TCP.
+ScaraAngleOverLimit	{0} 的 R 验证偏差 {1:G6}° 超过 {2:G6}°。请复核头部点选和控制器 R 角方向。	R error for {0} is {1:G6}°, above {2:G6}°. Check the heading point and the controller's rotation direction.
+RecipePublishMenu	一键发布	Publish recipe
+RecipeHelp	发布当前画布。请在工件之间操作，标样和预热通过后才会切换。	Publish the current canvas between workpieces. Switching requires reference checks and warm-up.
+RecipeStation	后端目录	Backend
+RecipeBrowse	选择目录…	Browse…
+RecipeBrowseHint	请选择含 vf-publish.json 的 VF-01 或 VF-02 后端目录。	Select the VF-01 or VF-02 folder containing vf-publish.json.
+RecipeProtected	请先把工程另存到后端目录之外，再从调试副本发布。	Save the project outside the backend folder and publish from the debug copy.
+RecipeMismatch	工位与工程不匹配，请打开对应的调试副本。	Station and project do not match. Open the corresponding debug copy.
+RecipeVerifying	正在复验，关闭窗口可中止尚未提交的操作…	Checking references. Close to stop before submission…
+RecipeWave	波形与复核阈值	Waveform and verification thresholds
+RecipeLight	波形	Waveform
+RecipeLow	亮度下限	Min. mean
+RecipeHigh	亮度上限	Max. mean
+RecipeBright	亮点差值	Bright delta
+RecipeBlack	黑点差值	Dark delta
+RecipeWaveHint	亮度范围 30–255，差值 1–254。点击发布会先保存调试配方，再用标样复验。	Mean range 30–255, deltas 1–254. Publishing saves these draft changes before checking references.
+RecipeBadWave	请检查波形参数。下限应小于上限，差值应为整数。	Check the waveform. Minimum must be below maximum. Deltas must be integers.
+RecipeWhite	白	White
+RecipeHalfWhite	半白	Half-white
+RecipeDimWhite	暗白	Dim white
+RecipeHalfBlack	半黑	Half-black
+RecipeRed	红	Red
+RecipeGreen	绿	Green
+RecipeBlue	蓝	Blue
+RecipeOnline	后端运行中	Worker running
+RecipeOffline	后端未启动	Worker offline
+RecipeFactory	初始版	Factory
+RecipeVersions	当前 {0}     上一版 {1}	Active {0}     Previous {1}
+RecipeFilm	只发布检测流程，保留现场标定和相机输入。	Publish the graph and keep the station calibration and camera input.
+RecipePanel	包含 panel-v1.json。后端按复核后缺陷数判定，不能单改终判节点。	Includes panel-v1.json. The worker judges verified defects. Editing judge alone is unsupported.
+RecipeActivated	已通过复验并切换到 {0}。	Checks passed. Switched to {0}.
+RecipeCanceled	已撤销，当前版本未变。	Canceled. Active version unchanged.
+RecipeMissing	缺少同目录的 panel-v1.json，请恢复配套配方。	Restore the matching panel-v1.json next to this project.
+RecipeReady	尚未发布。保存调试稿不会切换后端。	No release yet. Saving a draft leaves the backend unchanged.
+RecipeChecking	等待后端复验并切换到 {0}…	Waiting for qualification and switch to {0}…
+RecipeQueued	{0} 已排队，后端启动后才会复验。当前版本未变。	{0} queued for checks on worker startup. Active version unchanged.
+RecipeFailed	发布失败，已保留原版本。	Release failed. Previous version retained.
+RecipeSettled	没有待处理的发布。	No release pending.
+RecipeSame	当前版本与待发布内容相同。	This revision is already active.
+RecipeRevert	回退上一版	Roll back
+RecipeCancel	撤销待发布	Cancel pending
 AIWorkspace	AI 工作区	AI Workspace
 DataAnnotationTilingTrainingTesting	数据 · 标注 · 切片 · 训练 · 测试 · 模型部署	Data · Annotation · Tiling · Training · Testing · Deployment
 ConnectWorkspace	连接工作区	Connect workspace
@@ -82,7 +147,7 @@ GenerateTiledDatasetAfterSplitting	划分后生成切片数据集	Generate tiled
 16BitGrayscalePreprocessingSnapshot	16位灰度预处理（实际数据快照）	16-bit grayscale preprocessing snapshot
 LowPercentile	低分位	Low percentile
 HighPercentile	高分位	High percentile
-FixedMappingMinimumMaximumGamma	固定映射下限 / 上限 / Gamma	Fixed mapping minimum / maximum / gamma
+FixedMappingMinimumMaximumGamma	固定映射下限 / 上限 / 伽马值	Fixed mapping minimum / maximum / gamma
 SavePreprocessingSnapshot	保存项目预处理快照	Save preprocessing snapshot
 OutputParentFolderBlankUses	输出父目录（留空使用项目目录）	Output parent folder (blank uses project folder)
 GenerateTrainingDataset	生成可训练数据集	Generate training dataset
@@ -95,13 +160,13 @@ SelectDataset	选择数据集	Select dataset
 LocalInitialWeightsNoAutomatic	本机初始权重（不自动下载）	Local initial weights (no automatic download)
 SelectAnExistingLocalPt	请选择已有本地 .pt 初始权重，程序不会自动下载。	Select an existing local .pt weights file. VisionForge does not download weights.
 CUDADeviceIndexTrainingService	CUDA 设备编号（原训练服务）	CUDA device index (training service)
-EpochsBatchInputSize	epochs / batch / 输入尺寸	Epochs / batch / input size
+EpochsBatchInputSize	训练轮数 / 批次大小 / 输入尺寸	Epochs / batch / input size
 OptimizerLearningRate	优化器 / 学习率	Optimizer / learning rate
 MixedPrecisionAMP	混合精度 AMP	Mixed precision (AMP)
 StartTraining	开始训练	Start training
 StopSafely	安全停止	Stop safely
 ResumeTraining	恢复训练	Resume training
-TrainingContinuesWhileYouSwitch	页面切换不终止训练。日志、Epoch与曲线均来自实际任务；无指标时不显示模拟曲线。GPU占用由原任务锁协调。	Training continues while you switch pages. Logs, epochs, and charts come from the active task. Charts appear when metrics are available. The training task lock coordinates GPU use.
+TrainingContinuesWhileYouSwitch	页面切换不终止训练。日志、训练轮数与曲线均来自实际任务；无指标时不显示模拟曲线。GPU占用由原任务锁协调。	Training continues while you switch pages. Logs, epochs, and charts come from the active task. Charts appear when metrics are available. The training task lock coordinates GPU use.
 OpenTrainingOutputFolder	打开训练输出目录	Open training output folder
 Task	任务	Task
 Status	状态	Status
@@ -162,12 +227,28 @@ PortableInspectionProjects	可携带的检测工程	Portable inspection projects
 CancelCurrentOperation	取消当前操作	Cancel current operation
 Close	关闭	Close
 ExportCurrentProject	导出当前工程	Export current project
-IncludesFlowsSubflowsParametersROIs	包含主流程、子流程、参数、ROI、显示样式及已声明模板/输入资源。机器Python路径、SDK、数据库、训练集、日志和缓存不进入包。	Includes flows, subflows, parameters, ROIs, display styles, and declared template and input resources. Machine Python paths, SDKs, databases, training sets, logs, and caches stay outside the package.
+IncludesFlowsSubflowsParametersROIs	换电脑请带走 .vspkg。流程、输入图片、模板和标定节点引用的资源会一起打包。只复制工程 JSON 会丢失外部文件。	Take the .vspkg to the other PC. It includes the flow, input images, templates and calibration files referenced by nodes. Project JSON alone contains only references.
+IncludeVirtualImages	同时带走虚拟相机目录中的图片（仅顶层）。请确认这些图片可以带走。	Include virtual camera images (top level only). Check permission to share these images.
+PortablePackageMenu	打包换电脑…	Package for another PC…
+PackageReadyToMove	已生成工程包。请在另一台电脑点“打开工程”，选择 .vspkg 并导入新目录。	Package ready. On the other PC, use Open project to select the .vspkg and import to a new folder.
+PackageHasExternal	还有 {0} 项外部资源。换电脑时需另带原文件，并在导入时定位。	{0} external resources remain. Bring the original files and locate them during import.
+PackageFileCount	已打包 {0} 项资源，共 {1} 个文件	Included {0} resources in {1} files
+PackageIncluded	随包携带	Included
+PackageExternal	需外部定位	Locate on import
+PackageSaveBeforeExport	请先停止运行并保存当前工程，再导出。	Stop execution and save the current project before exporting.
+PackageNotSaved	尚未保存	Not saved
+PackageChecked	预检通过。共 {0} 项资源，其中 {1} 项需要外部定位。请选择父目录，导入新目录。	Preflight passed. {1} of {0} resources need relocation. Select a parent folder and import into a new folder.
+PackageRejected	预检失败	Preflight failed
+PackageAiLink	AI 项目 {0} 未携带数据库。请在目标机重新关联。	The database for AI project {0} is not included. Link it on the receiving PC.
+PackageImported	已导入到 {0}。未运行工程。	Imported to {0}. The project has not run.
+PackageWorking	正在处理工程包，可取消…	Processing package. You can cancel…
+PackageCancelled	操作已取消，未保留半成品。	Cancelled. No partial output was kept.
+PackageChooseExternal	请先选中需要外部定位的资源。	Select an external resource first.
 CurrentProjectSaveEditsFirst	当前工程（有修改时须先保存；不读取执行缓存）	Current project (save edits first; cached outputs are excluded)
 SaveCurrentProjectFirst	先保存当前工程	Save current project first
 IncludeONNXDeploymentJsonAnd	携带ONNX模型、deployment.json和显式OCR字库（默认仅外部引用）	Include ONNX, deployment.json, and explicit OCR language data (external references by default)
 IHavePermissionToCarry	我确认有权将所选模型/字库携带到目标机器；此项不表示获得商业发行许可	I have permission to carry the selected models and language data to the destination. Commercial distribution rights are separate.
-ExternalReferencesStoreContentHashes	外部引用只保存内容哈希和资源ID，不保存开发机的绝对位置。输入图像与模板是明确的工程资源；导出前请确认其中没有不应携带的业务图片。AI数据关联保留独立ID提示，不复制AI数据库，也不自动绑定目标机器的数据目录。	External references store content hashes and resource IDs. Review the project's image and template resources before exporting. AI links retain reference IDs; the AI database and its folder are not copied or linked automatically.
+ExternalReferencesStoreContentHashes	未携带的模型与字库需在目标电脑重新定位。AI 数据库、训练环境和设备驱动需单独准备。	Locate external models and language files on the other PC. Prepare the AI database, training environment and device drivers separately.
 CheckDependenciesAndExport	检查依赖并导出新工程包…	Check dependencies and export…
 InspectAndImport	预检与导入	Inspect and import
 ProjectPackageVspkg	工程包 (*.vspkg)	Project package (*.vspkg)
@@ -181,28 +262,37 @@ ResourceID	资源ID	Resource ID
 Content	内容	Content
 Mode	方式	Mode
 RelocateExternalResourcesPreserveHashes	外部资源重定位（保持原哈希）	Relocate external resources (preserve hashes)
-ForExternalModelsSelectThe	外部模型选择ONNX，deployment.json必须同目录且哈希一致。字库/虚拟图像源选择目录。哈希不同必须回源工程重新验证，不沿用旧“已验证”状态。虚拟图像源仅保留引用，不导出整个文件夹。	For external models, select the ONNX file next to its matching deployment.json. For language data or virtual image sources, select the folder. Revalidate changed content in the source project. Virtual sources are stored as references only.
+ForExternalModelsSelectThe	仅“需外部定位”的项目需要重新选择。模型选 ONNX，配套的 deployment.json 请放在同一目录。字库或虚拟相机选原资源目录。文件内容必须与导出时一致。	Relocate external items only. Select the ONNX file with its deployment.json when required, or the original language or virtual camera folder. Contents must match the exported hashes.
 LocateSelectedExternalResource	定位选中的外部资源…	Locate selected external resource…
 ImportToNewFolder	导入到新目录	Import to new folder
 OpenImportedProjectWithoutRunning	打开已导入工程（不运行）	Open imported project without running
 InitialSetupAndDeploymentDiagnostics	首次配置与部署诊断	Initial setup and deployment diagnostics
 SetUpThisInspectionWorkstation	配置这台检测工作站	Set up this inspection workstation
-CoreInspectionIsReadyTo	核心检测可直接使用。AI检测、训练和真实相机分别按需配置；检查不会下载、训练、连接相机或更换后端。	Core inspection is ready to use. Configure AI inference, training, and cameras as needed. Diagnostics do not download files, run training, connect cameras, or switch backends.
+CoreInspectionIsReadyTo	传统视觉和内置 ONNX CPU 可直接使用，无需 Python。训练模型请配置「可选训练」，使用外部后端时再设置独立检测组件。	Use standard vision and built-in ONNX CPU without Python. Configure Optional training for model training. Only the external backend needs a separate inference component.
 RunChecks	重新检查	Run checks
 SaveMachineSettingsFinishSetup	保存本机配置 / 完成向导	Save machine settings / finish setup
 ExportRedactedDiagnostics	导出脱敏诊断	Export redacted diagnostics
 CancelChecks	取消检查	Cancel checks
-CloseAndContinueToCore	关闭，继续核心检测	Close and continue to core inspection
+CloseAndContinueToCore	进入编辑器 / 内置推理	Continue to editor / built-in inference
 CheckResults	检查结果	Check results
-SelectRunChecksUnconfiguredOptional	点击“重新检查”。未配置的可选组件不阻止传统视觉、工程编辑或虚拟相机。缺失/不兼容项会给出处理方法。	Select Run checks. Unconfigured optional components do not prevent traditional vision, editing, or virtual camera use. Missing or incompatible items include suggested actions.
-AIInferenceComponent	AI检测组件	AI inference component
+SelectRunChecksUnconfiguredOptional	首次使用可直接点击下方「进入编辑器 / 内置推理」。要检查本机组件，请点击「重新检查」。检查不会下载文件、训练模型或连接相机。	To start, select Continue to editor / built-in inference. Run checks to inspect local components without downloads, training, or camera access.
+AIInferenceComponent	外部 AI 检测组件（可选）	External AI inference (optional)
+MessageNativeOrt	内置 ONNX CPU	Built-in ONNX CPU
+MessageNativeOrtReady	已加载 CPU 推理引擎，无需 Python。仍需核对模型输入和部署契约。	CPU runtime loaded without Python. Verify the model input and deployment contract separately.
+MessageNativeOrtAbsent	未找到 CPU 推理引擎。	CPU provider unavailable.
+MessageNativeOrtHow	使用已有 FP32 模型时，在 YOLO 检测节点选择内置 CPU。	Select built-in CPU on the YOLO detection node to run an existing FP32 model.
+MessageNativeOrtMissing	请检查完整的 VF x64 发行目录和 ONNX Runtime 依赖。	Check the VF x64 installation and ONNX Runtime dependencies.
+MessageOptionalAi	仅外部后端需要此组件，不影响内置 ONNX CPU。	Only the external backend requires this component. Built-in ONNX CPU runs independently.
+AiStartFirstProject	工作区暂无项目。请先新建项目，再导入图片。	No projects yet. Create a project, then import images.
+AiChooseFromProjects	已找到 {0} 个项目。请在项目列表选择一个以加载图片和标注。	Found {0} projects. Select a project to load images and annotations.
+AiProjectCountActive	工作区共 {0} 个项目	Workspace projects · {0}
 ExistingPythonEnvironmentDedicatedOr	现有Python环境（检测专用或已验证的现有环境）	Existing Python environment (dedicated or previously validated)
 StandaloneInferenceComponentFolderContains	独立检测组件目录（含component.json，不是训练仓库）	Standalone inference component folder (contains component.json)
 BackendONNXCPUFixedProtocol	后端：ONNX CPU（固定协议，不切换PT/CUDA）	Backend: ONNX CPU (fixed protocol)
 TheModelPathIsUsed	模型路径仅用于本轮诊断，不保存为全局默认模型，不替换工程参数。	The model path is used only for this diagnostic. Project settings and default models are unchanged.
 SelectONNX	选择ONNX	Select ONNX
 BuildAnInferenceComponentFrom	从有权使用的本地YOLOStudio制作检测组件	Build an inference component from a local YOLOStudio source you have permission to use
-ExtractsThePinnedInferenceTiling	只提取锁定版本的推理、切片与后处理业务；不复制Qt、数据库、训练worker、权重或环境。此操作不表示获得对外再分发许可。原工作区和.venv保持原样。	Extracts the pinned inference, tiling, and post-processing code. Qt, databases, training workers, weights, and environments are excluded. The original workspace and .venv stay in place. Redistribution rights are separate.
+ExtractsThePinnedInferenceTiling	只提取锁定版本的推理、切片与后处理业务；不复制Qt、数据库、训练进程、权重或环境。此操作不表示获得对外再分发许可。原工作区和.venv保持原样。	Extracts the pinned inference, tiling, and post-processing code. Qt, databases, training workers, weights, and environments are excluded. The original workspace and .venv stay in place. Redistribution rights are separate.
 ExistingSourceFolder	已有源码目录	Existing source folder
 SelectSource	选择来源	Select source
 NewComponentFolderMustNot	新组件目录（必须不存在）	New component folder (must not already exist)
@@ -213,11 +303,11 @@ OptionalTraining	可选训练	Optional training
 EnableTheExistingAITraining	按需启用原AI训练工作区（核心检测不依赖此选项）	Enable the existing AI training workspace (optional for core inspection)
 ExistingYOLOStudioSourceFolder2	已有YOLOStudio源码目录	Existing YOLOStudio source folder
 ExistingTrainingPythonEnvironment	已有训练Python环境	Existing training Python environment
-SavingUpdatesOnlyMachineSettings	保存只更新机器配置。需要训练时在AI工作区显式连接；沿用原数据路径、任务锁、TrainingService和worker。向导不打开数据库、启动训练或自动使用GPU。关闭此选项不会删除任何数据或停止已有任务。	Saving updates only machine settings. Connect explicitly in the AI Workspace to use the existing data paths, task locks, TrainingService, and worker. Setup does not open the database, start training, or use the GPU. Disabling this option leaves existing data and tasks in place.
+SavingUpdatesOnlyMachineSettings	保存只更新机器配置。需要训练时在AI工作区显式连接；沿用原数据路径、任务锁、训练服务和工作进程。向导不打开数据库、启动训练或自动使用GPU。关闭此选项不会删除任何数据或停止已有任务。	Saving updates only machine settings. Connect explicitly in the AI Workspace to use the existing data paths, task locks, TrainingService, and worker. Setup does not open the database, start training, or use the GPU. Disabling this option leaves existing data and tasks in place.
 CamerasAndFolders	相机与目录	Cameras and folders
 InstalledBoqSDKOptionalSupplied	合法安装的博峤SDK（可留空，不随默认包分发）	Installed Boq SDK (optional; supplied separately)
 SelectDLL	选择DLL	Select DLL
-IsolatedWorkerAbsolutePath	隔离Worker绝对路径	Isolated worker absolute path
+IsolatedWorkerAbsolutePath	隔离进程程序的完整路径	Isolated worker absolute path
 SelectEXE	选择EXE	Select EXE
 VendorDriverFolderPresenceAlone	厂商驱动目录（目录存在不代表硬件已验证）	Vendor driver folder (presence alone does not verify hardware)
 SelectFolder	选择目录	Select folder
@@ -285,7 +375,7 @@ DragToTheCanvasOr	拖入画布，或双击添加	Drag to the canvas or double-cl
 ClearSearch	清除搜索	Clear search
 SearchAlgorithms	搜索算法	Search algorithms
 SearchByNameOrNode	支持中文、英文和混搜，用空格组合关键词。	Search in Chinese, English, or both. Separate keywords with spaces.
-SearchByNameOrNode2	试试“形态学 close”或“高斯 blur”	Try “形态学 close” or “Gaussian blur”
+SearchByNameOrNode2	试试“形态学闭运算”或“高斯模糊”	Try “Morphological closing” or “Gaussian blur”
 ToolboxMorphologyOperation	形态学操作	Morphology operation
 ToolboxMorphologyOpen	开运算	Opening
 ToolboxMorphologyClose	闭运算	Closing
@@ -320,6 +410,16 @@ File	文件(_F)	_File
 NewProject	新建工程	New project
 OpenProject	打开工程	Open project
 SaveAs	另存为	Save as
+LocalAiMenu	启用本地 AI 开发…	Enable local AI development…
+LocalAiHint	为当前工程准备 Codex、Cursor 可读取的原生算子规则，不上传工程。	Prepare local operator instructions for Codex and Cursor. No project upload.
+LocalAiConfirm	将在此工程目录写入 AGENTS.md 和 VF-AI，供本地 AI 读取。规则适用于整个目录。继续吗？	Create AGENTS.md and VF-AI for local assistants here? These rules apply to the entire folder.
+LocalAiSave	请先保存当前修改再启用本地 AI 开发。	Save your project changes before enabling local AI development.
+LocalAiReady	已准备好。在 Codex 或 Cursor 中打开下方工程文件夹，新建对话即可。	Ready. Open the project folder below in Codex or Cursor and start a new chat.
+LocalAiAuto	已保存工程并生成本地 AI 规则。请在 Codex 或 Cursor 中打开工程文件夹。	Project and local AI instructions saved. Open the project folder in Codex or Cursor.
+LocalAiShared	请将工程另存到独立的本地文件夹，避免规则影响其他文件。	Save the project in a separate local folder to avoid affecting other files.
+LocalAiConflict	已保留现有 AGENTS.md 或 AGENTS.override.md。请将工程另存到空文件夹，或由团队合并规则。	Existing AGENTS.md or AGENTS.override.md preserved. Save to an empty folder or merge instructions with your team.
+LocalAiModified	已保留现有 VF-AI 文件夹。请先将该文件夹移到别处备份，再重新启用。	Existing VF-AI folder preserved. Move it to a backup location before enabling again.
+LocalAiFailure	工程保存不受影响。本地 AI 资料准备失败。	Project saving is unaffected. Local AI setup failed.
 Edit	编辑(_E)	_Edit
 Undo	撤销	Undo
 Redo	重做	Redo
@@ -342,7 +442,8 @@ OpenCtrlO	打开 Ctrl+O	Open Ctrl+O
 SaveCtrlS	保存 Ctrl+S	Save Ctrl+S
 SaveAsCtrlShiftS	另存为 Ctrl+Shift+S	Save as Ctrl+Shift+S
 ImportImage	导入图像	Import image
-SelectTheFileSPixel	文件解释方式；原始Bayer需明确选择	Select the file's pixel format for raw Bayer data.
+KeepInputFormat	沿用节点格式	Keep node format
+SelectTheFileSPixel	换图时默认保留图像输入的格式。自动格式按文件读取，原始 Bayer 需明确选择。	Keep the input format when changing files. Auto uses the file format. Select raw Bayer explicitly.
 AutoFormat	自动格式	Auto format
 SampleProject	示例工程	Sample project
 RunF5	▶ 运行 F5	▶ Run F5
@@ -376,6 +477,10 @@ Field	字段	Field
 CurrentValue	当前值	Current value
 CollectionsIterations	集合/逐项	Collections / iterations
 ResultImageCache	图像结果缓存：	Result image cache:
+CompactFlowView	流程	Flow
+CompactImageView	图像	Image
+ShowResultList	展开结果列表	Show list
+HideResultList	收起结果列表	Hide list
 CoordinatesSourcePixels	  ·  检测坐标：原图像素	  ·  Coordinates: source pixels
 ExpandOrCollapseNavigation	展开或折叠导航栏	Expand or collapse navigation
 InspectionWorkbench	视觉检测工作台	Inspection workbench
@@ -437,11 +542,11 @@ NoRun	尚未运行	Not run
 ExecutionFailed	执行失败	Execution failed
 Cancelled	已取消	Cancelled
 Disabled	已禁用	Disabled
-ApplyParameters	应用参数	Apply parameters
+ApplyParameters	立即应用	Apply now
 ResetDefaults	恢复默认	Reset defaults
 SelectNodeToEdit	选择节点编辑参数	Select a node to edit its parameters
-ParameterDraftHint	编辑草稿，应用后使旧结果失效	Apply the draft to invalidate old results.
-DraftDefaultsRestored	已恢复草稿默认值，尚未应用。	Draft reset to defaults. Select Apply parameters to use them.
+ParameterDraftHint	保存或运行时自动应用所有算子的修改。	Saving or running applies all edited operators.
+DraftDefaultsRestored	已恢复默认值，保存或运行时生效。	Defaults restored. Save or run to use them.
 ParametersApplied	参数已应用；旧执行结果已失效。	Parameters applied. Previous results have been cleared.
 EditSubflow	编辑逐项子流程…	Edit per-item subflow…
 Confirm	确定	OK
@@ -494,7 +599,9 @@ SourceViewportPyramid	 · L{0} 瓦片	 · L{0} tiles
 SourceViewportOverview	 · 缩略预览	 · Overview
 SourceViewportPreparing	 · 后台生成预览…	 · Preparing preview…
 ProjectFileFilter	视构 VisionForge 工程 (*.json)|*.json	VisionForge project (*.json)|*.json
+OpenProjectFileFilter	工程或工程包 (*.json;*.vspkg)|*.json;*.vspkg|工程包 (*.vspkg)|*.vspkg|工程 (*.json)|*.json	Project or package (*.json;*.vspkg)|*.json;*.vspkg|Package (*.vspkg)|*.vspkg|Project (*.json)|*.json
 SaveProjectDialog	保存工程	Save project
+ProjectJsonSaveTitle	保存工程 JSON（换电脑请用“文件 → 打包换电脑”）	Save project JSON (use File → Package for another PC to transfer)
 ImageFileFilter	图像 (*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff)|*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff|所有文件|*.*	Images (*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff)|*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff|All files|*.*
 SaveUnsavedChanges	当前工程有未保存修改。是否先保存？	Save changes to the current project?
 AiConnectFirst	请先配置已有 Python 环境并连接 AI 工作区。	Configure an existing Python environment and connect the AI Workspace first.
@@ -514,7 +621,7 @@ AiGpuRequired	训练需要单张 CUDA GPU 编号，例如 0 或 cuda:0；不会�
 LanguageLoadError	界面语言读取失败，已使用简体中文。详情：	Could not load the interface language. Details: 
 LanguageSaveError	未能保存界面语言。详情：	Could not save the interface language. Details: 
 SubflowEditor	编辑逐项子流程	Edit per-item subflow
-SubflowGuide	① 当前项 Item：每次一个来源对象，接 ItemToRoi。② 索引 Index：从0开始，不是跨帧ID。③ 共享 Image：父节点必须明确连接同一原图。④ 收集输出：算法实际结果接 IterationOutput。\n业务未识别/不合格不等于执行异常。异常按父节点Stop/Continue策略处理；空集合为0项；取消或停止后的部分结果不能当作全部完成。仅顺序算法，禁止嵌套、相机和通信。完整示例：主界面“方案示例 → 集合与子流程”中的多区域OCR、Blob测量。	1. Item: Connect one source object per iteration to ItemToRoi. 2. Index: A zero-based position within this run. 3. Shared Image: Explicitly connect the same source image from the parent flow. 4. Output: Connect the algorithm result to IterationOutput.\nUnrecognized text or an NG result is a business outcome. For execution errors, the parent node's Stop/Continue setting applies. An empty collection has zero items. Cancelled or stopped runs may return partial results. Iterations run sequentially. Nested loops, cameras, and communication are excluded. See the multi-region OCR and Blob measurement examples.
+SubflowGuide	① 当前项：每次一个来源对象，连接到“当前项转ROI”。② 索引：从0开始，不是跨帧ID。③ 共享图像：父节点必须明确连接同一原图。④ 收集输出：算法实际结果连接到“收集当前项结果”。\n业务未识别/不合格不等于执行异常。异常按父节点的停止或继续策略处理；空集合为0项；取消或停止后的部分结果不能当作全部完成。仅顺序算法，禁止嵌套、相机和通信。完整示例：主界面“方案示例 → 集合与子流程”中的多区域文字识别和连通域测量。	1. Item: Connect one source object per iteration to ItemToRoi. 2. Index: A zero-based position within this run. 3. Shared Image: Explicitly connect the same source image from the parent flow. 4. Output: Connect the algorithm result to IterationOutput.\nUnrecognized text or an NG result is a business outcome. For execution errors, the parent node's Stop/Continue setting applies. An empty collection has zero items. Cancelled or stopped runs may return partial results. Iterations run sequentially. Nested loops, cameras, and communication are excluded. See the multi-region OCR and Blob measurement examples.
 OcrSubflowTemplate	OCR 子流程模板	OCR subflow template
 MeasurementDecisionTemplate	测量/判定模板	Measurement / decision template
 ApplySubflowNodeParameters	应用子节点参数	Apply node parameters
@@ -600,7 +707,7 @@ AiAnnotationImageReadout	{0}\n{1} × {2} 像素 · {3} 个标注	{0}\n{1} × {2}
 AiAnnotationApplyHint	编辑后点击“应用坐标 / 类别”；未编辑字段保留原始精度。	After editing, select Apply coordinates / class. Unedited fields keep their original precision.
 AiNoAnnotation	尚未选择标注。请在图像或标注列表中选择，或绘制新标注。	Select an annotation on the image or in the list, or draw a new one.
 AiNoStatistics	尚未计算实际标注统计。	No annotation statistics have been calculated.
-AiPreparationHint	预览仅查看切片；切片任务完成后仍需生成可训练数据集。进度数量不是训练Epoch。	Tile preview is for inspection. After tiling, generate the training dataset separately. Tile counts are separate from training epochs.
+AiPreparationHint	预览仅查看切片；切片任务完成后仍需生成可训练数据集。训练轮数请在训练页查看。	Tile preview is for inspection. After tiling, generate the training dataset separately. Tile counts are separate from training epochs.
 AiPreparationReset	预览、切片任务、可训练数据集是三个步骤；这些步骤均不会启动训练。	Previewing tiles, processing tiles, and generating a dataset are separate steps. None starts training.
 AiDatasetReady	可训练数据集生成完成。点击“用于模型训练”进入下一步；训练尚未开始。	Training dataset ready. Select Use for training to continue. Training has not started.
 AiDatasetYamlMissing	数据处理返回完成，但未找到data.yaml，请查看任务详情。	Processing finished but data.yaml was not found. Check the task details.
@@ -734,11 +841,11 @@ CollectionRunHelp	运行后选择集合输出端口；空集合与未执行分�
 CollectionSummary	{0} · 共{1}项 · 当前表格{2}项（绘制最多{3}项，底层数据不丢弃）	{0} · {1} total · {2} in table (up to {3} drawn)
 CollectionIndex	序号	Index
 CollectionBusinessState	业务状态	Business state
-CollectionItemDetails	序号（从0开始）：{0}\n来源：{1}\nFrameId：{2}\n坐标空间：{3}	Index (zero-based): {0}\nSource: {1}\nFrame ID: {2}\nCoordinate space: {3}
-CollectionDebugDetails	迭代 {0} · RunId {1}\n{2}：{3} · {4:F3} ms	Iteration {0} · Run ID {1}\n{2}: {3} · {4:F3} ms
+CollectionItemDetails	序号（从0开始）：{0}\n来源：{1}\n帧编号：{2}\n坐标空间：{3}	Index (zero-based): {0}\nSource: {1}\nFrame ID: {2}\nCoordinate space: {3}
+CollectionDebugDetails	迭代 {0} · 运行编号 {1}\n{2}：{3} · {4:F3} ms	Iteration {0} · Run ID {1}\n{2}: {3} · {4:F3} ms
 GraphInspectType	查看类型：{0}	Port type: {0}
 ResultChooseText	请选择本次执行的文本或OCR结果端口。	Select a text or OCR output from the current run.
-ParameterDraftPending	参数未应用	Unapplied changes
+ParameterDraftPending	参数已修改，待保存或运行	Edited · pending save or run
 DiscardDraftQuestion	有未应用的参数草稿。继续会放弃草稿。	There are unapplied parameter changes. Continuing discards the drafts.
 ShowInspector	检查器	Inspector
 HideInspector	收起检查器	Hide inspector
@@ -878,17 +985,16 @@ CalStep	步骤 {0}/{1} · {2}	Step {0}/{1} · {2}
 CalIntrinsicStep1	选板与导图	Choose board and photos
 CalIntrinsicStep2	检测与检查	Detect and review
 CalIntrinsicStep3	求解与保存	Solve and save
-CalExternalStep1	内参与标定板	Intrinsics and board
-CalExternalStep2	图像与位姿配对	Pair photos with poses
-CalExternalStep3	检测与分组	Detect and group
-CalExternalStep4	求解与验证	Solve and validate
-CalExternalStep5	导出	Export
+CalExternalStep1	准备资料	Prepare inputs
+CalExternalStep2	建立对应	Match observations
+CalExternalStep3	求解与验证	Solve and validate
 CalCoverage	完整点阵 {0}/{1} · 九宫格 {2}/9 · 横向 {3:P0} · 纵向 {4:P0}	Complete boards {0}/{1} · Coverage {2}/9 cells · Width {3:P0} · Height {4:P0}
 CalNoIntrinsics	尚未加载相机内参。	No camera intrinsics loaded.
 CalIntrinsicsInfo	内参 {0}×{1} · {2}\n{3}	Intrinsics {0}×{1} · {2}\n{3}
 CalNoPoseFile	尚未导入位姿。模板的平移在末列，末行为 [0,0,0,1]。	No poses loaded. Translation is in the last column. The last row is [0,0,0,1].
 CalPoseFileInfo	已配对 {0}/{1}\n{2}	Paired {0}/{1}\n{2}
-CalIntrinsicRms	拟合 RMS {0:F4} px · 最大法线夹角 {1:F1}°	Fit RMS {0:F4} px · Maximum view-normal angle {1:F1}°
+CalIntrinsicRms	拟合 RMS {0:F4} px · 最大法线夹角 {1}°	Fit RMS {0:F4} px · Maximum view-normal angle {1}°
+CalIntrinsicPoseWarning	姿态覆盖不足。即使 RMS 很小，焦距也可能不稳定。	Board tilt is limited. Focal length may be unstable even with a low RMS.
 CalIntrinsicResultHint	残差为投影减观测（原图像素）。箭头放大 10 倍。去畸变预览可与原图切换。	Residuals are projected minus observed pixels. Arrows are scaled ×10. Toggle the undistorted view to compare with the original.
 CalValidationHint	表中的 px 为单图重投影误差，mm 和 ° 来自两条刚体变换链。点选验证样本查看原图。	The table lists per-photo reprojection error in px. The mm and ° compare the two rigid transform chains. Select a validation row to see its photo.
 CalMetrics	{0} · {1} 张\n平移 RMS {2:F3} / 最大 {3:F3} mm\n旋转 RMS {4:F3} / 最大 {5:F3}°	{0} · {1} photos\nTranslation RMS {2:F3} / max {3:F3} mm\nRotation RMS {4:F3} / max {5:F3}°
@@ -926,6 +1032,9 @@ CalOperatorPlane	工作平面在机器人基座中的 Z（mm）	Work plane Z in 
 CalReplace	替换整批	Replace batch
 CalOpenTask	打开任务	Open task
 CalSaveTask	保存任务	Save task
+CalPortableFolder	打包标定任务…	Package calibration task…
+CalPortableTip	复制任务、照片及引用的内参和位姿到新文件夹。请确认这些文件可以带走。	Copy the task, photos, referenced intrinsics and poses into a new folder. Check permission to share these files.
+CalPortableSaved	请复制整个文件夹，在另一台电脑同一标定页面点“打开任务”选择 task.json。已保存到 {0}	Copy the entire folder. Use Open task on the same calibration page on the other PC and select task.json. Saved to {0}
 CalIssues	查看问题	View issues
 CalRelocateTask	重新定位目录	Relocate folder
 CalReplaceReviewed	当前批次有人工标记。替换会移除这些标记，请确认已保存任务。继续替换？	This batch has manual reviews. Replacing it removes them. Save the task first if you need them. Replace it?
@@ -1015,7 +1124,7 @@ CameraCalBayer	原始 Bayer 帧会保存为马赛克 PNG，标定采图会显式
 DeviceProjectOperations	工程与检测操作	Project and inspection
 CameraConfirmOverwrite	确认替换文件 {0}？	Replace the file {0}?
 CameraChooseFolderHint	选择图像文件夹并打开虚拟相机。不会自动采集或执行算法。	Choose an image folder and open the virtual camera. Capture and inspection start on demand.
-CameraFrameDescription	{0}×{1} {2} · 步长 {3} · 序号 {4}\n{5}\nFrameId {6} · {7:O}	{0}×{1} {2} · Stride {3} · Sequence {4}\n{5}\nFrameId {6} · {7:O}
+CameraFrameDescription	{0}×{1} {2} · 步长 {3} · 序号 {4}\n{5}\n帧编号 {6} · {7:O}	{0}×{1} {2} · Stride {3} · Sequence {4}\n{5}\nFrameId {6} · {7:O}
 CameraNoFrame	尚无当前预览帧。	No preview frame yet.
 CameraNoAcquisitionService	当前编辑会话没有可用的采集服务。	The current editor session has no acquisition service.
 CameraDiscovered	已枚举 {0} 个设备。请选择设备源和设备；枚举不会打开或采集。	Found {0} devices. Choose a source and device. Discovery leaves devices closed.
@@ -1029,7 +1138,7 @@ CameraStopped	采集已停止，预览资源已释放。	Acquisition stopped and
 CameraClosed	设备已关闭，连接和图像资源已释放。	The camera is closed. Connection and image resources were released.
 CameraNodeWriteUnavailable	当前宿主未配置工业相机节点写入命令。	This host does not support writing industrial camera nodes.
 CameraSelectDevice	请选择设备。	Choose a device.
-CameraNodeWritten	相机配置已写入正式节点。请连接 Image 端口并保存工程；打开工程不会自动采集。	Camera settings were written to the node. Connect the Image port and save the project. Capture starts on demand.
+CameraNodeWritten	相机配置已写入正式节点。请连接图像端口并保存工程；打开工程不会自动采集。	Camera settings were written to the node. Connect the Image port and save the project. Capture starts on demand.
 CameraBindBeforeNewDetection	请先把所选设备写入相机节点并连接检测流程；预览帧不会隐式替代新帧采集。	Bind the selected device to a camera node and connect the inspection flow to capture a new frame.
 CameraWrongParameterOwner	参数不属于当前打开设备。	This parameter belongs to a different device.
 CameraParameterNotWritable	该参数当前不可写；需要时先停止采集。	This parameter is currently read-only. Stop acquisition if required.
@@ -1050,7 +1159,7 @@ CameraWritable	可写	Writable
 CameraApply	应用	Apply
 CameraRunAction	执行动作	Run action
 CameraParameterStep	步长 {0:G}	Step {0:G}
-CameraParameterBoolean	{0}需要 True 或 False。	{0} requires True or False.
+CameraParameterBoolean	{0}需要填写 True（真）或 False（假）。	{0} requires True or False.
 CameraParameterInteger	{0}需要整数。	{0} requires an integer.
 CameraParameterNumber	{0}需要有限数值。	{0} requires a finite number.
 CameraParameterEnum	{0}的选项无效。	{0} has an invalid selection.
@@ -1081,7 +1190,7 @@ CameraFrameRateRange	帧率必须在 0.1 至 1000 之间。	Frame rate must be b
 CameraSelectDiscoveredDevice	请选择已枚举的设备。	Choose a discovered device.
 CameraFreezeBeforeDetection	请先单帧采集或停止预览，获得明确的冻结帧。	Capture one frame or stop the preview to freeze a frame before inspection.
 CameraBindBeforeDetection	请先将设备写入相机节点并连接检测流程。	Bind the device to a camera node and connect the inspection flow first.
-CameraFrozenDetected	已检测冻结帧：序号 {0}，FrameId {1}。{2}	Inspected frozen frame {0} (FrameId {1}). {2}
+CameraFrozenDetected	已检测冻结帧：序号 {0}，帧编号 {1}。{2}	Inspected frozen frame {0} (FrameId {1}). {2}
 CameraContinuousDetectionRunning	连续检测运行中。队列最多 1 帧，繁忙时仅保留最新待检帧。停止会取消并释放等待帧。	Continuous inspection is running. The queue keeps only the newest pending frame. Stopping cancels and releases it.
 CameraSavePixelBudget	保存图像最多支持一亿像素。	Image export supports up to 100 million pixels.
 CameraVirtualDeviceName	文件夹虚拟相机	Virtual folder camera
@@ -1148,7 +1257,7 @@ Ros2DiagnosticLoopback	ROS 2 网关地址必须是本机数值环回地址。	Th
 Ros2DiagnosticPort	ROS 2 网关端口必须在 1..65535。	The ROS 2 gateway port must be between 1 and 65535.
 Ros2DiagnosticTimeoutRange	ROS 2 超时必须在 100..10000 ms。	The ROS 2 timeout must be between 100 and 10000 ms.
 Ros2DiagnosticTopic	使用有效的 ROS 命名空间和关节话题，每项最多 128 字符。	Use a valid ROS namespace and joint state topic, each up to 128 characters.
-Ros2DiagnosticFrames	基座和工具 frame 应为不同的无前导斜线标识，每项最多 128 字符。	Use distinct base and tool frame names with no leading slash and up to 128 characters each.
+Ros2DiagnosticFrames	基座和工具坐标系 应为不同的无前导斜线标识，每项最多 128 字符。	Use distinct base and tool frame names with no leading slash and up to 128 characters each.
 Ros2DiagnosticDisconnectFirst	先断开当前 ROS 2 会话才能切换配置。	Disconnect the current ROS 2 session before changing its configuration.
 Ros2DiagnosticHandshake	ROS 2 网关握手配置、模式或身份不匹配。	The ROS 2 gateway handshake returned a different configuration, mode, or identity.
 StatusPrefixRos2DiagnosticWait	等待必须为 0..8000 ms 且小于请求超时。	Wait time must be 0–8000 ms and shorter than the request timeout.
@@ -1159,7 +1268,7 @@ Ros2DiagnosticDisconnected	ROS 2 会话已断开。	The ROS 2 session disconnect
 Ros2DiagnosticCancelled	ROS 2 请求已取消或会话已断开。	The ROS 2 request was cancelled or the session disconnected.
 Ros2DiagnosticTimeout	ROS 2 网关请求超时；已关闭连接，重新连接可继续。	The ROS 2 gateway request timed out and the connection was closed. Reconnect to continue.
 Ros2DiagnosticUnreachable	ROS 2 网关不可达或已断开。	The ROS 2 gateway is unreachable or disconnected.
-Ros2DiagnosticStateIdentity	ROS 2 状态与当前网关、会话、话题或 frame 不一致。	The ROS 2 state has a different gateway, session, topic, or frame.
+Ros2DiagnosticStateIdentity	ROS 2 状态与当前网关、会话、话题或坐标系不一致。	The ROS 2 state has a different gateway, session, topic, or frame.
 Ros2DiagnosticEmptyResponse	ROS 2 网关未返回预期的结构化数据。	The ROS 2 gateway returned unexpected state data.
 Ros2DiagnosticReplyIdentity	ROS 2 网关响应的协议、请求或会话标识不匹配。	The gateway response has a different ROS 2 protocol, request, or session ID.
 Ros2DiagnosticGatewayError	ROS 2 网关请求失败。	The ROS 2 gateway request failed.
@@ -1240,9 +1349,9 @@ CalImportResourceConflict	已有同名标定资源内容不符，已保留原文
 CalExitWorkingBatch	退出会丢失当前标定窗口中的样本选择和检查进度。已保存或导入的标定资源可继续使用。退出软件？	Exit and discard the current batch selections and review progress? Saved or imported calibration resources remain available.
 CalGeometryMissing	请一次核对整批相机、镜头、对焦、裁剪及板的固定方式。备注可留空。	Check the camera, lens, focus, crop and board mounting once for the batch. Notes are optional.
 CalExtrinsics	外参标定	Extrinsic calibration
-CalCameraMount	相机装在哪里？	Where is the camera mounted?
-CalMountEyeToHand	相机固定在工作站（眼在手外）	Camera fixed at the station (eye-to-hand)
-CalMountEyeInHand	相机装在机器人末端（眼在手上）	Camera mounted on the robot end (eye-in-hand)
+CalMountMode	外参标定方式	Extrinsic calibration mode
+CalMountEyeToHand	六轴 · 固定相机（眼在手外）	6-axis · Fixed camera (eye-to-hand)
+CalMountEyeInHand	六轴 · 末端相机（眼在手上）	6-axis · Robot-mounted camera (eye-in-hand)
 CalMountExplanationEyeToHand	相机固定，标定板随末端移动。输出 base_T_camera，验证末端与板的相对位姿是否一致。	The camera is fixed and the board moves with the robot. Outputs base_T_camera and checks that the board pose relative to the end remains constant.
 CalMountExplanationEyeInHand	相机随末端移动，标定板固定。输出 end_T_camera，验证板在基座中的位姿是否一致。	The camera moves with the robot and the board is fixed. Outputs end_T_camera and checks that the board pose in the base frame remains constant.
 CalChooseDataset	选择数据目录	Choose data folder
@@ -1315,8 +1424,8 @@ CalAdjustBoard	检查标定板参数	Check board settings
 通过缩小图定位，在原图精修角点。	通过缩小图定位，在原图精修角点。	Located at reduced scale and refined on the original image.
 CalPartialPoseConfirm	文件缺少 {0}。从当前界面补齐后将采用：{1}。只有核对控制器导出的实际约定后才继续。	The file omits {0}. Using the current settings for those fields gives {1}. Continue only after checking the controller export.
 CalPoseSource_operator_confirmed_partial	人工确认文件缺失字段	Operator confirmed missing metadata
-CalDatasetRestoreTask	这个目录包含旧版标定任务。要恢复任务及其中的照片和人工检查记录吗？	This folder contains a saved calibration task. Restore its photos and review decisions?
-CalDatasetReplaceWithTask	这个目录包含旧版标定任务。恢复它将替换当前未保存的标定检查，是否继续？	A saved task was found. Restoring it will replace the current calibration review. Continue?
+CalDatasetRestoreTask	这个目录包含标定任务。要恢复任务及其中的照片和人工检查记录吗？	This folder contains a saved calibration task. Restore its photos and review decisions?
+CalDatasetReplaceWithTask	打开标定任务会替换当前未保存的标定检查，是否继续？	Opening the task will replace the current unsaved calibration review. Continue?
 按照片读取实际位姿	按照片读取实际位姿	Load actual pose for photo
 CalNominalHalfStep	标称横向半步长 s（mm）	Nominal horizontal half-step s (mm)
 CalMeasuredHalfStep	实测横向半步长 s（mm）	Measured horizontal half-step s (mm)
@@ -1331,3 +1440,528 @@ ResultPreviewCancelled	节点运行已取消。	The node was cancelled.
 ResultPreviewDisabled	节点已禁用。	The node is disabled.
 ResultPreviewNotRetained	该输出超过结果缓存预算，本轮未保留。	This output was discarded by the result cache budget.
 ResultPreviewNoOutput	该端口没有本轮结果。	This port has no result in the current run.
+CalMountFourAxisPlane	四轴 · 固定相机平面定位	4-axis · Planar positioning with fixed camera
+PlaneSingleAxisHint	固定相机与单轴转动样本可继续四轴求解。当前照片、棋盘格检测、内参和配对位姿会直接带入。	Continue with 4-axis calibration for a fixed camera and single-axis motion. Photos, board detections, intrinsics and paired poses carry over.
+CalScaraContinue	补充数据继续求解	Complete inputs and continue
+CalScaraReuseCount	已复用 {0} 组棋盘格照片和位姿。填写工作面 Z，并核对下方产品接触记录。	Reusing {0} paired board views and poses. Enter the work-plane Z and check the product contacts below.
+CalScaraSameBase	已确认产品接触读数在同一基座下，接触 TCP 偏移已核对。	The product contacts use the same base frame and the contact TCP offset has been checked.
+CalScaraImportContacts	导入接触点 JSON	Import contact JSON
+CalScaraAddPhotos	添加产品照片	Add product photos
+CalScaraRemovePhoto	移除所选照片	Remove selected photo
+CalScaraProductPhotos	产品照片	Product photos
+CalScaraPhotoInstructions	每张原图点选中心和头部，填写实测 X、Y、R。新增时先补足两张拟合图，后续照片验证。导入时沿用原分组。	Pick the center and head on each original photo and enter measured X, Y and R. Add two fit photos first, then independent checks. Imported groups are preserved.
+CalScaraExcludedCount	其中 {0} 张按接触点文件排除。	The contact data excludes {0} of those photos.
+CalScaraSomePhotosSkipped	已跳过同名照片，或照片数量已达 120 张上限。	Duplicate filenames or photos beyond the 120-photo limit were skipped.
+CalScaraFitPhoto	第 {0} 张 · 拟合读数	Photo {0} · Fit measurements
+CalScaraCheckPhoto	第 {0} 张 · 验证读数	Photo {0} · Validation measurements
+CalScaraChooseThreePhotos	请补足两张拟合图及一张独立验证图。	Add at least two fit photos and one independent validation photo.
+CalScaraPhotoIncomplete	{0}：请在原图点选产品中心和头部，并填完 X、Y、R。	{0}: Pick the product center and head in the original image and fill in X, Y, and R.
+CalScaraRepick	重新点选中心和头部	Pick center and head again
+CalScaraChooseProductPhoto	请添加并选择一张产品原图。	Add and select an original product photo.
+CalScaraPickCenter	左键单击产品中心。滚轮缩放，拖动平移。	Left-click the product center. Scroll to zoom and drag to pan.
+CalScaraPickHead	左键单击能区分正反的产品头部。	Left-click a distinctive point at the head of the product.
+CalScaraPointsReady	已选中心和头部。需要调整时可重新点选。	Center and head selected. Use the pick-again button to make changes.
+CalScaraCenterLabel	中心	Center
+CalScaraHeadLabel	头部	Head
+CalScaraConvertPhotos	换算产品照片	Convert product photos
+CalScaraConversionHint	沿用本次四轴外参，固定 Z = {0:F3} mm。新照片可手动点选；框选一次有正反特征的模板后，选择新图即可自动定位。结果仅供离线复核。	Uses the current 4-axis estimate at fixed Z = {0:F3} mm. Pick points manually or teach a distinct feature once to locate products as you select new images. Results are for offline review.
+CalScaraDrawProductFeature	框选定位模板	Draw localization template
+CalScaraDrawProductFeatureHint	拖框圈出只随产品移动、且能区分正反的特征。	Draw a box around a distinctive feature that moves with the product and identifies its orientation.
+CalScaraProductFeatureReady	模板已建立。打开新照片或点击“自动定位”，在图上核对中心和头部。	Template ready. Add a new photo or click Locate automatically, then check the center and head on the image.
+CalScaraRecognizePhoto	自动定位	Locate automatically
+CalScaraRecognizing	正在检查产品特征…	Checking the product feature…
+CalScaraNoProductMatch	当前照片没有可靠的匹配。请重新点选中心和头部，或更换模板。	No reliable match for this photo. Pick the center and head manually or teach a different template.
+CalScaraProductMatchScore	匹配分数 {0:P0}。请看图核对中心和头部。	Match score {0:P0}. Check the center and head on the image.
+CalScaraContactsNeededFull	请填写至少 3 张不同工件照片的文件名、中心和头部像素及接触 X、Y、R。	Enter filename, center and head pixels, contact X and Y, and R for at least three distinct product photos.
+CalScaraInvalidInputFile	接触点文件格式无效。请选择四轴接触点输入 JSON。	Invalid contact data. Choose a 4-axis contact input JSON.
+CalScaraMissingPhoto	找不到接触点原图 {0}。请把它放在当前数据目录。	Product photo {0} was not found. Put it in the current dataset folder.
+CalScaraWrongPhoto	工件原图 {0} 的尺寸或坐标与内参不符。	Product image {0} has a different size or coordinate space from the intrinsics.
+CalScaraFramePending	试算按接触坐标与基座重合计算。接触坐标系与 TCP 仍需核对。	The calculation assumes contacts are in the base frame. Confirm their coordinate frame and TCP.
+CalScaraLimitsExceeded	留出的棋盘格或接触点误差超过当前验收限值。结果供诊断复核。	Held-out board or contact errors exceed the current limits. Review this diagnostic result.
+CalScaraContinuationDiagnostic	已得到四轴外参试算和独立残差，可保存报告。	The 4-axis estimate and held-out errors are available in the diagnostic report.
+PlaneModeHint	用固定定位板标定 XY 和基座方向。验证通过后填写输出 Z。	Calibrate XY and base orientation with a fixed fixture board. Enter output Z after validation.
+PlaneScaraModeHint	输入工件平面的实际基座 Z，使用棋盘格位姿与产品接触点一起试算 XYZR。	Enter the actual base-frame Z of the work plane and combine board poses with product contacts to estimate XYZR.
+PlaneHeightLabel	定位平面的基座 Z（mm）*	Work plane Z in robot base frame (mm) *
+PlaneHeightHint	填写定位点实际所在平面的基座 Z。接近高度、工具长度和 TCP 偏移在抓取流程另行处理。	Enter the base-frame Z of the actual locating plane. Apply approach height, tool length and TCP offsets separately in the pick operation.
+PlaneOutputZLabel	手填输出 Z（mm）	Manual output Z (mm)
+PlaneOutputZHint	Z 按填写值输出。XY 和 R 对应实际拍摄标定的平面。	Z is output as entered. XY and R refer to the physical plane used for calibration.
+PlaneSetOutputZ	定位板验证已通过。填写输出 Z 即可保存或创建产品定位流程。	Fixture board validated. Enter output Z to save or create the product localization flow.
+PlaneNeedsBaseFrame	请填写基座坐标系名称。	Enter the name of the robot base frame.
+PlaneTolerance	允许最大 XY 误差（mm）	Maximum XY error (mm)
+PlaneConfirmGeometry	已确认原图与内参使用相同相机和镜头设置，尺寸一致，未裁剪、缩放或预先去畸变	Same camera and lens settings as the intrinsics, original size, without cropping, resizing or prior undistortion
+PlanePointsTitle	图像像素与基座 XY 对应点	Image pixel to base XY correspondences
+PlaneCollectHint	点选固定定位板上的标记，输入实测基座 X、Y。先录入能包住产品摆放范围的四个外侧点，再录入一个内部验证点。	Click a fixed fixture-board mark and enter its measured base X and Y. Use four outer marks enclosing the product area, then measure one check mark inside it.
+PlaneBoardPointsTitle	定位板标记 · 图像像素与基座 XY	Fixture-board marks · Image pixels and base XY
+PlaneProductSetup	用此定位板创建自动产品定位	Create automatic product localization from this board
+PlaneProductInstructions	在产品原图上框住能辨别方向的特征，先登记头部，再点中心。四轴默认最低匹配分 0.92。创建流程后请用未参与示教的产品、空场和干扰图复验 XY 与 R。	Box a distinctive feature, mark the head, then pick the center. The default four-axis score threshold is 0.92. Verify XY and R on separate product, empty-scene and distractor images.
+PlaneProductDraw	框选模板	Draw template box
+PlaneProductToolAngle	夹爪 R 零位与转轴偏心（可选）	Gripper R zero and axis offset (optional)
+PlaneToolHint	从中心指向头部，基座 +X 为 0°，朝 +Y 为正。填写这张图的实测 R 后，按最接近该值的等效角输出。偏心请填 R=0° 时从转轴到产品中心的基座分量。同轴或控制器已补偿 TCP 时两项保持 0。	Heading runs from center to head, from base +X toward +Y. Enter the measured R for this photo to use the nearest equivalent angle. Enter the axis-to-center vector at R=0° in base mm. Keep both offsets at 0 for a centered tool or controller TCP compensation.
+PlaneToolX	偏心 X（mm）	Offset X (mm)
+PlaneToolY	偏心 Y（mm）	Offset Y (mm)
+PlaneToolNeedOffset	偏心 X、Y 请填实测数值。启用偏心时也需填写这张照片的实测 R。	Enter measured X and Y offsets. For a nonzero offset, enter the measured R for this photo too.
+PlaneToolOutside	偏心补偿后转轴超出定位板范围，请核对方向、毫米单位及 R 零位。	The compensated axis is outside the fixture area. Check the direction, millimetres and R zero.
+PlaneToolPreview	示教预览 · 转轴 X {0:F3} / Y {1:F3} / Z {2:F3} mm · R {3:F3}° · 零位修正 {4:F3}°。请核对示教值和机械行程。	Teaching preview · Axis X {0:F3} / Y {1:F3} / Z {2:F3} mm · R {3:F3}° · zero correction {4:F3}°. Check teaching values and travel limits.
+PlaneProductReferenceAngle	基准图示教 R（°）	Taught R for reference photo (°)
+PlaneProductCreate	创建产品定位流程	Create product localization flow
+PlaneProductChoosePhoto	请在照片列表选择产品原图。	Select an original product image in the photo list.
+PlaneProductNeedTemplate	请在产品原图上框选模板。	Draw a template box on the product image.
+PlaneProductNeedHeading	请点产品头部，再点击「把当前像素设为产品头部」。	Pick the product head, then click Mark selected pixel as product head.
+PlaneProductNeedCenter	请在同一张照片点选产品中心，与头部间隔至少 2 像素。	Pick the product center in the same image, at least 2 pixels away from the head.
+PlaneHeadLabel	头部	Head
+ScaraRepeatedPhoto	这张原图已有接触点。修改时请选中该行并更新，独立验证请换用另一张实测原图。	This image already has a contact. Select and update its row or use a separate measured photo for validation.
+PlaneProductNeedAngle	基准 R 须填写有效角度或留空。	Enter a valid reference angle or leave it empty.
+PlaneProductNeedCoverage	产品中心和头部须位于定位板标记包围的有效区域内。	The product center and head must lie inside the calibrated area of the fixture board.
+PlaneProductUnstableTemplate	模板在基准图上无法稳定匹配到原位置和原方向，请框住更明显的头部特征。	The template does not reliably match the reference position and orientation. Select a more distinctive head feature.
+PlaneProductCreated	已创建定位流程。运行后先检查 Found 和 Reason，再核对基座 XYZR。启用偏心时 XY 为转轴位置。	Localization flow created. Check Found and Reason before using base XYZR. With offset compensation, XY represents the rotation axis.
+PlaneProductReadNode	读取产品原图	Read product image
+PlaneProductMatchNode	匹配产品头部特征	Match product head feature
+PlaneProductBoardNode	加载固定定位板标定	Load fixed fixture-board calibration
+PlaneProductPoseNode	产品中心与基座 XYZR	Product center and base XYZR
+PlaneGroupSummary	拟合点 {0} · 独立验证点 {1}	Fit points {0} · Independent checks {1}
+PlaneChoosePhoto	请选择一张照片，可在同一张照片上录入多个点。	Select a photo. You can enter multiple points on the same photo.
+PlaneAddIndependentCheck	请在拟合点包围的区域内添加一个独立实测点，验证通过后即可保存。	Add a separately measured point inside the fit area. You can save after it passes validation.
+PlaneTrialSolve	诊断试算	Run diagnostic fit
+PlaneAdvanced	高级设置与复用现场资料	Advanced settings and existing photos or poses
+CalScaraContacts	使用棋盘格位姿和产品接触点试算 XYZR	Estimate XYZR from board poses and product contacts
+CalScaraDetectBoards	检测已配对棋盘格	Detect paired calibration boards
+CalScaraRobotAngle	机械臂实际接触角 R	Measured robot contact angle R
+CalScaraMarkHeading	把当前像素设为产品头部	Mark selected pixel as product head
+CalScaraCollect	先点产品头部并登记方向，再点产品中心，填写同一基座坐标系下的接触 X、Y 和 R。前两点用于拟合，第三点验证。	Pick and mark the product head, then pick its center. Enter measured X, Y and R in the same base frame. Fit with the first two contacts and check with the third.
+CalScaraHeadingNeeded	请先登记同一张照片中的产品头部，再点产品中心并填写机械臂实际 R。	Mark the product head in the same image, then pick its center and enter the measured robot angle.
+CalScaraBoardsNeeded	请导入棋盘格照片及配对位姿，检测至少六组方向可确认的棋盘格样本。	Import photos and paired robot poses. Detect at least six board observations with resolved orientation.
+CalScaraCommonFrame	棋盘格位姿和接触坐标须转换到同一基座坐标系。	Convert board poses and contacts to the same robot base frame.
+CalScaraContactsNeeded	请录入两个拟合接触点和一个独立验证点。	Enter two fit contacts and one independent check.
+CalScaraSolve	试算四轴 XYZR	Estimate 4-axis XYZR
+CalScaraSolved	四轴试算完成，请核对坐标系、TCP 和验证偏差。	4-axis estimate ready. Check coordinate frames, the TCP and validation errors.
+CalScaraSaveReport	保存四轴试算报告	Save 4-axis diagnostic report
+CalScaraProjection	仅供诊断，未经定位验收 · X {0:F3} / Y {1:F3} / Z {2:F3} mm · R {3:F3}°	Diagnostic estimate only, unverified · X {0:F3} / Y {1:F3} / Z {2:F3} mm · R {3:F3}°
+CalScaraMetrics	试算 · R 零位修正 {0:+0.000;-0.000;0.000}° · 棋盘格拟合 / 验证 RMS {1:F2} / {2:F2} px	Diagnostic · R zero correction {0:+0.000;-0.000;0.000}° · Board fit / validation RMS {1:F2} / {2:F2} px
+CalScaraResultRow	{0} · {1} · X {2:F3} / Y {3:F3} / Z {4:F3} mm · R {5:F3}° · XY 偏差 {6:F2} mm · R 残差 {7:F3}°	{0} · {1} · X {2:F3} / Y {3:F3} / Z {4:F3} mm · R {5:F3}° · XY error {6:F2} mm · R residual {7:F3}°
+PlaneError	误差（mm）	Error (mm)
+PlaneAddPoint	添加点	Add point
+PlaneUpdatePoint	更新选中点	Update selected
+PlaneDeletePoint	移除选中点	Remove selected
+PlaneSameTcpConfirm	我已核对：选中的图像点与已核验的固定 TCP 原点是同一物理点。	I have checked that the selected pixel and the verified fixed TCP origin represent the same physical point.
+PlaneUseTcpXY	填写此帧实测 TCP 的 XY	Fill XY from verified frame TCP
+PlanePointLimit	最多支持 120 个对应点，请移除无需使用的记录。	At most 120 correspondences are supported. Remove unused rows.
+PlanePointInputNeeded	请在原图上点选未排除的样本，填写实测 X、Y 和基座名称。	Click a point in an included original photo and enter measured X, Y and the base frame name.
+PlanePointImageMismatch	当前照片 {0}×{1} 与内参原始成像几何不符。请选择未裁剪、未缩放的 {2}×{3} 原图。	Current photo ({0}×{1}) does not match the intrinsics capture geometry. Use a full, unscaled {2}×{3} original.
+PlaneTcpNeedsActual	需要与当前照片绑定且已核验的固定 TCP 实际反馈，基座名称必须一致。请确认像素和 TCP 原点为同一物理点，或手动填写实测 XY。	The selected photo needs verified feedback from the fixed TCP in the same base frame. Confirm both refer to the same physical point or enter measured XY.
+PlaneTcpHeightMismatch	此帧 TCP 原点与工作平面 Z 差值超过 0.5 mm。请核对实物点并填写实测 XY。	The TCP origin differs from the work plane Z by more than 0.5 mm. Verify the physical point and enter measured XY.
+PlaneTrialMeasured	像素 ({0:F2}, {1:F2}) → 基座 ({2:F3}, {3:F3}, {4:F3}) mm。实测 XY ({5:F3}, {6:F3}) mm；ΔX {7:F3}、ΔY {8:F3}、距离误差 {9:F3} mm。{10}	Pixel ({0:F2}, {1:F2}) → base ({2:F3}, {3:F3}, {4:F3}) mm. Measured XY ({5:F3}, {6:F3}) mm; ΔX {7:F3}, ΔY {8:F3}, distance error {9:F3} mm. {10}
+PlaneOutside	有效区域外	Outside validated area
+PlaneTrialResult	像素 ({0:F2}, {1:F2}) → 基座 X {2:F3}、Y {3:F3}、Z {4:F3} mm	Pixel ({0:F2}, {1:F2}) → base X {2:F3}, Y {3:F3}, Z {4:F3} mm
+PlaneTrialOutside	像素 ({0:F2}, {1:F2}) 位于有效区域外。	Pixel ({0:F2}, {1:F2}) is outside the validated area.
+PlaneNeedsHeight	请填写工作平面 Z（mm）和基座坐标系名称。	Enter the work plane Z (mm) and base frame name.
+PlaneNeedsGeometry	请先确认照片使用与内参一致的原始成像设置。	Confirm that photos use the original capture geometry of the intrinsics.
+PlaneNeedsTolerance	请填写大于零的误差限值（mm）。	Set a positive error limit (mm).
+PlaneStalePoints	有对应点的图像、工作平面或基座发生变化，请逐行重测或移除失效点后再求解。	Some correspondences no longer match the photo, plane or base frame. Remeasure or remove those rows.
+PlaneNeedsFit	请在工作区域四周和中心录入至少四个分散的拟合点，并为正式使用另测独立验证点。	Add at least four well-spread fit points. Measure separate check points for operational use.
+PlaneVerified	四轴平面标定已通过独立验证。可点击原图试算、保存或导入当前方案。	Independent checks passed. Click the source image to try a point, save the map or import it into the current project.
+PlaneNeedsValidation	当前为诊断试算。请至少添加一个不参与拟合的独立验证点。	Diagnostic result. Add at least one independent check that was not used for fitting.
+PlaneReviewErrors	平面映射未通过验证。请按表格中的点编号检查误差或有效区域。	Validation failed. Check each flagged point in the table for its error or coverage.
+PlaneTrialUnverified	仅供诊断，平面尚未通过验证。	Diagnostic only. Plane validation pending.
+PlaneCheckOutside	{0} 超出拟合点包围范围。请在外侧补充实测拟合点，保留独立验证点。	{0} falls outside the fitted area. Add measured fit points around it and retain independent checks.
+PlaneWorstCheck	{0} 的偏差最大，{1:G5} mm 超过 {2:G5} mm。请核对标记、基座 XY 顺序和毫米单位。	{0} has the largest error, {1:G5} mm against the {2:G5} mm limit. Check the mark, base XY order and millimetre units.
+PlaneResultStale	工作平面或样本条件已变化，需要重新求解。	Plane or sample conditions changed. Solve again.
+PlanePointStale	需要重新测量	Remeasure
+PlaneReuseSummary	{0} 张照片，{1} 张检出标定板，{2} 张有位姿。检测点不会自动与 TCP 配对。缺少棋盘参考点的基座 XY 时，请在图中选点并录入实测 XY。	{0} photos, {1} boards detected, {2} with poses. Board points are never paired with TCP origins automatically. Click a reference point and enter its measured base XY.
+PlaneDiagnosticPoses	当前存在目标或未核验位姿，仅供诊断，不能用来填写实测 XY。	Some poses are commanded or unverified. They are for diagnosis only and cannot supply measured XY.
+PlaneSelectedPixel	原图像素 u = {0:F2}，v = {1:F2}	Source pixel u = {0:F2}, v = {1:F2}
+PlaneClickPixel	点击原图选点，求解后可点击原图试算。	Click the source photo to select a point or try the mapping.
+PlaneFitStats	拟合 {0} 点，RMS {1:F3} / 最大 {2:F3} mm。{3}	Fit {0} points, RMS {1:F3} / max {2:F3} mm. {3}
+PlaneValidationStats	独立验证 {0} 点，RMS {1:F3} / 最大 {2:F3} mm。	Independent checks {0}, RMS {1:F3} / max {2:F3} mm.
+PlaneValidationNotMeasured	尚无独立验证数据。	Independent checks have not been measured.
+加载四轴平面标定	加载四轴平面标定	Load 4-axis plane calibration
+像素转四轴基座 XY	像素转四轴基座 XY	Pixel to 4-axis base XY
+四轴平面标定 JSON 路径	四轴平面标定 JSON 路径	4-axis plane calibration JSON path
+预期基座坐标系（可留空）	预期基座坐标系（可留空）	Expected base frame (optional)
+填写后，资源记录的基座坐标系必须与此值一致。输出单位始终为毫米。	填写后，资源记录的基座坐标系必须与此值一致。输出单位始终为毫米。	When set, the calibration resource must use the same base frame. Outputs are in millimetres.
+AiDecisionOptions	类别、判定与匹配	Classes, decisions and matching
+AiKeepIds	保留类别 ID（空为全部）	Retain class IDs (blank for all)
+AiNgIds	预测 NG 类别 ID（空为全部保留框）	NG class IDs (blank for all retained)
+AiNgMinimum	预测 NG 最少框数	Minimum count for NG
+AiMatchThreshold	真值匹配 IoU（独立于 NMS）	Matching IoU (independent of NMS)
+AiIndustrial	真实标签评估 · 工业统计	Evaluate labels · Operating point
+AiOfficial	官方 AP · PT	Official AP · PT
+AiPtRestriction	官方 AP 仅支持整图 PT CUDA。官方验证与同源对照不支持输出类别筛选。	Official AP requires full-image PT CUDA. AP and PT comparison require all output classes.
+AiDatasetRequired	请选择评估用 data.yaml 的完整路径。	Select the full path of the evaluation data.yaml.
+AiTruthHint	仅使用已确认标签。任一缺陷为真 NG，空标签为真 OK。已导出切片按片统计。	Use confirmed labels only. Any defect means true NG. Empty labels mean true OK. Exported tiles count individually.
+AiNodeLimits	创建或更新时保留节点 ROI。NG 与匹配规则只用于工作区，请单独配置流程判定。	The node retains its ROI. NG and matching rules stay in the workspace. Configure the flow decision separately.
+AnalysisTitle	过杀漏检分析	False rejects and escapes
+Analysis_all	全部	All
+Analysis_valid	有效	Valid
+Analysis_overkill	过杀	False rejects
+Analysis_miss	漏检	Escapes
+Analysis_pending	待复判	Unverified
+Analysis_failed	失败	Failed
+Analysis_excluded	已排除	Excluded
+Analysis_correct_ok	正确 OK	True OK
+Analysis_correct_ng	正确 NG	True NG
+Analysis_tp	TP	TP
+Analysis_fp	FP	FP
+Analysis_fn	FN	FN
+AnalysisUnknown	未知	Unknown
+AnalysisNA	无适用样本	No applicable samples
+AnalysisNoBoxes	无完整框真值	No verified boxes
+AnalysisEmpty	暂无可用明细	No records
+AnalysisLoading	正在读取历史明细…	Loading saved results…
+AnalysisTiles	含导出切片，按输入文件统计（非整图）	Includes exported tiles · Counts by file
+AnalysisUnknownUnit	历史记录 · 原图单位未知	Legacy record · Source unit unknown
+AnalysisImages	图片级	Image level
+AnalysisObjects	仅看有框真值的记录	Verified box records only
+AnalysisActual	真值 → 预测	Truth → prediction
+AnalysisBatch	采集批次	Batch
+AnalysisPrevious	上一张	Previous
+AnalysisNext	下一张	Next
+AnalysisLocate	定位错框	Locate error
+AnalysisTruth	人工框	Truth
+AnalysisPred	预测框	Predictions
+AnalysisReason	判定依据	Decision evidence
+AnalysisLegend	青色为人工框，黄色为预测框。红色 FN 表示未匹配真值，橙色 FP 表示未匹配预测。错类同时计 FP 和 FN。	Teal shows truth, yellow shows predictions. Red FN and orange FP mark unmatched boxes. Wrong classes count as both FP and FN.
+AnalysisSnapshot	实际配置	Effective settings
+AnalysisDataset	样本集	Dataset
+AnalysisWrongClass	错类	Wrong class
+AnalysisDuplicate	重复框	Duplicate
+AnalysisMinNG	预测 NG 最少框数	Min. count for NG
+AnalysisKnownRule	真值规则为任一已确认缺陷判 NG	Truth is NG for any confirmed defect
+AnalysisAllClasses	全部类别	All classes
+AnalysisNoMatch	无符合条件的记录	No matching records
+AnalysisUnverified	无真值，不计入准确率	No ground truth · Excluded from rates
+AnalysisUpgrade	所选服务版本不支持统一评估。请在工作区环境选择与当前程序配套的 service.py 后重连。	The selected service lacks unified evaluation. Select this build's service.py and reconnect.
+AnalysisStale	选择或设置已变化，请重新校验模型。	Selection or settings changed. Check the model again.
+ReviewState	人工复判	Review
+ReviewQueued	待用样本	Queued
+ReviewProtected	受保护	Protected
+Review_pending	未确认	Unconfirmed
+Review_NG	缺陷	NG
+Review_OK	正常	OK
+Review_defer	暂缓	Defer
+Review_ignore	忽略	Ignore
+ReviewNeedsBoxes	需补标	Boxes required
+ReviewField	导入现场图	Import field images
+ReviewCsv	导入复判清单	Import decisions
+ReviewCsvHelp	UTF-8 CSV，列名 file,quality,reason,batch,part。前两列必填，判定填 OK 或 NG。	UTF-8 CSV. Required file,quality (OK or NG). Optional reason,batch,part.
+ReviewAgain	另存复判分析	Save revised analysis
+ReviewReason	原因	Reason
+ReviewOk	确认正常	Confirm OK
+ReviewNg	确认缺陷	Confirm NG
+ReviewEdit	修正标注	Edit boxes
+ReviewAdd	加入待训练	Queue sample
+ReviewUndo	撤销改判	Undo decision
+ReviewAdvanced	批次、工件、用途与修订	Batch, part, use and history
+ReviewPart	工件 ID（同工件多视图共用）	Part ID (shared by all views)
+ReviewRemove	移出队列	Remove
+ReviewReplacement	预留新验收样本	Reserve for testing
+ReviewPromote	申请验收图转训练	Move test sample to training
+ReviewPromotion	必须另选独立替代验收图并创建新版本。采用新版后旧验收对比失效。确认批准这张图片转训练？	An independent replacement and a new version are required. Previous comparisons will be invalid for that version. Approve this transfer?
+ReviewSampling	请同时抽检预测 OK 图。只复核预测 NG 无法估计总体漏检率。	Also sample predicted OK images. Reviewing NG only cannot estimate overall escape rates.
+ReviewDraft	复判草稿，仅在确认保存后生效。	Review draft. Confirm to save.
+ReviewSave	确认缺陷并返回	Confirm NG and return
+ReviewSuggest	带入预测框作草稿	Use predictions as draft
+ReviewApplyFirst	请先应用坐标修改。	Apply coordinate changes first.
+ReviewMapping	可导入复判	Ready to import
+ReviewApplied	已导入复判	Decisions imported
+ReviewConfirm	确认导入可用行	Import ready rows
+Csv_ready	可导入	Ready
+Csv_unmatched	未匹配	Unmatched
+Csv_changed	原图变化或缺失	Source missing or changed
+Csv_ambiguous	同名多图，请填路径或 SHA256	Ambiguous name, supply path or SHA256
+Csv_invalid	判定无效	Invalid decision
+Csv_duplicate	重复	Duplicate
+Csv_conflict	判定冲突	Conflict
+VersionTitle	增量数据集版本	Incremental datasets
+VersionPreview	预览版本	Preview version
+VersionBuild	确认生成新版本	Create new version
+VersionQueue	待用样本队列	Review queue
+VersionParent	继承划分自	Inherit splits from
+VersionRoot	首版 · 按左侧比例划分	First version · use split ratios
+VersionStrategy	训练样本	Training samples
+VersionAll	全部历史 + 新增	All history + new
+VersionRepresentative	代表性历史 + 新增	Representative history + new
+VersionHint	复用左侧切片、分组、预处理和输出目录。新版本保留历史划分，独立新增组默认进入训练集。	Uses the tiling, grouping, preprocessing and output settings on the left. Existing splits stay fixed. New independent groups default to training.
+VersionAdvanced	高级选样	Advanced sampling
+VersionSeed	选样种子	Seed
+VersionOnlyNew	仅新增或改标组（有遗忘历史缺陷的风险）	New or relabeled groups only (risk of forgetting old defects)
+VersionCount	去重原图（正 / 负）	Unique sources (positive / negative)
+VersionChanged	新增或改标	New or relabeled
+VersionCrops	输出图片或切片（正 / 负）	Output images or tiles (positive / negative)
+Version_splits	原图划分	Source splits
+Version_classes	类别 ID 与框数	Class ID and box count
+Version_skipped	跳过	Skipped
+Version_unreviewed	未复核	Unreviewed
+Version_not_queued	未入队	Not queued
+Version_duplicate	内容重复	Duplicate content
+Version_history	未选中的历史样本	Omitted history
+VersionIsolation	泄漏检查通过，已按原图、内容、工件及所选分组隔离。	Leakage check passed for originals, content, parts and selected groups.
+VersionMembers	集合 · 文件 · 工件/批次 · 组 · SHA256 · 修订 · 用途	Split · File · Part/batch · Group · SHA256 · Revision · Use
+VersionReady	已生成版本	Version ready
+FieldPredictions	匹配原预测	Linked predictions
+ReviewFieldHelp	选中已完成的推理记录再导入，仅按相同 SHA256 带入预测。没有预测的图保持未知。	Select a completed inference run first to link predictions by matching SHA256. Unmatched predictions stay unknown.
+ReviewValidation	预留新验证样本	Reserve for validation
+ModeNew	新建训练	New training
+ModeIncremental	增量训练	Fine-tune
+CandidateFromModel	基于此模型增量训练	Fine-tune this model
+CandidateName	候选版本名	Candidate version
+CandidateRead	读取父模型参数	Load parent settings
+CandidateSource	父训练任务	Parent run
+CandidateConfirm	核对样本和参数后启动独立微调	Confirm samples and settings for a new fine-tuning run
+CandidateSubmitted	微调请求已提交	Fine-tuning submitted
+StudyCompare	新旧对比	Compare versions
+StudyLive	按节点参数复验两个 ONNX · CPU	Verify both ONNX models on CPU
+StudyProfiles	对比两套配置（B 用测试页参数）	Compare profiles (B uses test settings)
+StudyDataset	独立验收集 data.yaml	Acceptance set data.yaml
+StudyConditions	项目验收条件	Project acceptance rules
+StudyLimits	漏检率上限 / 过杀率上限（0 到 1，可空）	Max miss / overkill rate (0 to 1, optional)
+StudyCritical	禁止新增漏检的类别 ID（逗号分隔）	No new misses for class IDs (comma-separated)
+StudyArchive	历史评估 · 基准 A 与候选 B	Recorded evaluations · baseline A and candidate B
+StudyNoNode	未选择工程 YOLO 节点，可对比历史评估。	No YOLO node selected. Recorded evaluations remain available.
+StudyUnsupported	请选用固定指纹、无 ROI 的外部 ONNX CPU 节点。	Select a pinned external ONNX CPU node without ROI.
+StudyChoose	请选择候选 ONNX 或两条已完成的评估。	Select a candidate ONNX or two completed evaluations.
+StudyAlert	新增关键漏检图	New critical misses
+StudyDiff	配置差异 A → B	Settings A → B
+StudyClasses	类别统计 A / B	Per-class counts A / B
+Study_passed	达到已设条件	Meets configured rules
+Study_failed	未达到已设条件	Failed configured rules
+Study_insufficient	缺少分母或关键类别样本	Missing denominator or critical samples
+Study_incomplete	不完整或不可比	Incomplete or incomparable
+Study_unset	未设置验收条件	No acceptance rules
+Study_fixed	已修复	Fixed
+Study_added	新增错误	New error
+Study_both_wrong	两者都错	Both wrong
+Study_correct	两者正确	Both correct
+Study_unpaired	无法唯一配对	Unpaired or ambiguous
+Study_invalid	失败或未知	Failed or unknown
+Study_truth_changed	真值不同	Truth mismatch
+StudyOpen	查看对应图片	Open image
+ConfirmNode	确认写入节点	Confirm node update
+RollbackNode	回退选中节点	Roll back node
+RestoredNode	已恢复选中节点，请保存工程。	Node restored. Save the project to persist.
+SweepTitle	阈值分析	Threshold analysis
+SweepValidation	请先选择工业评估的 val 验证集记录，验收集不参与调参。	Select an industrial val evaluation. Test data is excluded.
+SweepValues	置信度列表	Confidence levels
+SweepHint	仅验证集，逐阈值重推。按批次与真值类别筛选，保留正常图。先最小化优先项，再最小化另一项，并列优先接近原阈值，再取较低值。样本零漏检不代表量产零风险。	Validation only. Reruns inference per threshold. Batch and truth-class filters retain negatives. Minimize the chosen rate, then the other rate, then distance to the original threshold, then favor lower thresholds. Zero observed misses do not imply zero production risk.
+SweepMiss	优先降低漏检	Minimize misses
+SweepOverkill	优先降低过杀	Minimize overkill
+SweepRun	重新推理	Recompute
+SweepCount	验证图	Validation images
+SweepBest	建议阈值	Suggested threshold
+SweepNone	无可行解或缺少所需分母	No feasible choice or missing denominator
+SweepLegend	蓝色过杀率 · 橙色漏检率 · 横轴阈值 0–1 · 纵轴 0–100%	Blue overkill · orange miss · X threshold 0–1 · Y rate 0–100%
+SweepChanges	判定改变的图片与分数（原值 → 当前，双击查看原记录）	Changed images and scores (original → selected, double-click for original)
+SweepApply	仅写入测试置信度	Use in testing only
+SweepUndo	撤销测试阈值	Undo test setting
+SweepApplied	已更新测试置信度	Test confidence updated
+SweepRestored	已恢复测试阈值	Original threshold restored
+SweepCannotUndo	没有可撤销的同一模型阈值，或参数已再次更改。	Nothing to undo for this model or settings changed again.
+SweepSame	请选中阈值，并在测试页选用相同模型。	Select a threshold and use the same test model.
+ReportExcel	导出 Excel	Export Excel
+ReportDone	已导出报告	Workbook saved
+ReportErrors	图片导出失败	Failed image exports
+SweepVerify	请在模型管理中勾选对比两套配置，复验该阈值并从管理页应用。	Compare both profiles in model management and verify this threshold before applying it there.
+SweepDataset	验证集记录（val）	Validation run (val)
+InspectTitle	工件复查	Part review
+InspectImport	导入历史记录	Import history
+InspectDemo	体验案例	Try examples
+InspectSaveDemo	保存案例与模板	Save examples and template
+InspectDemoFlag	教学案例 · 合成图片	Demo · Synthetic images
+InspectRun	回放选中	Replay selected
+InspectAll	全部	All
+InspectBatch	回放全部	Replay all
+InspectReport	导出复查报告	Export review
+InspectOptions	流程与逐步证据	Workflow and evidence
+InspectSelect	选择离线工程	Choose project
+InspectCurrent	当前工程快照	Current project snapshot
+InspectDecision	终判节点	Decision node
+InspectHint	导入 CSV、JSONL 或 JSON。想先熟悉流程，可以体验反光过杀与浅划伤漏检。	Import CSV, JSONL or JSON. Try the glare and shallow scratch examples first.
+InspectIntro	从一张图片看清工件判定	Trace a verdict back to the image
+InspectGlare	反光过杀	False reject from glare
+InspectScratch	浅划伤漏检	Missed shallow scratch
+InspectGlareTip	良品上的反光被当成缺陷。检查光源和角度，再用良品与缺陷件一起复验。	Glare on a good part looked like a defect. Check the lighting and angle, then retest both good and defective parts.
+InspectScratchTip	划伤有 70 个前景像素，低于 100 的面积下限。勾选下方选项，再点「回放选中」。	The scratch has 70 pixels, below the limit of 100. Check the option below, then replay the selection.
+InspectScratchFix	下限改为 70 后，等于边界的划伤被保留。再回放全部，检查反光良品是否仍过杀。	At 70 the scratch is retained. Replay all to check whether glare still causes a false reject.
+InspectDemoArea	案例面积下限 70（原值 100）	Demo area limit 70 (original 100)
+InspectCovered	这个视图漏检，另一视图已拦住整件。	Another view rejected the part despite this miss.
+InspectViews	图片	Images
+InspectParts	工件	Parts
+InspectComplete	完整工件	Complete parts
+InspectUnlinked	仅图片	Image only
+InspectPending	待核对	Needs review
+InspectCorrect	一致	Correct
+InspectTruth	人工真值	Ground truth
+InspectRecord	历史判定	Recorded
+InspectCalc	视图重算	Aggregated
+InspectReplay	离线回放	Replayed
+InspectDifference	历史与重算不一致	Recorded and aggregated verdicts differ
+InspectMissing	缺项	Missing
+InspectNoImage	没有可显示的原图	No source image
+InspectUnknown	未知	Unknown
+InspectFrozen	冻结输入	Frozen input
+InspectNoRows	无匹配记录	No matching records
+InspectReady	可复查	Ready
+InspectWaiting	等待	Waiting
+InspectFailed	失败	Failed
+InspectCancelled	已取消	Cancelled
+InspectConflict	冲突	Conflict
+InspectSuperseded	已替换	Superseded
+InspectExcluded	已隔离的输出	Suppressed outputs
+InspectPartial	证据截断	Truncated evidence
+InspectNoRoster	仅统计已收到的记录	Received records only
+InspectRoster	含触发台账	Includes trigger roster
+InspectRepeated	重复	Repeated
+InspectChange	已切换项目，请重新打开复查窗口。	Project changed. Reopen part review.
+InspectPickNode	请在下方选择工程及终判节点。	Choose the project and decision node below.
+InspectUnverified	未核对历史工程指纹，仅供离线对照。	No historical project fingerprint. For offline comparison only.
+InspectLocked	历史工程指纹已锁定。	Historical project fingerprint is pinned.
+InspectRunCount	回放任务	Replay jobs
+InspectHintZoom	鼠标滚轮缩放，双击适应。	Wheel to zoom, double-click to fit.
+InspectEvidence	逐步结果可在回放后查看。	Replay to see the results of each step.
+InspectShowBoxes	检测框	Detections
+InspectBusy	处理中…	Working…
+InspectDone	已完成	Completed
+InspectBeforeFilter	筛选前的检测框，仅在原图坐标可核对时显示。	Detections before downstream filters. Only shown in verified source coordinates.
+InspectImagesRule	真值与判定均已知才计入比率。漏检按真实 NG，过杀按真实 OK。	Rates require both truth and verdict. Escapes use known NG and false rejects use known OK.
+ParameterFixRequired	请修正算子参数	Check operator parameters
+ParameterSourceChanged	算子参数已在其他位置更新，请重新核对。	Operator parameters changed elsewhere. Review them again.
+ParameterCommitDone	参数已应用。	Parameters applied.
+SubflowFixSelected	子流程未保存，请检查所选节点的参数。	Check the selected operator before saving the subflow.
+AiSplitHelp	按组分开原图，避免同源数据跨组。示例 6 批按 4 / 1 / 1 分配。	Keep related images together. The starter uses 4 / 1 / 1 of its 6 batches.
+AiByBatch	按采集批次（推荐）	By batch (recommended)
+AiByImage	按原图	By source image
+AiSplitOrder	训练 / 验证 / 测试	Train / validation / test
+AiPrepareNext	先生成数据集，再用于模型训练。	Generate a dataset, then use it for training.
+AiSplitNormal	80%   /   10%   /   10%  ·  推荐	80%   /   10%   /   10%  ·  Default
+AiSplitStarter	示例  ·  4 批 / 1 批 / 1 批	Starter  ·  4 / 1 / 1 batches
+AiSplitCustom	自定义百分比（合计 100%）	Custom percentages (total 100%)
+AiTrainPercent	训练占比 (%)	Training share (%)
+AiValPercent	验证占比 (%)	Validation share (%)
+AiTestPercent	测试占比 (%)	Test share (%)
+AiInvalidSplit	三项合计须为 100%，训练占比须大于 0。	Use a total of 100% and a positive training share.
+AiTrainSummary	{0} 轮 · 批量 {1} · {2} px	{0} epochs · Batch {1} · {2} px
+AiDatasetOptions	灰度处理与输出位置	Grayscale and output
+AiPickWeights	请选择本地 .pt 文件	Choose a local .pt file
+AiInitialWeights	初始权重	Initial weights
+AiInitialWeightHelp	新训练优先使用本机 yolo26n.pt。可以改选已有权重，不会自动下载。	New training prefers local yolo26n.pt. You can choose another file. Nothing is downloaded.
+AiResetTrainingHelp	恢复训练参数，保留数据集和手选权重。不会启动训练。	Reset training options. Keep the dataset and selected weights. No training starts.
+AiRecord	检测记录	Run
+AiMoreTools	更多工具  ▾	More  ▾
+AiMoreReview	更多复判选项	More review options
+AiAnalysisFilters	高级筛选	Advanced filters
+AiInspectionHelp	已有历史结果？打开“工件复查”导入，并按工件查看。	Use Part review to import historical results and group views by part.
+AiAnalysisStart	选择一个案例，或连接工作区打开自己的项目	Try an example or connect to your own project
+AiAnalysisNoData	暂无检测结果	No inspection results yet
+AiTestFirst	去测试模型	Test a model
+AiMissHelp	漏检是把缺陷件判为正常，例如浅划伤没被识别。漏检率按真实 NG 计算。	A missed defect, such as a faint scratch, was accepted. The rate uses known NG samples.
+AiOverkillHelp	过杀是把正常件判为缺陷，例如把反光当成划伤。过杀率按真实 OK 计算。	A good item was rejected, for example when glare looked like a scratch. The rate uses known OK samples.
+AiFailureHelp	处理失败的图片单独列出，不计入准确率。	Failed images are listed separately and do not count toward accuracy.
+InspectReplayAfterChange	案例参数已更新，点「回放选中」检查新结果。	Demo parameter changed. Replay the selection to check the new result.
+InspectDemoAreaHelp	仅修改当前教学案例，不会改动检测工程。	Applies to this example only. Your project stays unchanged.
+AiPracticeOffline	离线教学 · 合成图片，无需模型或 Python	Offline practice · synthetic images, no model or Python required
+AiGlareVerdict	良品被判为 NG	Good part rejected
+AiScratchVerdict	缺陷件被判为 OK	Defective part accepted
+AiPredicted	模型	Prediction
+AiOriginalTruth	原真值	Original truth
+AiConfirmOverkill	确认过杀	False reject
+AiConfirmMiss	确认漏检	Escape
+AiAcceptCorrect	判定正确 · OK	Correct · OK
+AiRejectCorrect	判定正确 · NG	Correct · NG
+AiImproveSample	加入改进样本	Queue for training
+AiOkKey	确认实物正常（Ctrl+O）	Confirm good part (Ctrl+O)
+AiNgKey	确认实物有缺陷（Ctrl+N）	Confirm defective part (Ctrl+N)
+AiQueueKey	加入待训练队列，不会启动训练（Ctrl+Q）	Queue without starting training (Ctrl+Q)
+AiConfirmFirst	请先确认正常或缺陷。	Confirm OK or NG first.
+AiAlreadyInQueue	样本已在队列中。	This sample is already in a queue.
+AiHoldoutHint	受保护的样本不能直接加入训练。	Protected samples cannot be queued directly.
+AiSetupCheck	自动检测	Auto-detect
+AiSetupCheckHint	检查本机配置、程序相邻目录与开发工程旁的 YOLOStudio 及 .venv。未找到时请展开「环境与数据目录」手动选择。不会运行 Python 或下载文件。	Check configured folders, neighbours of the app and YOLOStudio beside the development solution. Expand Environment and data folders to choose paths manually. No execution or download.
+AiSetupLocal	本机路径已就绪，连接后可检查运行环境。	Local paths are ready. Connect to inspect the runtime.
+AiSetupPaths	环境与数据目录	Environment and data folders
+AiSetupDisconnect	断开连接	Disconnect
+AiSetupWait	请稍候…	Please wait…
+AiSetupFound	已找到	Found
+AiSetupMissing	请选择	Choose…
+AiSetupOptional	训练时再选	Optional until training
+AiSetupSummary	YOLOStudio  {0}     ·     Python  {1}     ·     初始权重  {2}	YOLOStudio  {0}     ·     Python  {1}     ·     Weights  {2}
+AiSetupOffline	已断开。现在可以更换环境或数据目录。	Disconnected. You can change the environment or data folder.
+AiSetupLocked	连接期间使用以下目录。要更改，请先断开。	These paths are in use. Disconnect before changing them.
+AiSetupWrongWorkspace	服务返回的工作区与当前选择不一致。请核对数据目录后重新连接。	The workspace returned by the service differs from your selection. Check the data folder and reconnect.
+AiSetupRunning	请先结束或取消正在运行的 AI 任务，再断开工作区。	Finish or cancel active AI tasks before disconnecting.
+AiSetupPending	请先保存或取消复判和标注修改，再断开工作区。	Save or discard pending review and annotation changes before disconnecting.
+AiSetupRecovery	服务已退出，修改尚未保存。请重新连接原工作区。	The service stopped with unsaved edits. Reconnect the same workspace.
+AiSetupExited	服务已退出。请重新连接后查看项目和任务。	The service stopped. Reconnect to see projects and tasks.
+AiSetupYoloMissing	请选择现有 YOLOStudio 代码目录。	Select the existing YOLOStudio source folder.
+AiSetupPythonMissing	请选择现有 Python 环境中的 python.exe；不会自动安装或更换环境。	Choose python.exe in an existing Python environment. Nothing is installed or replaced.
+AiSetupScriptMissing	AI 业务服务脚本不存在。	AI service script not found.
+AiSetupRelative	数据目录与图像交换目录必须是绝对路径。	Use absolute paths for the data and image exchange folders.
+AiSetupFolder	数据目录与图像交换目录必须指向文件夹。	Choose folders for the data and image exchange paths.
+AiSetupInside	AI 用户数据不能保存在发布程序目录中。	Store AI data outside the application folder.
+AiSetupTimeout	服务请求超时应为 1..600 秒。	Set the service timeout between 1 and 600 seconds.
+AiDeployMore	更多操作	More actions
+AiDeploySelect	请选择一个模型进行测试或部署。	Select a model to test or deploy.
+AiDeployPt	权重可用于测试或增量训练。部署前请先导出 ONNX。	Test or train with these weights. Export ONNX before deploying.
+AiDeployContract	部署需要同目录的 deployment.json。	Deployment needs deployment.json beside the ONNX file.
+AiDeployLocation	使用已验证的 ONNX 模型。选中流程中的 YOLO 节点即可更新，否则将创建节点。	Use a verified ONNX model. Select a YOLO node to update it or create a new node.
+AiDeployTarget	部署到 {0}	Update {0}
+AiSetupReviewConfig	已保留工作区路径。可以在环境设置中修改。	Your workspace paths were kept. Change them in environment settings.
+AiSetupServiceInfo	运行环境详情	Runtime details
+AiSetupLinked	AI 项目关联已写入检测工程；AI 数据仍独立保存。	AI project linked to the inspection project. AI data stays separate.
+CalTaskInputs	照片已核对 {0}/{1} · 内参 {2} · 位姿文件 {3} · 未求解	Photos verified {0}/{1} · Intrinsics {2} · Pose file {3} · Not solved
+CalTaskPhotos	照片已核对 {0}/{1} · 未求解	Photos verified {0}/{1} · Not solved
+CalReferenceMatched	已核对	Verified
+CalReferenceUnused	未引用	Not referenced
+CalReferenceInMemory	本次结果	Current result
+CalActionRecoverFile	有文件待核对。点「重新定位目录」找回原件。	Some files need attention. Choose Relocate folder to find the originals.
+CalRepairFolderHint	请选择要找回的原目录，然后指定它在这台电脑上的位置。	Choose the recorded folder, then locate its copy on this computer.
+CalNewFolderFor	请选择 {0} 搬移后的目录	Locate the new folder for {0}
+CalPoseConventionMissing	缺少位姿坐标约定，请重新导入位姿文件。	Pose convention missing. Import the pose file again.
+PackagePhotoEstimate	虚拟相机 {0} 张 · {1} · {2}	Virtual camera images · {0} · {1} · {2}
+PackagePlanSize	共 {0} 个工程包，展开约 {1}	{0} package(s), about {1} uncompressed
+PackageBatchConfirm	超过单包限制。将按相机顺序导出全部图片，每批一个独立工程包，需分别导入。各批仅用于分段离线回放，不能连续计数。要选择保存位置吗？	One package cannot hold all images. Export every image in camera order as separate projects for offline replay. Import each part separately. Counters do not carry over. Choose a destination?
+PackageBatchDestination	选择保存批次的父目录	Choose a parent folder for the replay batches
+PackageBatchesReady	已生成所有批次。请按编号分别导入到不同的新目录。	All batches are ready. Import them in order into separate new folders.
+PackageExternalCamera	请选择只含原图的目录。图片数量、文件名（含大小写）和内容必须与导出时一致。	Select a folder with only the original images. The count, case-sensitive names and contents must match the export.
+PackageImageListChanged	虚拟相机的图片名单与工程包不一致。请移出多余图片，恢复原文件名和缺失图片，或在设备页重新配置图像源。	Virtual camera images differ from the package. Remove extra files, restore original names and missing images or configure a new source in Devices.
+PackagePhotoChanged	预检后虚拟相机图片有变化，请重新检查。	A virtual camera image changed after preflight. Please check again.
+PackageFolderChanged	预检后虚拟相机目录已变化，请重新检查。	The virtual camera folder changed after preflight. Please check again.
+AiNativeCpu	内置 ONNX CPU	Built-in ONNX CPU
+AiExternalCpu	外部 YOLOStudio CPU	External YOLOStudio CPU
+AiBuiltInReady	内置方式支持 FP32 单图推理，批量 1。检测节点无需 Python。创建时可以选择原图或裁切图。	Built-in inference requires FP32, batch 1 and no tiling. The node runs without Python. Choose the original or cropped image when creating a node.
+AiChooseImage	检测图像来源 · Image 为原图，CroppedImage 为裁切结果。画出的参考框需另行绑定。	Detection input · Image is the original input, CroppedImage is the crop. Bind any reference ROI separately.
+AiWireManually	暂不连线，稍后手动连接图像	Connect the image manually later
+AiWiredImage	YOLO 已连接「{0}」的 {1}。请按 F5 核对检测区域、类别和框数。	YOLO connected to {0}.{1}. Press F5 and check the region, classes and count.
+AiUnwiredImage	已创建 YOLO 节点。请先将要检测的图像连到 Image，再按 F5。	YOLO node created. Connect its Image input and press F5.
+AiBuiltInIncompatible	内置方式只支持 FP32 单图、批量 1。请关闭切片或选择外部后端，也可重新导出 FP32。	Use an FP32 model with batch 1 and no tiling. Otherwise select the external backend or re-export as FP32.
+AiExternalNeedsComponent	外部方式需要本机 Python 与独立检测组件。请在「首次配置与部署诊断」中配置。	External inference requires local Python and a separate detection component. Configure both in Setup and deployment diagnostics.
+AiAutoDimension	动态	Dynamic
+AiEmptyTemplate	新项目不加预设类别	Start with no classes
+AiDrawingClass	新框将保存为 {0} · {1}	New boxes use {0} · {1}
+AiChooseDrawingClass	画框前请选择类别	Choose a class before drawing
+AiNeedNewClass	请先到项目页添加类别	Add a class in the project tab first
+AiNoProjectBoxes	本项目中未标注的类别有 {0}。请核对所选训练集是否包含这些类别。	Classes without annotations in this project include {0}. Check their coverage in the selected dataset.
+AiGroupTraining	将同一工件的相邻照片分在同一组。请同时检查独立验证集和测试集，样本太少时仅做流程演练。	Group adjacent shots of the same part together. Check independent validation and test sets. Use tiny samples for practice only.
+AiPracticeOnly	仅供流程演练。验证集或测试集只有 0 至 1 张原图，高分也无法证明实际检出率。	Practice only. Validation or test has at most one original image. High scores cannot establish real-world detection rates.
+AiSourceSplits	原图（训练 / 验证 / 测试）{0}。已知采集批次 {1}，另有 {2} 张未记录批次。	Originals (train / validation / test) {0}. Known batches {1}, images with no batch {2}.
+AiSourceBoxes	各类原图标注框（训练 / 验证 / 测试）	Source boxes by class (train / validation / test)
+AiNoTrainBoxes	训练原图没有这些类别的标注框 {0}	No training source boxes for {0}
+AiDatasetSplits	数据集图片（切片后若适用，训练 / 验证 / 测试）{0}	Dataset images (after tiling if used, train / validation / test) {0}
+AiLatestEvaluation	当前模型文件最近一次工业评估（按 SHA256）。图像判定正确时仍可能漏框，需结合实际阈值看目标级结果。	Latest industrial evaluation of this exact SHA256. A correct image decision can still miss objects. Review object counts at the operating threshold.
+AiEvaluationMissing	暂无对应评估	No matching evaluation
+AiEvaluationLine	{0} · 有效 {1}/{2} 张 · 置信度 {3} · 匹配 IoU {4} · 图像漏检 {5}，误报 {6} · 目标 TP {7} / FP {8} / FN {9}	{0} · Valid {1}/{2} images · Confidence {3} · Match IoU {4} · Missed images {5}, false alarms {6} · Objects TP {7} / FP {8} / FN {9}
+AiCoverageUnknown	无法核对原图划分或类别覆盖。请检查训练记录和原始数据集。	Cannot verify source splits or class coverage. Check the training record and original dataset.
+AiRuntimeChecked	导出时通过运行时校验	Runtime check passed at export
+AiSizeInput	外部 YOLO 整图上限 25 MP。请选择切片或 ROI，内置 ONNX CPU 单次上限 100 MP。	External YOLO accepts up to 25 MP without tiling. Choose tiling or ROI. Built-in ONNX CPU accepts 100 MP.
+AiSizeNative	内置 ONNX CPU 单次处理上限 100 MP，不支持切片。	Built-in ONNX CPU accepts 100 MP per region, without tiling.
+AiSizeWorkspace	工作区整图上限 25 MP，更大图片需启用切片。	Workspace inference requires tiling above 25 MP.
+AiSizeExternal	外部 CPU 整图上限 25 MP，切片时输入区域上限 100 MP。	External CPU accepts 25 MP without tiling or 100 MP per tiled input region.
+AiSizePreview	预览前 64 个文件中已读到的最大图	Preview of the largest readable image among the first 64 files
+AiSizeCrop	已超过 100 MP。大图读取仅支持符合条件的 8 位灰度 PNG，请先用 ROI 或裁切缩小检测范围。	Over 100 MP. Large-image loading requires a compatible 8-bit gray PNG. Crop or select an ROI before detection.
+AiSizeWhole	当前按整图推理。	Whole-image inference is selected.
+AiSizeInvalid	请核对切片宽高及重叠比例。	Check tile width, height and overlap.
+AiSizeTiles	切片 {0} × {1}，重叠 {2:P0}，预计 {3} 片。	Tiles {0} × {1} at {2:P0} overlap, about {3} tiles.
+AiSizeEnableTiles	超出整图上限。请开启切片，按 {0} × {1}、重叠 {2:P0} 预计 {3} 片。	Over the whole-image limit. Enable tiling for about {3} tiles at {0} × {1} with {2:P0} overlap.
+AiSizeTileLimit	预计切片数或候选框总数超限，请增大切片或减少重叠。	Estimated tile or candidate count exceeds the limit. Increase tile size or reduce overlap.
+AiRoiWhole	当前按整图推理。画布虚线仅供参考，启用工程 ROI 后才按参数裁取。ROI 端口连线优先。	Whole-image inference. Dashed outlines are guides. Enable project ROI to crop by parameters. A connected ROI takes priority.
+AiRoiPort	优先使用 ROI 端口。连接值随运行更新。	The connected ROI takes priority and updates at runtime.
+AiRoiParameter	当前按工程 ROI 参数推理。ROI 端口连线优先。	Using project ROI parameters. A connected ROI takes priority.
+AiRoiOutside	ROI 超出输入图像边界。	ROI extends beyond the input image.

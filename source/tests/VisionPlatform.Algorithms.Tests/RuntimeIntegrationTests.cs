@@ -230,7 +230,12 @@ public sealed class RuntimeIntegrationTests : IDisposable
         using var after = await executor.ExecuteAsync(loaded.ToGraph(), _directory);
         Assert.True(before.Success && after.Success, after.ErrorMessage);
         Assert.Equal(before.Nodes["match"].Output<TemplateMatchResult>("MatchResult").Score, after.Nodes["match"].Output<TemplateMatchResult>("MatchResult").Score);
-        Assert.Equal(before.Nodes["roi"].Output<RotatedRectRoi>("ROI"), after.Nodes["roi"].Output<RotatedRectRoi>("ROI"));
+        var beforeRoi = before.Nodes["roi"].Output<RotatedRectRoi>("ROI");
+        var afterRoi = after.Nodes["roi"].Output<RotatedRectRoi>("ROI");
+        Assert.Equal(before.Nodes["gaussian"].Output<ImageFrame>("ProcessedImage").FrameId, beforeRoi.SourceFrameId);
+        Assert.Equal(after.Nodes["gaussian"].Output<ImageFrame>("ProcessedImage").FrameId, afterRoi.SourceFrameId);
+        Assert.NotEqual(beforeRoi.SourceFrameId, afterRoi.SourceFrameId);
+        Assert.Equal(beforeRoi with { SourceFrameId = null }, afterRoi with { SourceFrameId = null });
         Assert.Equal(before.Nodes["blob"].Output<int>("BlobCount"), after.Nodes["blob"].Output<int>("BlobCount"));
     }
 

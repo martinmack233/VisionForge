@@ -27,6 +27,8 @@ public sealed class CalibrationPackageCompatibilityTests
             var calibration = Assert.Single(exported.Resources, resource => resource.Kind == kind);
             var calibrationFile = Assert.Single(calibration.Files);
             Assert.True(calibration.Included);
+            if (kind is "CameraCalibration" or "EyeToHandCalibration")
+                Assert.Contains("姿态覆盖未知", Assert.Single(exported.MachineRequirements));
             Assert.Equal(sourceHash, ProjectPackageStore.HashFile(source));
 
             var destination = Path.Combine(directory.FullName, "relocated-inspection");

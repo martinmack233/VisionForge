@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.IO.MemoryMappedFiles;
+using System.Runtime.Versioning;
 using VisionPlatform.Contracts.Geometry;
 
 namespace VisionPlatform.Contracts.Images;
@@ -22,6 +24,7 @@ public static class PixelFormatExtensions
 public sealed class FrameHandle
 {
     private nint _pointer;
+    private readonly MemoryMappedViewAccessor? _mappedView;
     private int _references = 1;
     private static long _activeBytes;
     private static long _activeAllocations;
@@ -38,6 +41,17 @@ public sealed class FrameHandle
         Length = length;
         _pointer = Marshal.AllocHGlobal(checked((nint)length));
         Interlocked.Add(ref _activeBytes, length);
+        Interlocked.Increment(ref _activeAllocations);
+    }
+
+    internal unsafe FrameHandle(MemoryMappedViewAccessor view)
+    {
+        Length = view.Capacity;
+        byte* address = null;
+        view.SafeMemoryMappedViewHandle.AcquirePointer(ref address);
+        _mappedView = view;
+        _pointer = (nint)(address + view.PointerOffset);
+        Interlocked.Add(ref _activeBytes, Length);
         Interlocked.Increment(ref _activeAllocations);
     }
 
@@ -68,7 +82,12 @@ public sealed class FrameHandle
     {
         var p = Interlocked.Exchange(ref _pointer, 0);
         if (p == 0) return;
-        Marshal.FreeHGlobal(p);
+        if (_mappedView is null) Marshal.FreeHGlobal(p);
+        else
+        {
+            _mappedView.SafeMemoryMappedViewHandle.ReleasePointer();
+            _mappedView.Dispose();
+        }
         Interlocked.Add(ref _activeBytes, -Length);
         Interlocked.Decrement(ref _activeAllocations);
     }
@@ -94,6 +113,20 @@ public class ImageFrame : IDisposable
     public int MosaicOffsetY { get; }
     public bool IsDisposed { get { lock (_gate) return _handle is null; } }
     public FrameHandle BufferHandle { get { lock (_gate) return _handle ?? throw new ObjectDisposedException(nameof(ImageFrame)); } }
+
+    /// <summary>The producer must keep this slot immutable until all frame references have been released.</summary>
+    [SupportedOSPlatform("windows")]
+    public static ImageFrame OpenSharedReadOnly(string name, int width, int height, int stride, PixelFormat format)
+    {
+        if (width <= 0 || height <= 0 || stride < (long)width * format.BytesPerPixel() ||
+            (long)stride * height > 1L << 30) throw new ArgumentException("Invalid shared frame size.");
+        using var memory = MemoryMappedFile.OpenExisting(name, MemoryMappedFileRights.Read);
+        var view = memory.CreateViewAccessor(0, (long)stride * height, MemoryMappedFileAccess.Read);
+        FrameHandle handle;
+        try { handle = new FrameHandle(view); }
+        catch { view.Dispose(); throw; }
+        return new ImageFrame(handle, width, height, stride, format, 0, Guid.NewGuid(), DateTimeOffset.UtcNow, new());
+    }
 
     internal ImageFrame(FrameHandle handle, int width, int height, int stride, PixelFormat format,
         long offset, Guid frameId, DateTimeOffset timestamp, ImageCoordinateSpace coordinateSpace,

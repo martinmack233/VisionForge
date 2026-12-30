@@ -1,0 +1,30 @@
+# Stable key	Simplified Chinese	English
+RunWindowTitle	VisionForge · 独立运行	VisionForge · Standalone
+RunWindowSwitchLanguage	切换语言	Switch language
+RunWindowRun	运行一次  F5	Run once  F5
+RunWindowCancel	取消运行  Esc	Cancel  Esc
+RunWindowConfirmed	已确认现场安全	Safe to run
+RunWindowSafety	运行将访问已配置的设备或通信接口，请确认现场安全。	Running will access configured devices or communication ports. Check that it is safe to proceed.
+RunWindowOutputs	运行会将图片或表格写入工程包的 Project/outputs 目录。	Running will write images or spreadsheets to Project/outputs in the package.
+RunWindowImage	图像预览	Image preview
+RunWindowVerdict	产品判定	Product verdict
+RunWindowOperators	算子结果	Operator results
+RunWindowOpening	正在打开工程…	Opening project…
+RunWindowUnavailable	工程不可用	Project unavailable
+RunWindowReady	准备就绪	Ready
+RunWindowRunning	正在运行…	Running…
+RunWindowCancelling	正在取消…	Cancelling…
+RunWindowCancelled	已取消	Cancelled
+RunWindowFailed	运行失败	Run failed
+RunWindowComplete	运行完成	Run complete
+RunWindowClosing	正在关闭…	Closing…
+RunWindowUnknown	无明确判定	No verdict
+RunWindowConflict	判定冲突	Conflicting verdicts
+RunWindowHint	点击“运行一次”或按 F5 查看结果	Select Run once or press F5 to see the results
+RunWindowNoImage	此结果没有可预览的图像	No image available for this result
+RunWindowEmpty	工程没有启用的算子。请联系工程提供方。	No operators are enabled. Contact the project provider.
+RunWindowOpenError	无法打开工程。请完整解压运行包后再试。	Cannot open the project. Extract the entire package and try again.
+RunWindowRunError	请检查工程资源和算子配置。	Check the project files and operator settings.
+RunWindowPreviewError	无法显示图像。	Cannot display the image.
+RunWindowDisabled	已禁用	Disabled
+RunWindowIdle	未运行	Not run

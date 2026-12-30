@@ -34,7 +34,7 @@ public static class ResultFormatter
         var errors = Validate(options);
         if (errors.Count != 0) throw new ArgumentException(string.Join(" ", errors), nameof(options));
         ValidateReport(report);
-        var result = report.IsOk ? "OK" : "NG";
+        var result = report.Verdict;
         double? Rounded(double? value) => value is null ? null : Math.Round(value.Value, options.DecimalPlaces, MidpointRounding.AwayFromZero);
         if (options.Format == ResultMessageFormat.Json)
             return JsonSerializer.Serialize(new

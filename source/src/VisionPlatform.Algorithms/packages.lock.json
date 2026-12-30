@@ -60,7 +60,7 @@
         "dependencies": {
           "OpenCvSharp4": "[4.13.0.20260627, )",
           "OpenCvSharp4.runtime.win.slim": "[4.13.0.20260627, )",
-          "VisionPlatform.Contracts": "[0.6.6, )"
+          "VisionPlatform.Contracts": "[0.6.7, )"
         }
       }
     },

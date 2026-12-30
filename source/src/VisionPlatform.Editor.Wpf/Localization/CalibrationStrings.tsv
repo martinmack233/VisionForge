@@ -1,0 +1,309 @@
+CalLocColorTitle	颜色校准 · CCM	Color calibration · CCM
+CalLocOpenChart	打开色卡原图	Open chart image
+CalLocLoadReference	导入 24 色参考表	Import 24-patch reference
+CalLocFindChart	自动候选	Find chart
+CalLocPickCorners	手动选取四角	Pick four corners
+CalLocMovePatch	移动所选采样框	Move selected patch
+CalLocReadPatches	读取采样	Read samples
+CalLocFitChart	计算 CCM 和对比图	Fit CCM and compare
+CalLocSaveMatrix	保存 CCM	Save CCM
+CalLocPatchSize	采样框边长（px）	Patch size (px)
+CalLocPatchSizeTip	4–512 原图像素	4–512 pixels in the original image
+CalLocSaturation	饱和上限（%）	Saturation limit (%)
+CalLocSaturationTip	任一 RGB 通道为 0 或 255 的像素比例	Fraction of pixels where any RGB channel is 0 or 255
+CalLocKeepNeutral	保留白平衡	Preserve white balance
+CalLocKeepNeutralTip	将线性 RGB 列向量矩阵每行除以本行系数和，使中性 R=G=B 保持中性。	Divide each row of the linear RGB matrix by its row sum to preserve neutral grays (R=G=B).
+CalLocConfirmGrid	确认估算网格采样范围	Confirm estimated grid
+CalLocCornerOrder	手动顺序：左上 → 右上 → 右下 → 左下。编号 1–24，从左到右、从上到下；显示缩放不参与计算。	Select top left → top right → bottom right → bottom left. Patches 1–24 run left to right, then top to bottom. Zoom does not affect the calculation.
+CalLocReferenceHint	请导入具有来源及再分发说明的 Lab D65 或 sRGB 参考表。	Import a Lab D65 or sRGB reference with source and redistribution details.
+CalLocChartSource	原图及采样范围	Original and sampling areas
+CalLocChartTarget	应用 CCM 后的图像	Image after correction
+CalLocMeasured	测得 RGB	Measured RGB
+CalLocReference	参考 sRGB / Lab D65	Reference sRGB / Lab D65
+CalLocCorrected	校正 RGB	Corrected RGB
+CalLocBefore	校正前 ΔE94	ΔE94 before
+CalLocAfter	校正后 ΔE94	ΔE94 after
+CalLocSaturated	饱和率	Saturated
+CalLocValidity	有效性	Validity
+CalLocSelectChart	请选择一张 8 位 RGB 色卡原图。	Select an 8-bit RGB image of the color chart.
+CalLocChartFilter	8 位 RGB 图像	8-bit RGB images
+CalLocReferenceFilter	24 色参考表	24-patch reference
+CalLocReadChart	正在读取原图及生成预览…	Loading the original image and preparing a preview…
+CalLocChartReady	{0}×{1}。可手动选取四角，或生成自动采样候选。	{0}×{1}. Pick the four corners or find the chart automatically.
+CalLocReadReference	正在读取参考表…	Loading the reference…
+CalLocReferenceInfo	参考来源 {0} · 再分发 {1}	Reference source {0} · Redistribution {1}
+CalLocReferenceReady	24 色参考表已读取。	Loaded the 24-patch reference.
+CalLocProjecting	正在计算亮度投影候选…	Finding the chart from brightness projections…
+CalLocEstimate	未找到可靠投影候选，当前为固定网格估算。核对并确认采样范围，或改用手动四角。	No reliable chart found. Check and confirm the estimated grid or pick the four corners manually.
+CalLocDetected	已显示投影候选。请核对编号及范围，必要时手动定位。	Check the patch order and sampling areas. Adjust placement manually if needed.
+CalLocClickCorners	请依次点击左上、右上、右下、左下。	Click top left, top right, bottom right, then bottom left.
+CalLocUndoPlacement	已撤销上一次布置。	Last placement undone.
+CalLocSelectPatch	请先读取采样，并在表格中选择要调整的编号。	Read the samples and select a patch in the table.
+CalLocClickCenter	在左侧原图中点击第 {0:D2} 个新采样中心。	Click the new center of patch {0:D2} in the original image on the left.
+CalLocMoved	采样框 {0:D2} 已移动。请重新读取采样。	Moved patch {0:D2}. Read the samples again.
+CalLocPlaced	24 个采样框已布置。检查原图、调整采样框后读取采样。	Placed all 24 patches. Check their positions before reading the samples.
+CalLocCorners	已选 {0}/4 个角点。	Selected {0}/4 corners.
+CalLocReadingPatches	正在读取原图采样框…	Sampling the original image…
+CalLocValidCount	有效采样 {0}/24。	Valid samples {0}/24.
+CalLocFitting	有效采样 {0}/24，正在拟合 ΔE94 与生成校正图…	Valid samples {0}/24. Fitting ΔE94 and generating a corrected image…
+CalLocComparison	有效采样 {0}/24 · 拟合样本平均 ΔE94 {1:F3} → {2:F3}。	Valid samples {0}/24 · Mean fit ΔE94 {1:F3} → {2:F3}.
+CalLocSaving	正在保存颜色校准资源…	Saving color calibration…
+CalLocSaved	已保存。可在流程中使用“加载颜色校准”与“颜色校正”。	Saved. Use Load Color Calibration and Color Correction in your workflow.
+CalLocCancelling	取消中，正在等待当前操作安全退出…	Cancelling. Waiting for the current operation to stop safely…
+CalLocCancelled	已取消。	Cancelled.
+CalLocClosing	正在等待当前颜色校准任务退出…	Waiting for color calibration to stop…
+CalLocNoSample	未采样	Not sampled
+CalLocMessageColorInput	色卡原图须为 8 位 RGB/BGR，不能用灰度图替代。	Choose an 8-bit RGB/BGR color chart image. Grayscale images cannot be used.
+CalLocMessageColorBudget	原图超过颜色校准 1 亿像素预算。	The original image exceeds the 100 MP color calibration limit.
+CalLocMessagePlaceFirst	请先布置色块采样框。	Place the sampling areas first.
+CalLocMessageLoadFirst	计算 CCM 需要先导入 24 色参考表。	Import a 24-patch reference before fitting the CCM.
+CalLocMessageBadLimit	饱和上限须为 0–100%。	Set the saturation limit between 0 and 100%.
+CalLocMessageOpenFirst	请先打开色卡原图。	Open the original chart image first.
+CalLocMessageSizeRange	采样框边长须为 4 到 512 像素。	Set the patch side length between 4 and 512 pixels.
+CalLocMessageOversaturated	通道饱和比例超过设定上限。	Saturation exceeds the limit.
+CalLocFrameDescription	{0}×{1} {2} · 步长 {3} · 序号 {4}\n{5}\n帧标识 {6} · {7:O}	{0}×{1} {2} · Stride {3} · Sequence {4}\n{5}\nFrameId {6} · {7:O}
+CalLocNodeWritten	相机配置已写入正式节点。请连接图像输出端口并保存工程。打开工程时不会自动采集。	Camera settings were written to the node. Connect the Image port and save the project. Capture starts on demand.
+CalLocFrozenDetected	已检测冻结帧，序号 {0}，帧标识 {1}。{2}	Inspected frozen frame {0} (FrameId {1}). {2}
+CalLocParameterBoolean	请选择是否启用“{0}”。	{0} requires True or False.
+CalLocMessageCaptureStopped	相机未开始采集。	Camera acquisition is not running.
+CalLocMessageOpenFirstFrame	请先打开相机再进行单帧采集。	Open the camera before capturing a frame.
+CalLocMessageStopContinuous	请先停止连续采集，再进行单帧采集或运行检测流程。	Stop continuous camera acquisition before running a single capture or an algorithm graph.
+CalLocMessageProviderId	相机来源标识不能超过 128 个字符。	Camera provider ID exceeds 128 characters.
+CalLocMessagePrefixRegistered	相机来源已注册：	Camera provider is already registered:
+CalLocMessagePrefixInstall	未安装相机来源：	Camera provider is not installed:
+CalLocMessageNoDevice	相机来源未返回设备。	Camera provider returned no device.
+CalLocMessageCameraId	相机标识与所选来源或设备不符。	Camera device identity differs from the selected provider/device.
+CalLocMessagePrefixCameraId	相机来源返回无效或重复的设备标识：	Camera provider returned an invalid or duplicate device identity:
+CalLocMessageCameraLength	相机会话标识不能超过 128 个字符。	CameraId exceeds 128 characters.
+CalLocMessageStopBeforeConfig	请先停止采集再修改相机配置。	Stop camera acquisition before changing its configuration.
+CalLocMessagePrefixRestore	只能恢复可读写的配置参数，无法重放设备动作：	Only readable, writable configuration parameters may be restored; explicit device actions cannot be replayed:
+CalLocMessageCleanup	清理相机会话失败。	Camera session cleanup failed.
+CalLocMessageFolderLength	请指定图像文件夹，路径长度不能超过 4096 个字符。	FolderPath must name an image directory (at most 4096 characters).
+CalLocMessageRate	帧率应为 0.1 到 1000 之间的有限数值。	FrameRate must be finite in [0.1,1000].
+CalLocMessagePixelFormat	相机不支持此像素格式。	Unsupported camera PixelFormat.
+CalLocMessageStopToEdit	请关闭相机后再更改配置，或停止采集后修改支持的参数。	Close the camera or stop and edit a supported parameter before changing its configuration.
+CalLocMessageNoConfig	相机当前没有生效的配置。	Camera has no active configuration.
+CalLocMessageSequenceEnd	已播放到最后一张，循环播放已关闭。	End of virtual-camera sequence; Loop is disabled.
+CalLocMessageImageMissing	打开文件夹后，虚拟相机的图像已移走。	Virtual-camera image disappeared after opening the directory.
+CalLocMessageUnsupportedLink	虚拟相机不支持图像符号链接。	Virtual-camera images must not be symbolic links.
+CalLocMessageImageSize	虚拟相机图像文件超过 512 MiB。	Virtual-camera image exceeds the 512 MiB encoded-file budget.
+CalLocMessageImagePixels	解码后的虚拟相机图像超过 1 亿像素。	Decoded virtual-camera image exceeds the 100 MP frame budget.
+CalLocMessageStart	请先打开相机再启动采集。	Open the camera before starting acquisition.
+CalLocMessageStream	请先释放上一次采集读取器。	Dispose the previous camera stream enumerator before starting another one.
+CalLocMessageOneConsumer	相机采集流仅允许一个读取者。	A camera stream supports one consumer only.
+CalLocMessageBegin	请先启动相机采集，再读取图像。	Start camera acquisition before reading frames.
+CalLocMessageStopped	仅可在相机已打开且停止采集时修改参数。	Camera parameters can be changed only while the camera is open and stopped.
+CalLocMessagePrefixParameter	参数不存在、只读或类型不匹配：	Unknown, read-only or incorrectly typed camera parameter:
+CalLocMessageUnknownPixelFormat	无法识别相机像素格式。	Unknown camera pixel format.
+CalLocMessageDiscover	未找到虚拟相机，请先搜索设备。	Unknown virtual camera device. Enumerate devices before creating one.
+CalLocMessagePrefixFolder	虚拟相机的图像文件夹不存在：	Virtual-camera folder does not exist:
+CalLocMessageFolderLink	虚拟相机不支持文件夹符号链接。	Virtual-camera folders must not be symbolic links.
+CalLocMessageTooManyPhotos	虚拟相机文件夹中的图像超过 10000 张。	Virtual-camera directory exceeds the 10000-image budget.
+CalLocMessageEmptyFolder	虚拟相机文件夹中没有支持的图像。	Virtual-camera folder contains no supported images.
+CalLocMessagePoseValue	笛卡尔位姿数值或单位无效。	Invalid Cartesian pose values or units.
+CalLocMessageEulerOrder	欧拉角旋转轴顺序无效。	Invalid Euler axis order.
+CalLocMessageBoqAlreadyConnected	设备已经打开。	The device is already open.
+CalLocMessageBoqDisconnected	相机已关闭。	The camera is closed.
+CalLocMessageBoqCapture	单帧采集已取消；请重新打开设备以排除迟到帧。	Single capture cancelled. Reopen the device to discard late frames.
+CalLocMessageBoqConsumer	博峤采集流仅支持一个读取者。	Only one reader can access the Boq acquisition stream.
+CalLocMessageBoqStart	请先启动采集。	Start acquisition first.
+CalLocMessagePrefixBoqParameter	当前设备未提供参数：	Parameter unavailable on this device:
+CalLocMessagePrefixBoqReadOnly	参数只读：	Read-only parameter:
+CalLocMessagePrefixBoqStop	停止采集后才能修改：	Stop acquisition before changing:
+CalLocMessageBoqPixels	博峤图像尺寸无效或超过100MP限制。	The Boq image size is invalid or exceeds 100 MP.
+CalLocMessageBoqStride	SDK未提供stride，imageSize必须能明确描述逐行数据；当前缓冲长度或排列不明确。	The SDK did not specify a stride. The imageSize value does not determine the row layout.
+CalLocMessageBoqSmall	博峤SDK缓冲小于声明的图像像素行。	The Boq SDK buffer is too small for the specified rows.
+CalLocMessageBoqOpen	请先打开博峤相机。	Open the Boq camera first.
+CalLocMessageBoqStop	请先停止连续预览/检测。	Stop continuous preview or detection first.
+CalLocMessageBoqDuplicate	博峤SDK返回重复设备序列号。	Boq SDK returned duplicate serial numbers.
+CalLocMessageBoqInvalid	博峤设备身份必须是1–128字符的序列号。	Use a Boq serial number of 1–128 characters.
+CalLocMessageBoqRequest	缺少控制命令。	Control command missing.
+CalLocMessageBoqUnknown	未知博峤命令。	Unknown Boq command.
+CalLocMessageBoqConnect	请先连接博峤设备。	Connect the Boq device first.
+CalLocMessageBoqChannel	博峤图像管道标识错误。	Invalid Boq image channel identifier.
+CalLocMessageBoqLarge	博峤工作进程返回超限图像。	The Boq worker returned an oversized image.
+CalLocMessageBoqStartWorker	无法启动博峤工作进程。	Could not start the Boq worker.
+CalLocMessageBoqBadReply	博峤控制响应缺失或超限。	Boq control response missing or too large.
+CalLocMessageBoqReply	博峤控制响应无效。	Invalid Boq control response.
+CalLocMessageBoqFailure	博峤SDK命令失败。	Boq SDK command failed.
+CalLocMessageBoqCount	博峤SDK设备计数无效。	Invalid Boq SDK device count.
+CalLocMessageBoqRefresh	指定博峤序列号当前未被SDK枚举到；请刷新设备列表。	The SDK did not return this Boq serial number. Refresh the device list.
+CalLocMessageBoqOpenFailed	博峤SDK未能连接指定序列号；请检查占用、驱动、网络和设备电源。	Boq SDK could not connect to this serial number. Check device availability, drivers, network and power.
+CalLocMessageBoqX64	博峤SDK要求x64进程。	The Boq SDK requires a 64-bit process.
+CalLocMessagePrefixBoqWrite	博峤设备参数不可写或未确认支持：	Boq device parameter is read only or unsupported:
+CalLocMessageBoqTrigger	软件触发要求一次显式true操作。	Use a single explicit command for a software trigger.
+CalLocMessageBoqValue	博峤原始数值参数超出设备范围或不是UInt32。	The raw Boq value is outside the device range or is not a UInt32.
+CalLocMessageCount	一个标定批次最多包含 120 张图片。	A calibration batch can contain up to 120 photos.
+CalLocMessageInputSize	标定输入文件超过 128 MiB。	The calibration input exceeds 128 MiB.
+CalLocMessageUseNewFolder	请选择新目录，不能覆盖已有标定任务。	Choose a new folder to protect the existing task.
+CalLocMessagePrefixUnsupported	不支持的标定输入文件：	Unsupported calibration input:
+CalLocMessagePrefixLink	标定输入不能是符号链接：	Symbolic links cannot be used for calibration:
+CalLocMessagePrefixFileSize	标定文件为空或超过 128 MiB：	Calibration file is empty or exceeds 128 MiB:
+CalLocMessagePrefixChanged	文件已变化，请重新核对标定输入：	The file has changed. Check the calibration input:
+CalLocMessageNoIntrinsics	内参缺失或与任务不匹配，请重新选择内参。	The camera intrinsics are missing or do not match the task. Select the correct intrinsics.
+CalLocMessageTaskSize	标定任务文件须在 1 MiB 内。	Calibration task files cannot exceed 1 MiB.
+CalLocMessageTaskEmpty	标定任务为空。	The calibration task is empty.
+CalLocMessageTaskInvalid	标定任务格式或引用无效。	The calibration task format or references are invalid.
+CalLocMessageCameraModel	不支持的面阵标定资源版本或相机模型。	Unsupported camera calibration version or camera model.
+CalLocMessageFocal	相机内参无效：焦距必须为有限正数，主点必须为有限像素坐标。	Invalid intrinsics. Focal lengths must be finite and positive, and principal point coordinates must be finite.
+CalLocMessageDistortion	针孔畸变系数必须是五个有限数，依次为 k1、k2、p1、p2、k3。	Provide five finite distortion coefficients in this order, k1, k2, p1, p2, k3.
+CalLocMessageCapture	必须记录相机、镜头与采集条件，字段最多 1024 字符。	Record the camera, lens and capture conditions. Limit each field to 1024 characters.
+CalLocMessageReview	标定样本检查记录或重投影误差无效。	Invalid sample reviews or reprojection errors.
+CalLocMessageDimensions	相机分辨率需在 2..32766 像素/轴，总像素不超过一亿。	Each image dimension must be 2–32766 pixels, up to 100 MP total.
+CalLocMessageIntrSize	相机标定资源大小必须在 1..1048576 字节内。	The camera calibration file must contain 1–1048576 bytes.
+CalLocMessageIntrLength	读取期间相机标定资源长度发生变化。	The camera calibration file changed while it was being read.
+CalLocMessageIntrHash	相机标定资源 SHA256 与工程记录不一致。	The camera calibration SHA-256 differs from the project record.
+CalLocMessageIntrEmpty	相机标定资源为空。	The camera calibration file is empty.
+CalLocMessageIntrLimit	相机标定资源超出 1 MiB。	The camera calibration file exceeds 1 MiB.
+CalLocMessagePattern	检查板型和特征点行列。行列各需 3..30，总数不超过 400。	Check the pattern and grid. Use 3–30 rows and columns with at most 400 points.
+CalLocMessagePitch	格长或点距以毫米输入，范围为 0.001..100000。	Enter a square size or point spacing of 0.001–100000 mm.
+CalLocMessagePitchSource	尺寸来源须为实测或标称。	Specify measured or nominal dimensions.
+CalLocMessageBoardDirection	标定板方向或点编号无效。	Invalid board orientation or point ID.
+CalLocMessageFullFrame	标定板检测需要完整未裁剪图像，原点须为 (0,0)。	Board detection requires an uncropped image with origin (0,0).
+CalLocMessageBoardPixels	标定板检测像素预算为 2400 万，请使用与内参一致的完整图像。	Board detection supports up to 24 MP. Use a full image matching the intrinsics.
+CalLocMessageViewCount	标定需要 5..120 张通过角点检查的不同视角图像。	Use 5–120 different views with verified corners.
+CalLocMessageSamples	所有参与求解的样本须为同分辨率、同标定板参数，且检测到完整有效点阵。	All samples must have matching resolutions, board settings and a complete valid grid.
+CalLocMessageViews	相同视角样本不能代替多个不同姿态。	Use different poses instead of repeated views.
+CalLocMessageUnstable	内参解不稳定，请增加有倾角和边缘覆盖的样本。	The intrinsics are unstable. Add tilted views and samples near the frame edges.
+CalLocMessageCoverage	标定板姿态覆盖不足（法线最大夹角小于 5°），请增加倾斜视角。	The board normals differ by less than 5°. Add more tilted views.
+CalLocMessageBoardFormat	面阵标定支持 Mono8、BGR8、RGB8。原始 Bayer 图像须先显式转换。	Supported formats are Mono8, BGR8 and RGB8. Convert raw Bayer images first.
+CalLocMessageAlpha	Alpha 须为 0..1 的有限值：0 优先有效像素，1 优先保留视野。	Use an alpha value from 0 to 1. Use 0 for valid pixels or 1 for the full field of view.
+CalLocMessageOriginal	输入必须保持标定时的完整分辨率、(0,0) 原点和畸变源坐标；不自动缩放或重复校正。	Use the full calibration resolution, origin (0,0) and original distorted coordinates. No automatic scaling or repeat correction is applied.
+CalLocMessageOutput	OpenCV 未生成输出内参。	OpenCV returned no output intrinsics.
+CalLocMessageCrop	当前标定和 Alpha 无法得到非空的有效裁切范围。	No valid crop is available with this calibration and alpha value.
+CalLocMessageOutputIntr	去畸变输出内参无效。	Invalid output intrinsics after undistortion.
+CalLocMessageSourceSpace	输入点集不属于去畸变图像使用的源坐标空间。	The input points do not belong to the source coordinate system used for undistortion.
+CalLocMessagePointLimit	单次点集校正预算为 100 万点。	Correct up to one million points per operation.
+CalLocMessagePointBounds	点集需包含标定尺寸内的有限源像素坐标。	Use finite source pixel coordinates within the calibration image.
+CalLocMessagePointResult	点集去畸变未能返回有限像素坐标。	Undistortion did not return finite pixel coordinates.
+CalLocMessageExtrVerified	只接受已验收的米制外参资源。	Use validated extrinsics in metres.
+CalLocMessageExtrMount	外参资源的相机安装位置、矩阵方向或验证状态不一致。	The camera mount, matrix direction or verification state in the extrinsics is inconsistent.
+CalLocMessageExtrMatrix	外参资源的针孔内参矩阵无效。	The extrinsics contain an invalid pinhole matrix.
+CalLocMessageExtrFingerprint	外参资源的内参指纹、坐标系或验证摘要不一致。	The intrinsics fingerprint, frames or validation summary in the extrinsics are inconsistent.
+CalLocMessageExtrSize	外参资源大小必须在 1..1048576 字节内。	The extrinsics file must contain 1–1048576 bytes.
+CalLocMessageExtrLength	读取期间外参资源长度发生变化。	The extrinsics file changed while it was being read.
+CalLocMessageExtrHash	外参资源 SHA-256 与工程记录不一致。	The extrinsics SHA-256 differs from the project record.
+CalLocMessageExtrEmpty	外参资源为空。	The extrinsics file is empty.
+CalLocMessageExtrSource	只有通过独立验证且位姿来源已核实的结果才能保存为外参资源。	Verify the pose source and pass independent validation before saving extrinsics.
+CalLocMessageExtrMismatch	当前相机分辨率、内参或畸变参数与求解外参时使用的参数不一致。	The camera resolution, intrinsics or distortion differ from those used to solve the extrinsics.
+CalLocMessageCameraXYZ	相机光学坐标必须是有限 XYZ，Z 须大于零。	Use finite camera XYZ coordinates with a positive Z.
+CalLocMessageEyeInHand	眼在手上需要与当前图像帧 ID、基座、法兰或固定 TCP 一致的实际 base_T_end 位姿。	Eye-in-hand requires an actual base_T_end pose matching this frame ID, base and flange or fixed TCP.
+CalLocMessageEyeToHand	固定平面像素投影节点只接受眼在手外标定资源。	Fixed-plane pixel projection requires eye-to-hand calibration.
+CalLocMessagePlaneInput	工作平面或原图像素无效。	Invalid work plane or original image pixel.
+CalLocMessageParallel	相机射线与工作平面近平行。	The camera ray is nearly parallel to the work plane.
+CalLocMessageBehind	工作平面交点位于相机后方或与相机重合。	The intersection is behind the camera or at its center.
+CalLocMessageResourceLimit	标定资源超出 1 MiB。	The calibration file exceeds 1 MiB.
+CalLocMessageConvention	请选择矩阵方向和单位，并为基座及末端指定不同的坐标系名称。	Choose the matrix direction and units. Use different frame names for the base and end.
+CalLocMessagePrefixConvention	位姿文件与当前约定不一致（文件 / 当前）：	Pose convention mismatch (file / current):
+CalLocMessagePoseImage	每条位姿须给出照片文件名 image，包括扩展名，不带目录。	Each pose needs an image filename including the extension and no folder path.
+CalLocMessagePoseFields	每条位姿需要 image 和 matrix，可附 timestamp 和 source。	Each pose requires image and matrix. The timestamp and source fields are optional.
+CalLocMessagePoseTime	位姿时间须使用带时区的 ISO 8601。	Use an ISO 8601 pose timestamp with time zone.
+CalLocMessagePoseLimit	位姿 JSON 须在 1 MiB 内。	Pose JSON cannot exceed 1 MiB.
+CalLocMessagePoseSamples	位姿 JSON 须包含 samples 数组，含 1..120 条记录。	Pose JSON requires a samples array with 1–120 records.
+CalLocMessagePoseVersion	位姿模板版本缺失、重复或不受支持。	Pose template version missing, repeated or unsupported.
+CalLocMessagePoseMatrix	只支持按行排列的 4×4，平移在末列。	Use a row-major 4×4 matrix with translation in the last column.
+CalLocMessageDirection	matrix_direction 无效。	Invalid matrix_direction.
+CalLocMessageUnit	translation_unit 无效。	Invalid translation_unit.
+CalLocMessageEndKind	end_kind 无效。	Invalid end_kind.
+CalLocMessagePoseKind	pose_kind 须为 actual_feedback、target 或 unverified。	Set pose_kind to actual_feedback, target or unverified.
+CalLocMessageToolId	tool_id 须为工具编号或不含空格的工具名称。	Set tool_id to a tool number or a tool name without spaces.
+CalLocMessageLimits	验收限值须为正数，上限分别为 100 px、1000 mm、90°。	Use positive limits up to 100 px, 1000 mm and 90°.
+CalLocMessageEndCamera	眼在手上的结果为 end_T_camera。	The eye-in-hand result is end_T_camera.
+CalLocMessageBaseBoard	眼在手上的固定标定板位姿为 base_T_board。	The fixed board pose for eye-in-hand is base_T_board.
+CalLocMessageGrid	标定板点阵不完整，或原图尺寸与加载的相机内参不符。	The board grid is incomplete or the image size does not match the loaded intrinsics.
+CalLocMessageGridBounds	标定板图像点超出原图范围。	The detected board points fall outside the original image.
+CalLocMessagePoseBehind	位姿估计把板点放到了相机后方。请复查标定板方向和采图条件。	The estimated pose places board points behind the camera. Check orientation and capture conditions.
+CalLocMessagePoseStability	标定板位姿不稳定。	The board pose is unstable.
+CalLocMessageHandEye	三维手眼求解器只接受眼在手外或眼在手上。四轴平面定位使用对应点求解。	3D hand-eye calibration requires an eye-to-hand or eye-in-hand setup. Use point pairs for four-axis planar positioning.
+CalLocMessageGroups	需要至少 5 组拟合样本及 3–5 组独立验证样本，总数不超过 120。	Use at least 5 fitting samples and 3–5 independent validation samples, up to 120 in total.
+CalLocMessageDuplicatePhotos	请核对每张图的板坐标方向。整批使用同一实体板，照片不能重复。	Check the board orientation in each photo. Use the same physical board and remove duplicate photos.
+CalLocMessageNonParallel	拟合姿态缺少两个非平行旋转轴。请围绕不同轴转动至少约 5°，并增加工作区的位置覆盖。	The fitting set needs two nonparallel rotation axes. Rotate by at least 5° around different axes and cover more of the work area.
+CalLocMessagePlaneType	平面标定资源类型、坐标约定或内参指纹无效。	Invalid planar calibration type, convention or intrinsics fingerprint.
+CalLocMessagePlaneValid	平面标定资源的有效区域无效。	The valid region in the planar calibration is invalid.
+CalLocMessagePlaneSingular	平面映射退化或有效区域穿过投影奇点。请在工作区四周补点。	The planar mapping is degenerate or crosses a singularity. Add points around the edges.
+CalLocMessagePlaneEntry	请填写基座坐标系、工作平面 Z（mm）和大于零的误差限值（mm）。	Enter the base frame, work plane Z (mm) and a positive tolerance (mm).
+CalLocMessageCorrespondence	请输入 4 至 120 个有效对应点，并为每个点指定拟合或独立验证。	Enter 4–120 valid point pairs and mark each for fitting or independent validation.
+CalLocMessageUnique	对应点编号必须唯一。	Point pair IDs must be unique.
+CalLocMessageMinPoints	至少需要 4 个拟合点。请在工作区四周补点，另留独立验证点。	Use at least four fitting points around the edges. Reserve separate validation points.
+CalLocMessageCollinear	4 个拟合点中存在共线的三点。请在工作区另一侧补点。	Three of the four fitting points are collinear. Add points on the opposite side.
+CalLocMessagePlaneFit	对应点无法确定平面映射。请检查点顺序，在工作区另一侧补点。	The point pairs cannot determine the mapping. Check their order and add points on the opposite side.
+CalLocMessagePlaneVerify	平面映射须通过独立验证才能保存或导入方案。	Validate the mapping independently before saving or importing it.
+CalLocMessagePlaneSize	平面标定资源大小必须在 1..1048576 字节内。	The planar calibration file must contain 1–1048576 bytes.
+CalLocMessagePlaneHash	平面标定资源 SHA-256 与工程记录不一致。	The planar calibration SHA-256 differs from the project record.
+CalLocMessagePlaneEmpty	平面标定资源为空。	The planar calibration file is empty.
+CalLocMessagePlaneValidation	平面标定资源缺少合格且独立的验证记录。	No passing independent validation record in this planar calibration.
+CalLocMessagePlaneProjection	该点的平面投影无有限解。	No finite planar projection exists for this point.
+CalLocMessageLine	对应点集中在一条线上。请在工作区另一侧和四角补点。	The points lie on one line. Add points on the opposite side and in the corners.
+CalLocMessageNarrow	对应点集中在一条线或很窄的区域。请在工作区另一侧和四角补点。	The points are collinear or tightly clustered. Add points on the opposite side and in the corners.
+CalLocMessageRigid	位姿须为按行排列的有限数值 4×4 矩阵。	Use a row-major 4×4 pose matrix with finite values.
+CalLocMessageTranslation	平移单位无效。	Invalid translation unit.
+CalLocMessageHomogeneous	齐次矩阵末行须为 [0,0,0,1]，平移位于最后一列。	Use [0,0,0,1] as the last row of the homogeneous matrix and translation in the last column.
+CalLocMessageOrthogonal	位姿旋转部分不正交。请导出完整精度的旋转矩阵。	The rotation is not orthogonal. Export the rotation matrix at full precision.
+CalLocMessageDeterminant	位姿旋转矩阵行列式须为 +1。	The rotation matrix determinant must be +1.
+CalLocMessageCCMCount	参考表必须恰好有 24 个有效 Lab D65 或 sRGB 样本。	The reference must contain exactly 24 valid Lab D65 or sRGB patches.
+CalLocMessageCCMMatrix	CCM 必须是有限的 3×3 矩阵，系数绝对值不能超过 64。	Provide a finite 3×3 CCM with coefficients between −64 and 64.
+CalLocMessageCCMDegenerate	CCM 矩阵退化。	The CCM is degenerate.
+CalLocMessageCCMNeutral	已声明保留白平衡的 CCM 每行和必须为 1。	Each row of a white-balance-preserving CCM must sum to one.
+CalLocMessagePrefixCCMMetadata	必须提供来源和再分发状态，长度不超过 1000 字符。	Enter the source and redistribution terms, up to 1000 characters each.
+CalLocMessageCCMVersion	不支持此 24 色参考表版本。	Unsupported 24-patch reference version.
+CalLocMessageCCMEncoding	参考表编码必须为 LabD65 或 sRGB8。	Use LabD65 or sRGB8 encoding for the reference.
+CalLocMessageCCMHash	颜色校准文件 SHA-256 与工程不符。	The color calibration SHA-256 differs from the project record.
+CalLocMessageCCMUnsupported	不支持此颜色校准资源版本或矩阵方向。	Unsupported color calibration version or matrix direction.
+CalLocMessageCCMLegacy	没有受支持的 ccm_cpp 矩阵字段，不能推断行列或色彩域。	No supported ccm_cpp matrix field. Cannot determine row order or color space.
+CalLocMessageCCMConflicting	ccm_cpp 文件包含互相矛盾的 RGB/XYZ 或行列矩阵。	The ccm_cpp file contains conflicting color spaces or matrix orientations.
+CalLocMessageCCMEmpty	颜色校准 JSON 为空或超过 1 MiB。	Color calibration JSON is empty or exceeds 1 MiB.
+CalLocMessageCCMValues	每个颜色或矩阵行必须包含三个值。	Use three values per color or matrix row.
+CalLocMessageCCMFinite	颜色或矩阵分量不是有限数。	All color and matrix components must be finite.
+CalLocMessageCCMDim	CCM 文件要求 3×3 矩阵。	The CCM file must contain a 3×3 matrix.
+CalLocMessageCCMPairs	CCM 拟合至少需要 9 个有效 RGB/Lab 配对样本。	Fitting a CCM requires at least nine valid RGB/Lab pairs.
+CalLocMessageCCMPairValues	CCM 拟合样本包含无效 RGB 或 Lab 数值。	Invalid RGB or Lab values in CCM fitting samples.
+CalLocMessageCCMStability	样本颜色变化不足，无法稳定拟合 3×3 CCM。	The colors vary too little to fit a stable 3×3 CCM.
+CalLocMessageCCMSolve	矩阵求解失败。	Could not solve the matrix.
+CalLocMessageCCMZero	矩阵行和接近零，无法保持中性白平衡。	A matrix row sums to nearly zero. Cannot preserve neutral white balance.
+CalLocMessageCCMCorners	请在原图内依次选取左上、右上、右下、左下四角。	Select the top left, top right, bottom right and bottom left corners in the original image.
+CalLocMessageCCMConvex	色卡四角必须按顺时针形成凸四边形。	Select the four chart corners clockwise to form a convex quadrilateral.
+CalLocMessageCCMEstimate	固定网格仅为估算，请确认取样位置或使用四角定位。	The grid is estimated. Confirm the sampling positions or select four corners.
+CalLocMessageCCMSamples	需要 24 个固定编号样本及有效饱和比例。	Provide 24 numbered patches and a valid saturation limit.
+CalLocMessageCCMBounds	采样框越界，无有效采样。	The sampling area extends outside the image.
+CalLocMessageCCMOrder	色块必须以编号 1 到 24 的顺序保存。	Save patches in order from 1 to 24.
+CalLocMessagePrefixCCMSize	采样框边长必须是 4 到 512 像素。	Use a patch side length between 4 and 512 pixels.
+CalLocMessageCCMPixels	图像超过颜色校正像素预算。	The image exceeds the color correction pixel limit.
+CalLocMessageCCMRoi	色彩校正 ROI 必须完整落在同一坐标空间的图像内。	The correction ROI must lie inside the image in the same coordinate system.
+CalLocMessageCCMInput	颜色校准和校正只接受 RGB8 或 BGR8。	Color calibration and correction require RGB8 or BGR8.
+CalLocExampleCamera	模拟针孔相机	Synthetic pinhole
+CalLocExampleLens	模拟镜头	Synthetic lens
+CalLocExampleConditions	960×720 原始图像，模拟轻微径向和切向畸变	960x720, original geometry, mild synthetic radial and tangential distortion
+CalLocExampleGeometry	合成样本，成像条件固定，960×720	Synthetic dataset / fixed image geometry / 960×720
+CalLocCameraOptical	相机光学坐标系	Camera optical frame
+CalLocTemplateKey	位姿模板的 {0} 格式无效。	Invalid format for {0} in the pose template.
+CalLocTemplateMissing	位姿模板缺少 {0}。	The pose template is missing {0}.
+CalLocDuplicatePose	位姿近乎重复：{0}。请采集不同姿态或排除其中一张。	Nearly identical poses for {0}. Capture different poses or exclude one photo.
+CalLocDuplicatePair	对应点 {0} 和 {1} 重复或过近，验证点必须独立。	Point pairs {0} and {1} are too close. Use independent validation points.
+CalLocPlanarImage	请输入标定时完整未裁剪、未缩放、未去畸变的原图 ({0}, image, 原点 0,0)。	Use the full original image from calibration ({0}, image, origin 0,0) before cropping, resizing or undistortion.
+CalIdenticalPhotos	选中 {0} 个文件，保留 {1} 个不同画面。已跳过 {2} 张内容相同的照片。	Selected {0} files. Kept {1} distinct images and skipped {2} identical copies.
+CalRepeatedViews	请排除重复视角，至少保留五个不同视角。	Exclude repeated views and keep at least five distinct views.
+CalRepeatedPhoto	有 {0} 张角点布局重复，点「下一步」定位 {1} 并排除。再从不同倾角补拍。	{0} repeated board views. Select Next to locate {1}, exclude it and capture a different tilt.
+CalViewCount	参与文件 {0} · 不同画面 {1} · 完整且不同的视角 {2}	Files in use {0} · Distinct images {1} · Distinct complete views {2}
+CalCaptureTitle	第一组标定照片怎么拍	How to capture your first set
+CalCaptureArea	画面位置	Image area
+CalCaptureHorizontal	左右倾斜	Left / right
+CalCaptureVertical	前后倾斜	Front / back
+CalCaptureStart	固定相机、焦距和分辨率。拍摄至少 5 个不同视角，点阵要完整。先拍中心和四角，再把图中圆点所在的边依次靠近镜头。	Keep the camera, focus and resolution fixed. Capture at least 5 distinct views with all points visible. Cover the center and corners, then tilt each marked edge toward the lens in turn.
+CalCaptureRemaining	还需至少 {0} 个完整且不同的视角。	Add at least {0} more distinct views of the complete pattern.
+CalCaptureGaps	浅色空格还没有角点。把标定板移向空格，保持点阵完整，同时改变倾斜方向。	Move the board toward uncovered cells. Keep the full pattern visible and vary the tilt.
+CalCaptureGridFull	角点已覆盖九宫格。平移和画面内旋转不能代替倾斜，请在求解后查看两个方向的倾角。	The grid is covered. Sliding or spinning a flat board does not add tilt. Solve to check tilt in both directions.
+CalCaptureSpans	倾角跨度估计 · 左右 {0:F2}° · 前后 {1:F2}°	Estimated tilt spans · L/R {0:F2}° · F/B {1:F2}°
+CalCaptureTiltBoth	将标定板左边、右边、上边、下边依次靠近镜头，各补拍一张完整点阵。重新检测并求解。	Tilt the left, right, top and bottom edges toward the lens in turn. Capture the full pattern each time, then detect and solve again.
+CalCaptureTiltHorizontal	优先补拍左右倾斜。先让左边靠近镜头，再换右边，重新检测并求解。	Add left and right tilt. Bring each side toward the lens in turn, then detect and solve again.
+CalCaptureTiltVertical	优先补拍前后倾斜。先让上边靠近镜头，再换下边，重新检测并求解。	Add forward and back tilt. Bring the top and bottom edges toward the lens in turn, then detect and solve again.
+CalCaptureVerify	已覆盖两种倾斜方向。用未参与拟合的实测点检查中心和边缘误差，按项目公差验收。	Both tilt directions are represented. Use independent measurements at the center and edges to check the required tolerance.
+CalCaptureMore	添加补拍照片	Add more views
+CalIntrinsicPractice	内参已求解，仅供离线试算。请按图补拍后重新标定。	Intrinsics solved for offline use only. Follow the diagram and recalibrate with more views.
+CalBoardCoverageNeedsReview	内参待复验 · 法线最大夹角 {0}°，低于 5°。仅供离线试算。左右、前后倾斜补拍并重新标定，用未参与拟合的实测点复验中心和边缘。	Review intrinsics · Board normals span {0}°, below 5°. Offline only. Tilt left, right, forward and back. Recalibrate and check independent measurements at the center and edges.
+Term_CalibrationWarning	内参复验提示	Intrinsics review
+要求内参姿态覆盖达标	要求内参姿态覆盖达标	Require sufficient board tilt
+勾选后，姿态记录缺失或法线最大夹角小于 5° 时停止加载。仍需用独立实测点复验精度。	勾选后，姿态记录缺失或法线最大夹角小于 5° 时停止加载。仍需用独立实测点复验精度。	Stop loading if board pose coverage is missing or below 5°. Verify accuracy separately using independent measurements.
+CalPoseUnknown	此内参缺少姿态覆盖记录。请核对标定板倾角和独立验证结果。	This file does not record pose coverage. Check board tilt and independent validation results.
+CalContinueScope	将带入相机内参、畸变和原图尺寸。当前照片保留在内参任务。外参任务需另选照片和对应位姿，四轴平面可手动录点。	Transfers intrinsics, distortion and resolution. These photos stay in the intrinsics task. Select photos and matching poses for extrinsics, or enter points for a four-axis plane.
+CalExtrinsicHandoff	已载入 {0}×{1} 内参与畸变，指纹 {2}。请选择外参照片与配对位姿，内参照片仍保留在原任务。	Loaded intrinsics and distortion for {0}×{1}, fingerprint {2}. Select photos and paired poses. Intrinsics photos remain in their original task.
+CalPlaneHandoff	已载入 {0}×{1} 内参与畸变，指纹 {2}。请选择定位板原图并录入实测基座坐标。	Loaded intrinsics and distortion for {0}×{1}, fingerprint {2}. Select the original reference board photo and enter measured base coordinates.

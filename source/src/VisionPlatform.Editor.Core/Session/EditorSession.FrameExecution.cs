@@ -25,6 +25,9 @@ public sealed partial class EditorSession
             var root = ResourceRoot;
             await ExecuteTrackedRunAsync(project.ProjectName, $"正在检测冻结帧 {borrowed.FrameId}（不重新采集）…", async ct =>
             {
+                if (source.NodeTypeId == "ImageInput")
+                    return new SessionExecution(await _executor.ExecuteWithImageAsync(
+                        project.ToGraph(), sourceNodeId, borrowed, root, ct), []);
                 var ownedFrame = borrowed.Share();
                 var values = new Dictionary<string, object> { ["Image"] = ownedFrame };
                 if (source.NodeTypeId != "ImageInput") values["FrameInfo"] = info!;

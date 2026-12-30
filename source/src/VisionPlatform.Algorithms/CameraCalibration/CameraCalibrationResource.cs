@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using VisionPlatform.Contracts.Measurement;
 using VisionPlatform.Contracts.Nodes;
 
 namespace VisionPlatform.Algorithms.CameraCalibration;
@@ -32,6 +33,22 @@ public sealed class CameraCalibrationResource
     public IReadOnlyList<CalibrationReview> Reviews { get; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardDetectionOptions? Board { get; }
+    // Legacy files have no pose coverage information. Do not infer it from RMS or default to a pass.
+    public const double MinimumViewNormalAngle = CalibrationPoseCoverage.MinimumAngle;
+    private readonly double? _maximumViewNormalAngle;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MaximumViewNormalAngle
+    {
+        get => _maximumViewNormalAngle;
+        init
+        {
+            if (value is double angle && (!double.IsFinite(angle) || angle is < 0 or > 180))
+                throw new ArgumentException("标定板法线最大夹角必须在 0 到 180 度之间。");
+            _maximumViewNormalAngle = value;
+        }
+    }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HasInsufficientPoseCoverage => MaximumViewNormalAngle is double angle ? angle < MinimumViewNormalAngle : null;
     [JsonIgnore] public string GeometryId { get; }
 
     public CameraCalibrationResource(int schemaVersion, string model, int width, int height, double fx, double fy,

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using VisionPlatform.Contracts.Images;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Runtime.Execution;
 using VisionPlatform.Runtime.Graph;
@@ -42,6 +43,35 @@ public sealed class RuntimeTests
     {
         using var run = await new RuntimeExecutor(Registry()).ExecuteToAsync(BranchGraph(), "b");
         Assert.Equal(new[] { "a", "b" }, run.Nodes.Keys.ToArray());
+    }
+
+    [Fact]
+    public async Task ColorTraceSharesAnAllocationAndSurvivesDisposalOfItsSourceRun()
+    {
+        var registry = new NodeRegistry();
+        registry.Register("working-color", () => new TestNode("working-color", [],
+            [new("Pixels", typeof(ImageFrame)), new("Plane", typeof(ColorPlaneFrame))], _ =>
+            {
+                using var builder = new ImageFrameBuilder(16, 8, PixelFormat.RGB8);
+                var image = builder.Build();
+                var plane = new ColorPlaneFrame(image, WorkingColorSpace.Hsv8);
+                return new NodeOutput(new Dictionary<string, object> { ["Pixels"] = image, ["Plane"] = plane }, [image, plane]);
+            }));
+        var executor = new RuntimeExecutor(registry);
+        using var trace = new IterationTraceStore(1, 384);
+        using (var run = await executor.ExecuteAsync(new([Spec("source", "working-color")], [])))
+        {
+            Assert.True(run.Success, run.ErrorMessage);
+            Assert.Equal(384, Assert.Single(run.ImageBufferHandles).Length);
+            trace.Capture(0, run);
+        }
+        var output = Assert.Single(Assert.Single(trace.Traces).Nodes);
+        var imageView = output.Output<ImageFrame>("Pixels");
+        var colorView = output.Output<ColorPlaneFrame>("Plane");
+        Assert.Same(imageView.BufferHandle, colorView.BufferHandle);
+        Assert.Equal(384, trace.RetainedBytes);
+        using var pixels = colorView.Lease();
+        Assert.Equal(48, pixels.GetRowSpan(0).Length);
     }
 
     [Fact]

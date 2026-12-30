@@ -36,7 +36,20 @@ public sealed class YoloDetectionRoiNode : NodeBase<YoloDetectionRoiOptions>
         var result = context.Input<YoloInferenceResult>("Result"); var p = context.Parameters<YoloDetectionRoiOptions>();
         if (!result.Success) throw new InvalidOperationException(result.FailureReason ?? "上游AI结果失败，没有可用目标ROI。");
         var classes = YoloInferenceValidation.ParseClasses(p.ClassIds);
+        if (classes.Length > 0)
+        {
+            if (result.ClassNames.Count == 0)
+                throw new ArgumentException("上游未提供完整类别表，无法验证 AI 目标转 ROI 的保留类别。请核对模型或清空筛选。");
+            var unknown = classes.Where(id => !result.ClassNames.ContainsKey(id)).ToArray();
+            if (unknown.Length > 0)
+                throw new ArgumentException($"AI 目标转 ROI 的类别 ID {string.Join(", ", unknown)} 不在模型类别表中。请核对上游模型。");
+            if (result.RetainedClassIds.Count > 0 && !classes.Intersect(result.RetainedClassIds).Any())
+                throw new ArgumentException("AI 目标转 ROI 与上游 YOLO 保留的类别没有交集，请检查两处类别筛选。");
+        }
         var targets = result.Detections.Where(d => d.Confidence >= p.MinimumConfidence && (classes.Length == 0 || classes.Contains(d.ClassId))).ToArray();
+        if (targets.Length == 0 && result.TruncatedClassIds.Count > 0 &&
+            (classes.Length == 0 || classes.Intersect(result.TruncatedClassIds).Any()))
+            throw new InvalidOperationException("上游 YOLO 达到最大检测数，可能已截断所选类别，不能按零目标判定。请在 YOLO 节点先筛选类别，或增大最大检测数。");
         var values = new Dictionary<string, object> { ["Found"] = p.DetectionIndex < targets.Length, ["Count"] = targets.Length };
         if (p.DetectionIndex >= targets.Length) return ValueTask.FromResult(new NodeOutput(values));
         var target = targets[p.DetectionIndex];
@@ -63,7 +76,8 @@ public sealed class YoloDetectionRoiNode : NodeBase<YoloDetectionRoiOptions>
             }
         }
         region.Validate();
-        values["ROI"] = region; values["ClassId"] = target.ClassId; values["Label"] = target.Label; values["Confidence"] = target.Confidence;
+        values["ROI"] = region with { SourceFrameId = result.FrameId == Guid.Empty ? null : result.FrameId };
+        values["ClassId"] = target.ClassId; values["Label"] = target.Label; values["Confidence"] = target.Confidence;
         return ValueTask.FromResult(new NodeOutput(values));
     }
 }

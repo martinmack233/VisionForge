@@ -88,7 +88,7 @@ public sealed class Phase3CDebugCompatibilityTests : IDisposable
     }
 
     [Theory]
-    [InlineData("tests/Fixtures/legacy-editor-project.json")]
+    [InlineData("tests/VisionPlatform.Editor.Core.Tests/Fixtures/phase2-interactive.json")]
     [InlineData("samples/phase3a/flow1.json")]
     [InlineData("samples/phase3b/flow1.json")]
     public async Task PriorPhaseProjectDataReopensAndExecutesWithPreservedConnectionsAndRoi(string oldRelativePath)

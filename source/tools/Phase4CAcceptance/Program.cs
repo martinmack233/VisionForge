@@ -91,7 +91,7 @@ internal static class Program
     private static async Task<object> LargeCamera(string root,MainWindow window)
     {
         var dir=Path.Combine(_evidence,"large-camera");Directory.CreateDirectory(dir);
-        await Task.Run(()=>File.Copy(Path.Combine(root,"samples/phase3c/large-8192x10000.bmp"),Path.Combine(dir,"large.bmp"),true));
+        await Task.Run(()=>File.Copy(Path.Combine(root,"samples/phase3c/large-8192x10000.png"),Path.Combine(dir,"large.png"),true));
         var vm=window.Devices;vm.FolderPath=dir;vm.CameraId="large-camera";vm.FrameRateText="2";vm.Loop=false;vm.PixelFormatChoice="Mono8";
         var watch=Stopwatch.StartNew();await vm.OpenAsync();var openMs=watch.Elapsed.TotalMilliseconds;watch.Restart();var capture=vm.CaptureAsync();
         var heartbeat=Stopwatch.StartNew();await window.Dispatcher.InvokeAsync(()=>{},DispatcherPriority.Input);var heartbeatMs=heartbeat.Elapsed.TotalMilliseconds;

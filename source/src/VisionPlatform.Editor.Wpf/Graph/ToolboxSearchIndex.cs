@@ -10,7 +10,7 @@ public sealed record ToolboxSearchResult(NodeAuthoringDefinition Definition, str
     string? OperationHint = null, string? EnglishOperationHint = null)
 {
     public string TypeId => Definition.TypeId;
-    public string DisplayName => Definition.DisplayName;
+    public string DisplayName => UiText.Term(Definition.DisplayName, false);
     public string Category => Definition.Category;
 }
 
@@ -87,7 +87,7 @@ internal sealed class ToolboxSearchIndex(IEnumerable<NodeAuthoringDefinition> de
     {
         var english = definition.EnglishDisplayName ?? UiText.EnglishLabel(definition.TypeId);
         var translated = UiText.GetEnglishExact(definition.DisplayName);
-        var labels = CreateLabels([definition.DisplayName, english, translated, definition.TypeId, .. definition.SearchAliases]);
+        var labels = CreateLabels([definition.DisplayName, UiText.Term(definition.DisplayName, false), english, translated, definition.TypeId, .. definition.SearchAliases]);
         var operations = new List<Operation>();
         if (definition.SearchOperations.Count > 0)
         {

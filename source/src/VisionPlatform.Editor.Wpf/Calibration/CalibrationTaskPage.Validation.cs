@@ -19,9 +19,11 @@ public partial class CalibrationTaskPage
     private bool MustChooseResolution => Resolution.Visibility == Visibility.Visible && _resolution is null;
 
     private bool CaptureFieldsReady => new[] { CameraName, LensName, CaptureNotes }.All(field => CaptureError(field) is null);
+    private Sample[] _repeatedViews = [];
     private bool PairingReady => GeometryIsConfirmed && (!UsesTcpOffset || _flangeFromTcp is not null) && EffectiveSamples.All(s => s.Pair?.BaseFromEnd is not null &&
         (s.Capture is null || s.MatchedManualPose?.SettledConfirmed == true));
-    private bool HasExportableResult => _intrinsicFit is not null || _externalFit is { Passed: true, DiagnosticOnly: false };
+    private bool HasExportableResult => IsPlane ? _planeFit?.Passed == true && double.IsFinite(PlaneZ) :
+        _intrinsicFit is not null || _externalFit is { Passed: true, DiagnosticOnly: false };
 
     internal bool HasWork => _edited || _samples.Count > 0 || _intrinsicReference is not null || _poseReference is not null;
 
@@ -51,6 +53,7 @@ public partial class CalibrationTaskPage
         if (included.Any(s => !s.Detected)) return "CalDetectBeforeSolve";
         if (included.Any(s => s.Observation?.Found != true || s.ReferenceState != CalibrationReferenceState.Matched))
             return "CalReviewFailedSamples";
+        if (!_external && _repeatedViews.Length > 0) return "CalRepeatedViews";
         if (!_external) return null;
         if (!GroupsValid) return "CalInvalidGroups";
         if (included.Any(s => !s.Confirmed)) return "CalCheckOrientation";
@@ -69,6 +72,8 @@ public partial class CalibrationTaskPage
         GeometryError.Text = !_external || GeometryIsConfirmed ? "" : T("CalGeometryMissing");
         GeometryError.Visibility = Show(GeometryError.Text.Length > 0);
         ValidationHint.Text = _samples.Count > 0 && !Busy && SolveBlocker() is { } reason ? T(reason) : "";
+        if (!_external && !Busy && _repeatedViews.Length > 0)
+            ValidationHint.Text = T("CalRepeatedPhoto", _repeatedViews.Length, _repeatedViews[0].Name);
         ValidationHint.Visibility = Show(ValidationHint.Text.Length > 0);
         var kind = Value<CalibrationBoardKind>(BoardKind);
         var circles = kind != CalibrationBoardKind.Chessboard;

@@ -13,11 +13,20 @@ public sealed class GraphValidator(NodeRegistry registry)
     /// <summary>Checks a saved configuration without requiring a completed executable graph.</summary>
     public IReadOnlyList<string> ValidateStructure(NodeGraph graph, bool validateParameters = true)
     {
-        try { Compile(graph, validateParameters, false); return Array.Empty<string>(); }
+        try { Compile(graph, validateParameters, false, validateBindings: false); return Array.Empty<string>(); }
         catch (GraphValidationException ex) { return ex.Errors; }
     }
 
-    internal ExecutionPlan Compile(NodeGraph graph, bool validateParameters, bool validateRequiredInputs = true)
+    // A project saved by an older editor can be opened to repair an ambiguous source.
+    // All execution paths and strict project checks still validate these bindings.
+    internal IReadOnlyList<string> ValidateForStorage(NodeGraph graph, bool allowIncomplete, bool repairBindings)
+    {
+        try { Compile(graph, true, validateRequiredInputs: !allowIncomplete, validateBindings: !repairBindings); return []; }
+        catch (GraphValidationException ex) { return ex.Errors; }
+    }
+
+    internal ExecutionPlan Compile(NodeGraph graph, bool validateParameters, bool validateRequiredInputs = true,
+        bool validateBindings = true)
     {
         ArgumentNullException.ThrowIfNull(graph);
         var errors = new List<string>();
@@ -79,14 +88,30 @@ public sealed class GraphValidator(NodeRegistry registry)
             incoming[edge.TargetNodeId].Add(edge);
             outgoing[edge.SourceNodeId].Add(edge);
         }
-        foreach (var (id, node) in nodes.Where(p => validateRequiredInputs && specs[p.Key].IsEnabled))
+        foreach (var (id, node) in nodes.Where(p => specs[p.Key].IsEnabled))
         {
-            IReadOnlyList<string> conditional=[];
-            try{if(node is IParameterDependentInputs dynamicInputs)conditional=dynamicInputs.RequiredInputs(specs[id].Parameters);}catch(Exception ex){errors.Add($"Node '{id}' conditional input configuration: {ex.Message}");}
-            if(conditional.Any(name=>!node.Descriptor.InputPorts.Any(p=>p.Name==name)))errors.Add($"Node '{id}' declares an unknown conditional input.");
-            foreach (var port in node.Descriptor.InputPorts.Where(p => p.Required||conditional.Contains(p.Name)))
-                if (!inputConnections.Contains((id, port.Name))) errors.Add($"Required input '{id}.{port.Name}' is not connected.");
-            if (node is VisionPlatform.Runtime.Execution.ISubflowContainer container && validateParameters)
+            if (validateRequiredInputs)
+            {
+                IReadOnlyList<string> conditional = [];
+                try { if (node is IParameterDependentInputs dynamicInputs) conditional = dynamicInputs.RequiredInputs(specs[id].Parameters); }
+                catch (Exception ex) { errors.Add($"Node '{id}' conditional input configuration: {ex.Message}"); }
+                if (conditional.Any(name => !node.Descriptor.InputPorts.Any(p => p.Name == name))) errors.Add($"Node '{id}' declares an unknown conditional input.");
+                foreach (var port in node.Descriptor.InputPorts.Where(p => p.Required || conditional.Contains(p.Name)))
+                    if (!inputConnections.Contains((id, port.Name))) errors.Add($"Required input '{id}.{port.Name}' is not connected.");
+            }
+            if (validateBindings)
+            {
+                try
+                {
+                    if (node is IInputBindingValidator bindings)
+                        errors.AddRange(bindings.ValidateBindings(specs[id].Parameters,
+                            incoming[id].Select(edge => edge.TargetPort).ToHashSet(StringComparer.Ordinal))
+                            .Select(error => $"Node '{id}': {error}"));
+                    errors.AddRange(VisionPlatform.Runtime.Execution.ProjectionInputGuard.ValidateConnections(specs[id], incoming[id], specs, incoming));
+                }
+                catch (Exception ex) { errors.Add($"Node '{id}': {ex.Message}"); }
+            }
+            if (validateRequiredInputs && node is VisionPlatform.Runtime.Execution.ISubflowContainer container && validateParameters)
             {
                 try { if (VisionPlatform.Runtime.Execution.SubflowValidation.NeedsSharedImage(container.GetSubflow(specs[id])) && !inputConnections.Contains((id, "Image"))) errors.Add($"Required shared image '{id}.Image' is not connected; the subflow reads IterationInput.Image."); }
                 catch (Exception ex) { errors.Add($"Subflow '{id}': {ex.Message}"); }

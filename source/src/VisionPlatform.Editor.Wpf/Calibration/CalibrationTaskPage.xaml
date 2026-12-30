@@ -8,12 +8,28 @@
    <Style x:Key="CalHint" TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="{DynamicResource StudioMutedForeground}"/><Setter Property="Margin" Value="0,5,0,9"/></Style>
  </UserControl.Resources>
  <Grid>
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <Border Background="{DynamicResource StudioPanel}" BorderBrush="{DynamicResource StudioBorder}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel x:Name="MountPickerPanel" Margin="0,0,0,8" Visibility="Collapsed">
+   <ListBox x:Name="MountSelection" Background="Transparent" BorderThickness="0"
+    ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+    AutomationProperties.Name="{loc:Ui CalMountMode}" AutomationProperties.AutomationId="CalibrationMount">
+    <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+    <ListBox.ItemContainerStyle>
+     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+      <Setter Property="Padding" Value="11,7"/><Setter Property="Margin" Value="0,0,6,3"/>
+      <Setter Property="Background" Value="{DynamicResource StudioPanel}"/>
+      <Setter Property="FocusVisualStyle" Value="{DynamicResource StudioFocus}"/>
+     </Style>
+    </ListBox.ItemContainerStyle>
+   </ListBox>
+  </StackPanel>
+  <Border Grid.Row="1" Background="{DynamicResource StudioPanel}" BorderBrush="{DynamicResource StudioBorder}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,8">
    <StackPanel>
     <StackPanel Margin="0,0,0,5">
       <TextBlock x:Name="TaskTitle" FontSize="17" FontWeight="SemiBold"/>
       <TextBlock x:Name="StepText" TextWrapping="Wrap" Foreground="{DynamicResource StudioPrimary}" AutomationProperties.AutomationId="CalibrationCurrentStep"/>
+      <TextBlock x:Name="IntrinsicHandoff" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.AutomationId="CalibrationInheritedIntrinsics"/>
+      <TextBlock x:Name="IntrinsicQuality" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource StudioWarning}" AutomationProperties.AutomationId="CalibrationPoseQuality"/>
     </StackPanel>
     <WrapPanel x:Name="Actions">
       <Button x:Name="NextButton" Click="Next_Click" Style="{DynamicResource StudioPrimaryButton}" AutomationProperties.AutomationId="CalibrationNext"/>
@@ -31,7 +47,7 @@
       <Button x:Name="CancelButton" Content="{loc:Ui Cancel}" Click="Cancel_Click" AutomationProperties.AutomationId="CameraCalCancel"/>
 
     </WrapPanel>
-    <StackPanel Margin="0,2,0,0">
+    <StackPanel x:Name="StandardInputMessages" Margin="0,2,0,0">
       <WrapPanel x:Name="DatasetActions" Visibility="Collapsed">
         <WrapPanel.Resources>
          <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -53,10 +69,16 @@
         AutomationProperties.AutomationId="CalibrationBoardSuggestion"/>
       <TextBlock x:Name="DatasetWarnings" TextWrapping="Wrap" Foreground="{DynamicResource StudioWarning}"/>
       <TextBlock x:Name="ValidationHint" TextWrapping="Wrap" Foreground="{DynamicResource StudioFailure}" MaxHeight="45"/>
+      <StackPanel x:Name="SwitchPlaneHint" Visibility="Collapsed">
+       <TextBlock Text="{loc:Ui PlaneSingleAxisHint}" TextWrapping="Wrap"/>
+       <Button x:Name="ContinueScaraButton" Content="{loc:Ui CalScaraContinue}" HorizontalAlignment="Left"
+        Click="ContinueScara_Click" AutomationProperties.AutomationId="ContinueScaraCalibration"/>
+      </StackPanel>
     </StackPanel>
+    <TextBlock x:Name="PlaneStatus" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.AutomationId="PlaneCalibrationStatus"/>
    </StackPanel>
   </Border>
-  <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
+  <ScrollViewer x:Name="PageScroll" Grid.Row="2" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
   <Grid x:Name="TaskLayout">
    <Grid.RowDefinitions><RowDefinition x:Name="PreviewRow" Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <Grid.ColumnDefinitions><ColumnDefinition x:Name="SampleColumn" Width="292"/><ColumnDefinition Width="*"/><ColumnDefinition x:Name="SettingsColumn" Width="320"/></Grid.ColumnDefinitions>
@@ -69,13 +91,15 @@
       <TextBlock x:Name="ResolutionSummary" TextWrapping="Wrap" Margin="0,0,0,5"/>
       <WrapPanel><Button x:Name="ExcludeButton" Content="{loc:Ui CalExclude}" Click="Exclude_Click" AutomationProperties.AutomationId="CalibrationExcludeSample"/>
        <Button x:Name="RelocateButton" Content="{loc:Ui CalRelocateTask}" Click="Relocate_Click" AutomationProperties.AutomationId="CalibrationRelocateInputs"/>
-       <Button x:Name="RefreshPhotoButton" Content="{loc:Ui CalReadChangedPhoto}" Click="RefreshPhoto_Click"/></WrapPanel>
+       <Button x:Name="RefreshPhotoButton" Content="{loc:Ui CalReadChangedPhoto}" Click="RefreshPhoto_Click"/>
+       <Button x:Name="PortableTaskButton" Content="{loc:Ui CalPortableFolder}" ToolTip="{loc:Ui CalPortableTip}" Click="PortableTask_Click"/>
+       <Button x:Name="RestoreTaskButton" Content="{loc:Ui CalOpenTask}" Click="RestoreTask_Click"/></WrapPanel>
      </StackPanel>
      <DataGrid x:Name="SampleList" IsReadOnly="True" SelectionMode="Extended" AutoGenerateColumns="False"
                CanUserAddRows="False" HeadersVisibility="Column" SelectionChanged="SampleChanged" AutomationProperties.AutomationId="CameraCalSamples">
        <DataGrid.Columns>
-        <DataGridTextColumn Header="{loc:Ui CalPhoto}" Binding="{Binding Name}" Width="*" MinWidth="86">
-         <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Path}"/></Style></DataGridTextColumn.ElementStyle>
+        <DataGridTextColumn Header="{loc:Ui CalPhoto}" Binding="{Binding ListLabel}" SortMemberPath="Name" Width="*" MinWidth="86">
+         <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Path}"/><Setter Property="AutomationProperties.Name" Value="{Binding Name}"/></Style></DataGridTextColumn.ElementStyle>
         </DataGridTextColumn>
         <DataGridTemplateColumn Header="{loc:Ui Status}" SortMemberPath="State" Width="*" MinWidth="62">
          <DataGridTemplateColumn.CellTemplate><DataTemplate>
@@ -103,7 +127,18 @@
         <CheckBox x:Name="CorrectedToggle" Content="{loc:Ui CalCorrected}" AutomationProperties.AutomationId="CameraCalCorrectedToggle"/>
       </WrapPanel>
       <TextBlock x:Name="PhotoDetails" DockPanel.Dock="Bottom" Margin="4,5" TextTrimming="CharacterEllipsis"/>
-      <imaging:ImageViewportControl x:Name="Viewport" IsRoiEditingEnabled="False" AutomationProperties.AutomationId="CameraCalBefore"/>
+      <Grid>
+       <imaging:ImageViewportControl x:Name="Viewport" IsRoiEditingEnabled="False" AutomationProperties.AutomationId="CameraCalBefore"/>
+       <Border x:Name="CaptureWelcome" Visibility="Collapsed" Background="{DynamicResource StudioPanel}" Padding="8">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" VerticalAlignment="Center" MaxWidth="385">
+         <StackPanel>
+          <TextBlock Text="{loc:Ui CalCaptureTitle}" TextWrapping="Wrap" FontSize="15" FontWeight="SemiBold" TextAlignment="Center"/>
+          <ContentControl x:Name="CaptureExample" Margin="0,7,0,3" HorizontalContentAlignment="Stretch"/>
+          <TextBlock Text="{loc:Ui CalCaptureStart}" TextWrapping="Wrap" AutomationProperties.AutomationId="CalibrationCaptureStart"/>
+         </StackPanel>
+        </ScrollViewer>
+       </Border>
+      </Grid>
     </DockPanel>
    </Border>
    <TabControl x:Name="Steps" Grid.Column="2" Margin="8,0,0,0" AutomationProperties.AutomationId="CalibrationSteps">
@@ -175,8 +210,6 @@
         <TextBox x:Name="GeometryNotes" Style="{StaticResource CalField}" TextWrapping="Wrap" AutomationProperties.AutomationId="CalibrationGeometryNotes"/>
        </Expander>
        <TextBlock x:Name="GeometryError" TextWrapping="Wrap" Foreground="{DynamicResource StudioFailure}"/>
-       <TextBlock Text="{loc:Ui CalCameraMount}" FontWeight="SemiBold"/>
-       <ComboBox x:Name="MountSelection" Margin="0,3,0,8" AutomationProperties.AutomationId="CalibrationMount"/>
        <Border Background="{DynamicResource StudioToolbox}" CornerRadius="5" Padding="6"><ContentControl x:Name="RobotDiagram"/></Border>
        <TextBlock x:Name="MountExplanation" Style="{StaticResource CalHint}"/>
        <Expander x:Name="PoseAdvanced" Header="{loc:Ui CalPoseAdvanced}" Margin="0,3,0,6" AutomationProperties.AutomationId="CalibrationPoseAdvanced">
@@ -196,12 +229,16 @@
      <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="9">
        <TextBlock x:Name="CoverageText" TextWrapping="Wrap" ToolTip="{loc:Ui CalTipCoverage}" AutomationProperties.AutomationId="CameraCalCoverage"/>
+       <StackPanel x:Name="CaptureReview" Visibility="Collapsed">
+        <ContentControl x:Name="CaptureReviewDiagram" HorizontalContentAlignment="Stretch"/>
+        <TextBlock x:Name="CaptureReviewHint" TextWrapping="Wrap" AutomationProperties.AutomationId="CalibrationCaptureReview"/>
+       </StackPanel>
        <TextBlock x:Name="GroupingSummary" Style="{StaticResource CalHint}" ToolTip="{loc:Ui CalTipValidation}" AutomationProperties.AutomationId="CalibrationGroupingSummary"/>
        <TextBlock x:Name="ReviewDetails" Style="{StaticResource CalHint}" AutomationProperties.AutomationId="CalibrationReviewDetails"/>
        <StackPanel x:Name="OrientationPanel">
         <TextBlock Text="{loc:Ui CalDirectionTip}" Style="{StaticResource CalHint}"/>
         <ComboBox x:Name="Orientation" Margin="0,3,0,9" ToolTip="{loc:Ui CalTipOrientation}" AutomationProperties.AutomationId="CalibrationBoardOrientation"/>
-        <CheckBox x:Name="ConfirmSampleOrientation" Content="{loc:Ui CalOrientationRequired}" ToolTip="{loc:Ui CalTipOrientation}"/>
+        <CheckBox x:Name="ConfirmSampleOrientation" Content="{loc:Ui CalOrientationConfirmed}" ToolTip="{loc:Ui CalTipOrientation}"/>
         <Button x:Name="ReviewPoseAction" Content="{loc:Ui CalSetPhotoPose}" Click="BindPose_Click" HorizontalAlignment="Left"/>
         <Button x:Name="ReviewBoardAction" Content="{loc:Ui CalAdjustBoard}" Click="ReviewBoard_Click" HorizontalAlignment="Left"/>
         <TextBlock Text="{loc:Ui CalSampleGroup}" ToolTip="{loc:Ui CalTipValidation}" Margin="0,8,0,0"/><ComboBox x:Name="Group" Margin="0,3,0,9" AutomationProperties.AutomationId="CalibrationGroup"/>
@@ -225,7 +262,21 @@
          <StackPanel Margin="0,5,0,0"><TextBlock Text="°"/><TextBox x:Name="MaxDegrees" Text="2" Style="{StaticResource CalField}"/></StackPanel></UniformGrid>
        </StackPanel>
        <TextBlock x:Name="SummaryText" TextWrapping="Wrap" ToolTip="{loc:Ui CalTipRms}" FontWeight="SemiBold" AutomationProperties.AutomationId="CameraCalSummary"/>
+       <TextBlock x:Name="IntrinsicPoseWarning" Text="{loc:Ui CalIntrinsicPoseWarning}" TextWrapping="Wrap" Margin="0,5,0,0"
+        Foreground="{DynamicResource StudioWarning}" Visibility="Collapsed" AutomationProperties.AutomationId="CameraCalIntrinsicPoseWarning"/>
+       <StackPanel x:Name="CaptureResult" Visibility="Collapsed">
+        <ContentControl x:Name="CaptureResultDiagram" HorizontalContentAlignment="Stretch"/>
+        <TextBlock x:Name="CaptureResultHint" TextWrapping="Wrap" AutomationProperties.AutomationId="CalibrationCaptureResult"/>
+        <Button x:Name="CaptureMore" Content="{loc:Ui CalCaptureMore}" Click="Import_Click" HorizontalAlignment="Left"
+                AutomationProperties.AutomationId="CalibrationCaptureMore"/>
+       </StackPanel>
+       <WrapPanel>
+        <Button x:Name="ScaraConvertPhotos" Content="{loc:Ui CalScaraConvertPhotos}" Click="ScaraConvertPhotos_Click"
+         Style="{DynamicResource StudioPrimaryButton}" Visibility="Collapsed" AutomationProperties.AutomationId="ScaraConvertPhotos"/>
+        <Button x:Name="ScaraContinuationSave" Content="{loc:Ui CalScaraSaveReport}" Click="ScaraSaveReport_Click" Visibility="Collapsed"/>
+       </WrapPanel>
        <TextBlock x:Name="ResultHelp" Style="{StaticResource CalHint}"/>
+       <TextBlock Text="{loc:Ui CalContinueScope}" Style="{StaticResource CalHint}" Visibility="{Binding Visibility,ElementName=ContinueExtrinsics}"/>
        <Button x:Name="ContinueExtrinsics" Content="{loc:Ui CalContinueExtrinsics}" Click="ContinueExtrinsics_Click" Visibility="Collapsed"
         Style="{DynamicResource StudioPrimaryButton}" HorizontalAlignment="Left" AutomationProperties.AutomationId="CalibrationContinueExtrinsics"/>
        <TextBlock x:Name="DestinationText" Style="{StaticResource CalHint}" AutomationProperties.AutomationId="CalibrationImportTarget"/>
@@ -245,7 +296,7 @@
    </TabControl>
   </Grid>
   </ScrollViewer>
-  <StackPanel Grid.Row="2" Margin="0,7,0,0">
+  <StackPanel Grid.Row="3" Margin="0,7,0,0">
    <DockPanel x:Name="UndoNotice" Visibility="Collapsed" Margin="0,0,0,4">
     <Button DockPanel.Dock="Right" x:Name="UndoExcludeButton" Content="{loc:Ui Undo}" Click="UndoExclude_Click" AutomationProperties.AutomationId="CalibrationUndoExclude"/>
     <TextBlock x:Name="UndoText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
@@ -253,5 +304,133 @@
    <ProgressBar x:Name="Progress" Height="4" AutomationProperties.AutomationId="CameraCalProgress"/>
    <TextBlock x:Name="StatusText" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" AutomationProperties.AutomationId="CameraCalStatus"/>
   </StackPanel>
+  <ScrollViewer x:Name="PlaneCalibrationLayout" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+    AutomationProperties.AutomationId="PlaneCalibrationPage">
+   <StackPanel x:Name="PlaneForm">
+    <TextBlock x:Name="PlaneModeInstructions" Text="{loc:Ui PlaneModeHint}" Style="{StaticResource CalHint}"/>
+    <Border Padding="9" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource StudioBorder}" Background="{DynamicResource StudioPanel}">
+     <StackPanel>
+      <TextBlock x:Name="PlaneIntrinsicsLabel" TextWrapping="Wrap"/>
+      <WrapPanel>
+       <Button x:Name="PlaneChangeIntrinsics" Content="{loc:Ui CalChooseIntrinsicFile}" Click="LoadIntrinsics_Click"/>
+       <Button x:Name="PlaneUseIntrinsics" Content="{loc:Ui CalUseCurrentIntrinsic}" Click="UseIntrinsics_Click"/>
+       <Button x:Name="PlaneProjectIntrinsics" Content="{loc:Ui CalFromProject}" Click="ProjectIntrinsics_Click"/>
+      </WrapPanel>
+      <CheckBox x:Name="PlaneFullGeometry"><TextBlock Text="{loc:Ui PlaneConfirmGeometry}" TextWrapping="Wrap"/></CheckBox>
+      <WrapPanel x:Name="ScaraBoardActions" Visibility="Collapsed">
+       <Button Content="{loc:Ui CalImportPoses}" Click="ImportPoses_Click"/>
+       <Button Content="{loc:Ui CalScaraDetectBoards}" Click="Detect_Click"/>
+      </WrapPanel>
+     </StackPanel>
+    </Border>
+    <StackPanel x:Name="PlaneHeightPanel" Visibility="Collapsed" Margin="0,8,0,0">
+     <TextBlock x:Name="PlaneHeightCaption" TextWrapping="Wrap"/>
+     <TextBox x:Name="PlaneHeight" Width="125" HorizontalAlignment="Left" Style="{StaticResource CalField}"
+      AutomationProperties.IsRequiredForForm="True" AutomationProperties.AutomationId="PlaneCalibrationHeight"/>
+    </StackPanel>
+    <WrapPanel x:Name="PlaneImportActions" Visibility="Collapsed" Margin="0,6,0,3">
+     <Button x:Name="PlaneImportProject" Content="{loc:Ui CalImportProject}" ToolTip="{loc:Ui CalImportProjectShortcut}"
+      Click="PlaneImportProject_Click"/>
+     <TextBlock x:Name="PlaneDestination" Margin="4,4,0,0" VerticalAlignment="Center"/>
+    </WrapPanel>
+    <Expander x:Name="PlaneProductSetup" Header="{loc:Ui PlaneProductSetup}" Visibility="Collapsed" Margin="0,4,0,5">
+     <StackPanel Margin="7">
+      <TextBlock Text="{loc:Ui PlaneProductInstructions}" TextWrapping="Wrap" Margin="0,0,0,5"/>
+      <WrapPanel>
+       <Button x:Name="PlaneProductDraw" Content="{loc:Ui PlaneProductDraw}" Click="PlaneProductDraw_Click"/>
+       <Button x:Name="PlaneProductMarkHead" Content="{loc:Ui CalScaraMarkHeading}" Click="PlaneProductMarkHead_Click"/>
+       <Button x:Name="PlaneProductCreate" Content="{loc:Ui PlaneProductCreate}" Click="PlaneProductCreate_Click"
+        Style="{DynamicResource StudioPrimaryButton}" AutomationProperties.AutomationId="PlaneCreateProductLocator"/>
+      </WrapPanel>
+      <Expander Header="{loc:Ui PlaneProductToolAngle}" Margin="0,5,0,0">
+       <StackPanel>
+        <TextBlock Text="{loc:Ui PlaneToolHint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        <WrapPanel Margin="0,4,0,0">
+         <TextBlock Text="{loc:Ui PlaneProductReferenceAngle}" VerticalAlignment="Center"/>
+         <TextBox x:Name="PlaneProductAngle" Width="75" Margin="4,0,6,0" AutomationProperties.Name="{loc:Ui PlaneProductReferenceAngle}"/>
+         <TextBlock Text="{loc:Ui PlaneToolX}" VerticalAlignment="Center"/>
+         <TextBox x:Name="PlaneToolX" Text="0" Width="70" Margin="4,0,6,0" AutomationProperties.Name="{loc:Ui PlaneToolX}"/>
+         <TextBlock Text="{loc:Ui PlaneToolY}" VerticalAlignment="Center"/>
+         <TextBox x:Name="PlaneToolY" Text="0" Width="70" Margin="4,0,6,0" AutomationProperties.Name="{loc:Ui PlaneToolY}"/>
+        </WrapPanel>
+       </StackPanel>
+      </Expander>
+      <TextBlock x:Name="PlaneProductStatus" TextWrapping="Wrap" Margin="0,4,0,0"/>
+     </StackPanel>
+    </Expander>
+    <TextBlock x:Name="PlaneResult" TextWrapping="Wrap" Margin="0,3,0,5" AutomationProperties.AutomationId="PlaneCalibrationResult"/>
+    <Button x:Name="ScaraSaveReport" Content="{loc:Ui CalScaraSaveReport}" Click="ScaraSaveReport_Click"
+     Visibility="Collapsed" HorizontalAlignment="Left"/>
+    <Grid x:Name="PlaneWorkspace" Margin="0,7,0,0">
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <Grid.ColumnDefinitions><ColumnDefinition x:Name="PlaneImageColumn" Width="*"/><ColumnDefinition x:Name="PlanePointColumn" Width="478"/></Grid.ColumnDefinitions>
+     <Border x:Name="PlaneImageArea" BorderThickness="1" BorderBrush="{DynamicResource StudioBorder}" Margin="0,0,7,7" Padding="5">
+      <DockPanel>
+       <DockPanel DockPanel.Dock="Top" Margin="2,0,2,6">
+        <ComboBox x:Name="PlanePhotos" SelectionChanged="PlanePhotoChanged"
+         AutomationProperties.AutomationId="PlaneCalibrationPhotos" ToolTip="{Binding SelectedItem.Path, RelativeSource={RelativeSource Self}}">
+         <ComboBox.ItemTemplate><DataTemplate>
+          <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis"/>
+         </DataTemplate></ComboBox.ItemTemplate>
+        </ComboBox>
+       </DockPanel>
+       <TextBlock x:Name="PlaneTrial" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="2,6,2,1"
+        AutomationProperties.AutomationId="PlaneCalibrationTrial"/>
+       <imaging:ImageViewportControl x:Name="PlaneViewport" Height="340" IsRoiEditingEnabled="False"
+        AutomationProperties.AutomationId="PlaneCalibrationImage"/>
+      </DockPanel>
+     </Border>
+     <Border x:Name="PlanePointArea" Grid.Column="1" Padding="6" Margin="0,0,0,7" BorderBrush="{DynamicResource StudioBorder}" BorderThickness="1">
+      <StackPanel>
+       <TextBlock x:Name="PlanePointTitle" FontWeight="SemiBold"/>
+       <TextBlock x:Name="PlaneCollectInstructions" Style="{StaticResource CalHint}"/>
+       <TextBlock x:Name="PlaneGroupSummary" Margin="0,0,0,5" TextWrapping="Wrap"/>
+       <DataGrid x:Name="PlanePoints" Height="193" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+        SelectionMode="Single" SelectionChanged="PlaneRowSelected" AutomationProperties.AutomationId="PlaneCalibrationPoints">
+        <DataGrid.Columns>
+         <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="44"/>
+         <DataGridTextColumn Header="u" Binding="{Binding U,StringFormat=F1}" Width="54"/>
+         <DataGridTextColumn Header="v" Binding="{Binding V,StringFormat=F1}" Width="54"/>
+         <DataGridTextColumn Header="X" Binding="{Binding X,StringFormat=F2}" Width="70"/>
+         <DataGridTextColumn Header="Y" Binding="{Binding Y,StringFormat=F2}" Width="70"/>
+         <DataGridTextColumn Header="{loc:Ui CalGroup}" Binding="{Binding Group}" Width="60"/>
+         <DataGridTextColumn Header="{loc:Ui PlaneError}" Binding="{Binding Error}" Width="*"/>
+        </DataGrid.Columns>
+       </DataGrid>
+       <TextBlock x:Name="PlanePixelText" Margin="0,5" AutomationProperties.AutomationId="PlaneCalibrationSelectedPixel"/>
+       <WrapPanel><TextBlock Text="X (mm)" VerticalAlignment="Center"/><TextBox x:Name="PlaneX" Width="62" Margin="4,0,6,0"/>
+        <TextBlock Text="Y (mm)" VerticalAlignment="Center"/><TextBox x:Name="PlaneY" Width="62" Margin="4,0,6,0"/>
+        <ComboBox x:Name="PlaneGroup" Width="100"/></WrapPanel>
+       <WrapPanel x:Name="ScaraContactFields" Visibility="Collapsed" Margin="0,4,0,4">
+        <Button x:Name="ScaraMarkHeading" Content="{loc:Ui CalScaraMarkHeading}" Click="ScaraMarkHeading_Click"/>
+        <TextBlock Text="R (°)" VerticalAlignment="Center"/>
+        <TextBox x:Name="ScaraAngle" Width="72" Margin="4,0,6,0" AutomationProperties.Name="{loc:Ui CalScaraRobotAngle}"/>
+        <TextBlock x:Name="ScaraHeadingStatus" VerticalAlignment="Center"/>
+       </WrapPanel>
+       <WrapPanel><Button x:Name="PlaneAdd" Content="{loc:Ui PlaneAddPoint}" Click="PlaneAdd_Click" Style="{DynamicResource StudioPrimaryButton}" AutomationProperties.AutomationId="PlaneCalibrationAdd"/>
+        <Button x:Name="PlaneUpdate" Content="{loc:Ui PlaneUpdatePoint}" Click="PlaneUpdate_Click"/>
+        <Button x:Name="PlaneDelete" Content="{loc:Ui PlaneDeletePoint}" Click="PlaneDelete_Click"/></WrapPanel>
+      </StackPanel>
+     </Border>
+    </Grid>
+    <Expander Header="{loc:Ui PlaneAdvanced}" Margin="0,0,0,5">
+     <StackPanel Margin="6">
+      <CheckBox x:Name="UseScaraContacts" Content="{loc:Ui CalScaraContacts}"/>
+      <WrapPanel>
+       <StackPanel Margin="0,0,15,0"><TextBlock Text="{loc:Ui CalBase}"/><TextBox x:Name="PlaneBase" Width="110" Text="base" Style="{StaticResource CalField}"/></StackPanel>
+       <StackPanel><TextBlock Text="{loc:Ui PlaneTolerance}"/><TextBox x:Name="PlaneTolerance" Width="85" Text="1" Style="{StaticResource CalField}"/></StackPanel>
+      </WrapPanel>
+      <TextBlock x:Name="PlaneReuseSummary" TextWrapping="Wrap"/>
+      <WrapPanel><Button Content="{loc:Ui CalImportPoses}" Click="ImportPoses_Click"/>
+       <Button x:Name="PlaneDetect" Content="{loc:Ui CalDetect}" Click="Detect_Click"/></WrapPanel>
+      <WrapPanel><ComboBox x:Name="PlaneBoardKind" Width="145"/><TextBlock Text="{loc:Ui CalColumns}" VerticalAlignment="Center"/>
+       <TextBox x:Name="PlaneBoardColumns" Width="42" Text="9" Margin="3"/><TextBlock Text="{loc:Ui CalRows}" VerticalAlignment="Center"/>
+       <TextBox x:Name="PlaneBoardRows" Width="42" Text="6" Margin="3"/></WrapPanel>
+      <CheckBox x:Name="PlaneSameTcp"><TextBlock Text="{loc:Ui PlaneSameTcpConfirm}" TextWrapping="Wrap"/></CheckBox>
+      <Button x:Name="PlaneUseTcp" Content="{loc:Ui PlaneUseTcpXY}" Click="PlaneUseTcp_Click" HorizontalAlignment="Left"/>
+     </StackPanel>
+    </Expander>
+   </StackPanel>
+  </ScrollViewer>
  </Grid>
 </UserControl>

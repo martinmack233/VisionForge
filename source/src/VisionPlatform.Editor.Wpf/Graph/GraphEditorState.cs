@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Text.Json;
+using VisionPlatform.Algorithms.Measurement;
 using System.Windows;
 using System.Windows.Input;
 using VisionPlatform.Contracts.Nodes;
@@ -22,9 +24,18 @@ public sealed class GraphPortViewModel(EditorPort port) : ObservableObject
     public bool IsControl => Port.IsControl;
     public string DisplayName => Port.Name == NodePorts.Execute ? "▶ 执行" : Port.Name == NodePorts.Completed ? "▶ 完成" : IsControl ? "▶ " + Port.Name : Port.Name;
     public Point Anchor { get => _anchor; set => Set(ref _anchor, value); }
-    public bool IsConnected { get => _connected; set => Set(ref _connected, value); }
-    public string Label => $"{Port.Node.Name} [{Port.Node.NodeId}].{Port.Name} : {Port.TypeName}";
-    public void RefreshEnabled() => Notify(nameof(IsEnabled));
+    public bool IsConnected { get => _connected; set { if (Set(ref _connected, value)) Notify(nameof(NeedsConnection)); } }
+    public bool NeedsConnection => IsEnabled && Port.IsInput && Port.Required && !IsConnected;
+    public string Label => Caption(false);
+    public string EnglishLabel => Caption(true);
+
+    private string Caption(bool english)
+    {
+        var title = english ? NodeLabels.English(Port.Node.Name, Port.Node.TypeId, null) : Port.Node.Name;
+        return $"{title} [{Port.Node.NodeId}] · {UiText.Term(DisplayName, english)} ({UiText.Term(Port.TypeName, english)})";
+    }
+    internal void RefreshLabel() { Notify(nameof(Label)); Notify(nameof(EnglishLabel)); }
+    public void RefreshEnabled() { Notify(nameof(IsEnabled)); Notify(nameof(NeedsConnection)); }
 }
 
 public sealed class GraphNodeViewModel : ObservableObject, IDisposable
@@ -33,7 +44,55 @@ public sealed class GraphNodeViewModel : ObservableObject, IDisposable
     private bool _selected;
     private readonly bool _multiSelection;
     public EditorNode Node { get; }
+    private static readonly Lazy<HashSet<string>> BuiltinTypes = new(() =>
+        VisionPlatform.Plugins.Builtin.BuiltinRegistration.CreateRegistry().RegisteredTypeIds.ToHashSet(StringComparer.Ordinal));
     private readonly string? _defaultName;
+    public bool IsBuiltin => BuiltinTypes.Value.Contains(Node.TypeId);
+    public string OperatorLabel => SourceCaption(false) ?? (IsBuiltin
+        ? $"原生 · {_defaultName ?? Node.TypeId}  ({Node.TypeId})"
+        : $"插件 · {_defaultName ?? Node.TypeId}  ({Node.TypeId})");
+    public string EnglishOperatorLabel => SourceCaption(true) ?? (IsBuiltin ? "Built-in · " : "Plugin · ") + Node.TypeId;
+    private string? SourceCaption(bool en)
+    {
+        if (Node.TypeId is "YoloInference" or "OCR" or "QRCodeReader" or "BarcodeReader" or "CropImage" or "RotatedCrop")
+        {
+            var linked = Inputs.FirstOrDefault(i => i.IsConnected && i.Port.Name is "ROI" or "CropRectangle" or "Pose2D");
+            if (linked != null) return (en ? "Wired " : "连线区域 · ") + linked.Port.Name + " · " + Node.TypeId;
+            var parameters = Node.Parameters;
+            int Number(string key, int fallback = 0) =>
+                parameters.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : fallback;
+            if (Node.TypeId == "CropImage")
+                return (en ? "Crop" : "参数裁切") + $" ({Number("X")}, {Number("Y")}) {Number("Width",100)}×{Number("Height",100)} · {Node.TypeId}";
+            var used = Node.TypeId == "RotatedCrop" || parameters.TryGetProperty("UseRoi", out var on) && on.ValueKind == JsonValueKind.True;
+            return (used ? en ? "Parameter ROI" : "参数 ROI" : en ? "Full image" : "全图") + " · " + Node.TypeId;
+        }
+        if (Node.TypeId != "DistanceMeasure") return null;
+        var p = Node.Parameters.Deserialize<DistanceMeasureOptions>(JsonDefaults.Options)!;
+        string End(bool line, string suffix, bool fixedSource)
+        {
+            var first = (line ? "Line" : "Point") + suffix;
+            var fit = (line ? "Fit" : "CircleFit") + suffix;
+            var linked = Inputs.Where(item => item.IsConnected && (item.Port.Name == first || item.Port.Name == fit)).ToArray();
+            var label = (line ? (en ? "Line " : "线") : (en ? "Point " : "点")) + suffix;
+            if (linked.Length > 1 || fixedSource && linked.Length != 0) return label + (en ? " conflict" : " 来源冲突");
+            if (fixedSource) return label + (en ? " fixed" : " 固定值");
+            return linked.Length == 1 ? linked[0].Port.Name : label + (en ? " missing" : " 待接线");
+        }
+        var first = p.Mode == DistanceMeasureMode.ParallelLines ? End(true, "A", p.UseFixedLineA) : End(false, "A", p.UseFixedPointA);
+        var second = p.Mode switch
+        {
+            DistanceMeasureMode.ParallelLines => End(true, "B", p.UseFixedLineB),
+            DistanceMeasureMode.PointToLine => End(true, "A", p.UseFixedLineA),
+            _ => End(false, "B", p.UseFixedPointB)
+        };
+        return $"{first} ↔ {second}  ·  {Node.TypeId}";
+    }
+    internal void RefreshSources()
+    {
+        Notify(nameof(OperatorLabel));
+        Notify(nameof(EnglishOperatorLabel));
+    }
+    public string IdentityHint => $"{Node.TypeId}  ·  ID = {Node.NodeId}";
     public string DisplayName => NodeLabels.Chinese(Node.Name, Node.TypeId, _defaultName);
     public IReadOnlyList<GraphPortViewModel> Inputs { get; }
     public string EnglishDisplayName => NodeLabels.English(Node.Name, Node.TypeId, _defaultName);
@@ -59,8 +118,13 @@ public sealed class GraphNodeViewModel : ObservableObject, IDisposable
     }
     private void NodeChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(EditorNode.Parameters)) RefreshSources();
         if (e.PropertyName is nameof(EditorNode.X) or nameof(EditorNode.Y)) Notify(nameof(Location));
-        if (e.PropertyName == nameof(EditorNode.Name)) { Notify(nameof(DisplayName)); Notify(nameof(EnglishDisplayName)); }
+        if (e.PropertyName == nameof(EditorNode.Name))
+        {
+            Notify(nameof(DisplayName)); Notify(nameof(EnglishDisplayName));
+            foreach (var port in Inputs.Concat(Outputs)) port.RefreshLabel();
+        }
         if (e.PropertyName == nameof(EditorNode.IsEnabled))
             foreach (var port in Inputs.Concat(Outputs)) port.RefreshEnabled();
     }
@@ -72,7 +136,10 @@ public sealed class GraphConnectionViewModel(EditorConnection connection, GraphP
     public EditorConnection Connection { get; } = connection;
     public GraphPortViewModel Source { get; } = source;
     public GraphPortViewModel Target { get; } = target;
-    public string Label => Connection.Label;
+    public string Label => Caption(false);
+    public string EnglishLabel => Caption(true);
+    private string Caption(bool english) =>
+        $"{Source.Port.Node.NodeId} · {UiText.Term(Source.DisplayName, english)} → {Target.Port.Node.NodeId} · {UiText.Term(Target.DisplayName, english)}";
     public bool IsControl => Source.IsControl;
     public bool IsSelected { get => _selected; set => Set(ref _selected, value); }
 }
@@ -275,6 +342,7 @@ public sealed class GraphEditorState : ObservableObject, IDisposable
             source.IsConnected = target.IsConnected = true;
             Connections.Add(new(wire, source, target));
         }
+        foreach (var node in Nodes) node.RefreshSources();
     }
     public bool Connect(GraphPortViewModel a, GraphPortViewModel b)
     {
@@ -284,14 +352,14 @@ public sealed class GraphEditorState : ObservableObject, IDisposable
         try
         {
             var accepted = _session.TryConnect(source, target, out var reason);
-            ShowMessage(accepted ? "连接已建立，旧结果已失效。" : reason ?? "无法建立此连接。");
+            ShowMessage(accepted ? (_session as EditorSession)?.StatusMessage ?? "连接已建立，旧结果已失效。" : reason ?? "无法建立此连接。");
             return accepted;
         }
         catch (Exception ex) { ShowMessage(ex.Message); return false; }
     }
     public void Disconnect(GraphConnectionViewModel wire)
     {
-        _session?.Disconnect(wire.Connection); ShowMessage("连接已断开，旧结果已失效。");
+        _session?.Disconnect(wire.Connection); ShowMessage((_session as EditorSession)?.StatusMessage ?? "连接已断开，旧结果已失效。");
     }
     public void ShowMessage(string message) { ConnectionMessage = message; _session?.SetStatus(message); }
     public void Copy()

@@ -50,6 +50,8 @@ public sealed class CvInspectTemplateMatcher : ITemplateMatcher
                 width = (int)Math.Ceiling(lx + roi.Width) - x;
                 height = (int)Math.Ceiling(ly + roi.Height) - y;
             }
+            if (width > 32766 || height > 32766 || (long)width * height > 100_000_000)
+                return Fail($"模板匹配的搜索区域 {width}×{height} 超出处理上限（单边 32766、1 亿像素）。请缩小搜索 ROI，或先裁切原图。");
             using var search = image.CreateView(x, y, width, height);
             using var gray = PixelFormatConverter.Convert(search, PixelFormat.Mono8);
             using var templateGray = PixelFormatConverter.Convert(template.Image, PixelFormat.Mono8);

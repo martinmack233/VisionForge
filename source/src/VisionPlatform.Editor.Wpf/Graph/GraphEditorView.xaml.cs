@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Controls.Primitives;
 using VisionPlatform.Editor.Core.Catalog;
 using VisionPlatform.Editor.Core.Session;
+using VisionPlatform.Editor.Core.Persistence;
 using VisionPlatform.Editor.Wpf.Localization;
 
 namespace VisionPlatform.Editor.Wpf.Graph;
@@ -12,6 +13,7 @@ namespace VisionPlatform.Editor.Wpf.Graph;
 public partial class GraphEditorView : UserControl, IDisposable
 {
     internal const double ToolboxWidth = 215;
+    public bool AutoConnect { get; set; }
     private bool _compactToolbox;
     private bool _compactToolboxOpen;
     public static readonly DependencyProperty SessionProperty = DependencyProperty.Register(nameof(Session), typeof(IEditorSession),
@@ -39,6 +41,7 @@ public partial class GraphEditorView : UserControl, IDisposable
     private Point _rightStart;
     private DependencyObject? _rightOrigin;
     private bool _rightDragged;
+    public event Action<string, string>? StationOutputRequested;
     public event EventHandler? NodeInspectionRequested;
     public event EventHandler? OutputInspectionRequested;
     public event EventHandler<EditorRunMode>? RunRequested;
@@ -67,8 +70,15 @@ public partial class GraphEditorView : UserControl, IDisposable
     }
     public void FitToContent()
     {
-        if (State.Nodes.Count == 0 || NodeCanvas.ActualWidth <= 10) return;
+        if (State.Nodes.Count == 0) return;
         NodeCanvas.UpdateLayout();
+        NodeCanvas.SizeChanged -= FitWhenVisible;
+        if (NodeCanvas.ActualWidth <= 10 || NodeCanvas.ActualHeight <= 10)
+        {
+            // A hidden pane may be loaded before its first nonzero arrange.
+            NodeCanvas.SizeChanged += FitWhenVisible;
+            return;
+        }
         // Newly opened graphs may precede Nodify's cached ItemsExtent update. Use the
         // measured containers while retaining their original model locations.
         var extent = Rect.Empty;
@@ -76,7 +86,23 @@ public partial class GraphEditorView : UserControl, IDisposable
             if (NodeCanvas.ItemContainerGenerator.ContainerFromItem(node) is FrameworkElement container &&
                 container.ActualWidth > 0 && container.ActualHeight > 0)
                 extent.Union(new Rect(node.Location, new Size(container.ActualWidth, container.ActualHeight)));
-        if (!extent.IsEmpty) NodeCanvas.FitToScreen(extent);
+        if (FitArea(extent, NodeCanvas.RenderSize) is { } area) NodeCanvas.FitToScreen(area);
+    }
+    private void FitWhenVisible(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width <= 10 || e.NewSize.Height <= 10) return;
+        NodeCanvas.SizeChanged -= FitWhenVisible;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(FitToContent));
+    }
+    internal static Rect? FitArea(Rect extent, Size viewport)
+    {
+        if (extent.IsEmpty || viewport.Width <= 10 || viewport.Height <= 10 ||
+            !double.IsFinite(viewport.Width) || !double.IsFinite(viewport.Height)) return null;
+        // The command strip and canvas hint are screen-sized overlays, also when zoomed out.
+        var clearance = Math.Min(48, viewport.Height / 5);
+        extent.Inflate(0, extent.Height * (clearance / (viewport.Height - 2 * clearance)));
+        return !extent.IsEmpty && double.IsFinite(extent.Left) && double.IsFinite(extent.Top) &&
+            double.IsFinite(extent.Right) && double.IsFinite(extent.Bottom) ? extent : null;
     }
     private void FitClicked(object sender, RoutedEventArgs e) => FitToContent();
     internal void SetCompactToolbox(bool compact)
@@ -105,6 +131,15 @@ public partial class GraphEditorView : UserControl, IDisposable
         ToggleToolboxButton.SetBinding(ContentControl.ContentProperty,
             UiText.LabelBinding(_compactToolboxOpen ? "HideToolbox" : "Toolbox"));
     }
+    // A popup menu restores the previous focus when it closes. Restore it to the
+    // graph after a graph edit so Ctrl+Z acts on that edit, not a stale text box.
+    internal void FocusAfterMenuEdit()
+    {
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() =>
+        {
+            if (NodeCanvas.IsVisible && Window.GetWindow(this)?.IsActive == true) NodeCanvas.Focus();
+        }));
+    }
     public void FocusNode(VisionPlatform.Editor.Core.Models.EditorNode node)
     {
         if (Session is null) return; Session.SelectedNode = node;
@@ -121,13 +156,13 @@ public partial class GraphEditorView : UserControl, IDisposable
     private void ToolboxDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (ToolboxList.SelectedItem is ToolboxSearchResult result)
-            Session?.AddNode(result.TypeId, NodeCanvas.ViewportLocation.X + 70, NodeCanvas.ViewportLocation.Y + 70);
+            Session?.AddFromToolbox(result.TypeId, NodeCanvas.ViewportLocation.X + 70, NodeCanvas.ViewportLocation.Y + 70, true, AutoConnect);
     }
     private void CanvasDrop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(typeof(NodeAuthoringDefinition)) is not NodeAuthoringDefinition definition) return;
         var point = NodeCanvas.GetLocationInsideEditor(e);
-        Session?.AddNode(definition.TypeId, point.X, point.Y); e.Handled = true;
+        Session?.AddFromToolbox(definition.TypeId, point.X, point.Y, false, AutoConnect); e.Handled = true;
     }
     private void ConnectClicked(object sender, RoutedEventArgs e)
     {
@@ -241,20 +276,25 @@ public partial class GraphEditorView : UserControl, IDisposable
         if (port is not null)
         {
             menu.Items.Add(Item("断开端口全部连接", () => State.DisconnectPortCommand.Execute(port)));
-            menu.Items.Add(Item(string.Format(UiText.Current["GraphInspectType"], UiText.Get(port.Port.TypeName)), () => State.ShowMessage(port.Label)));
+            menu.Items.Add(Item(string.Format(UiText.Current["GraphInspectType"], UiText.Term(port.Port.TypeName)), () => State.ShowMessage(UiText.Current.Language == "en-US" ? port.EnglishLabel : port.Label)));
             menu.Items.Add(Item(port.Port.IsInput ? "定位来源" : "定位目标", () =>
             {
                 var linked = State.Connections.FirstOrDefault(c => c.Source == port || c.Target == port);
                 if (linked is null) { State.ShowMessage("该端口尚未连接。"); return; }
                 Session.SelectedNode = (port.Port.IsInput ? linked.Source : linked.Target).Port.Node; FitToContent();
             }));
+            if (port is { IsControl: false, Port.IsInput: false } && StationOutputRequested != null &&
+                VisionPlatform.Plugins.Builtin.StationPorts.Kind(port.Port.DataType) != null)
+                menu.Items.Add(Item(UiText.Current["StationUseOutput"],
+                    () => StationOutputRequested?.Invoke(port.Port.Node.NodeId, port.Port.Name),
+                    enabled: port.IsEnabled && !Session.IsBusy));
             if (!port.Port.IsInput) menu.Items.Add(Item("查看当前输出", () => InspectOutput(port.Port.Node.NodeId, port.Port.Name)));
         }
         else if (wire is not null)
         {
             foreach (var other in State.Connections) other.IsSelected = other == wire;
             menu.Items.Add(Item("断开连接", () => State.Disconnect(wire), "Delete"));
-            menu.Items.Add(Item(string.Format(UiText.Current["GraphInspectType"], UiText.Get(wire.Source.Port.TypeName)), () => State.ShowMessage(wire.Label)));
+            menu.Items.Add(Item(string.Format(UiText.Current["GraphInspectType"], UiText.Term(wire.Source.Port.TypeName)), () => State.ShowMessage(UiText.Current.Language == "en-US" ? wire.EnglishLabel : wire.Label)));
             menu.Items.Add(Item("定位来源", () => { Session.SelectedNode = wire.Source.Port.Node; FitToContent(); }));
             menu.Items.Add(Item("定位目标", () => { Session.SelectedNode = wire.Target.Port.Node; FitToContent(); }));
         }
@@ -277,7 +317,7 @@ public partial class GraphEditorView : UserControl, IDisposable
             foreach (var algorithm in State.ToolboxResults)
             {
                 var label = UiText.Current.Language == "en-US" ? algorithm.EnglishName : algorithm.DisplayName;
-                add.Items.Add(Item(label, () => Session.AddNode(algorithm.TypeId, NodeCanvas.ViewportLocation.X + 80, NodeCanvas.ViewportLocation.Y + 80)));
+                add.Items.Add(Item(label, () => Session.AddSpacedNode(algorithm.TypeId, NodeCanvas.ViewportLocation.X + 80, NodeCanvas.ViewportLocation.Y + 80)));
             }
             menu.Items.Add(add); menu.Items.Add(Shared("粘贴", "Paste", "Ctrl+V")); menu.Items.Add(Shared("全选", "SelectAll", "Ctrl+A"));
             menu.Items.Add(Shared("适应流程", "Fit")); menu.Items.Add(Shared("整理布局", "Layout"));

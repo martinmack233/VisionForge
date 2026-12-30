@@ -1,4 +1,6 @@
 using OpenCvSharp;
+using System.Text.Json;
+using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Algorithms.CameraCalibration;
 using VisionPlatform.Contracts.Geometry;
 using VisionPlatform.Contracts.Images;
@@ -23,10 +25,7 @@ public sealed class CameraCalibrationTests
     public void NativeCalibrationRecoversKnownPinholeAndRejectsDegenerateViews()
     {
         var reference = Model(960, 720, 740, 760, 477, 361, [.10, -.035, .0013, -.0018, .007]);
-        var captures = Views.Select((view, index) => new CalibrationCapture($"synthetic-{index + 1:D2}.png",
-            new(Guid.NewGuid(), reference.Width, reference.Height, Board,
-                new(Enumerable.Range(0, Board.Columns * Board.Rows)
-                    .Select(i => Project(reference, i % Board.Columns * Board.SquareSize, i / Board.Columns * Board.SquareSize, view)).ToArray())))).ToArray();
+        var captures = ProjectViews(reference, Views);
         var result = CameraCalibrationSolver.Solve(captures, Conditions, [new("excluded.png", false, "Blur outside capture acceptance", null)]);
         Assert.InRange(result.Calibration.ReprojectionRmsPixels!.Value, 0, .001);
         Assert.InRange(Math.Abs(reference.Fx - result.Calibration.Fx), 0, .1);
@@ -35,6 +34,9 @@ public sealed class CameraCalibrationTests
         Assert.InRange(Math.Abs(reference.Cy - result.Calibration.Cy), 0, .1);
         for (var i = 0; i < 5; i++) Assert.InRange(Math.Abs(reference.Distortion[i] - result.Calibration.Distortion[i]), 0, .003);
         Assert.True(result.MaximumViewNormalAngle > 15);
+        Assert.True(result.TiltSpan is { LeftRightDegrees: > 15, ForwardBackDegrees: > 15 });
+        Assert.Equal(result.Coverage.OccupiedCells, System.Numerics.BitOperations.PopCount((uint)result.Coverage.OccupiedCellMask));
+        Assert.False(result.HasInsufficientPoseCoverage);
         Assert.True(result.Coverage.OccupiedCells >= 4);
         Assert.Equal(captures.Length + 1, result.Calibration.Reviews.Count);
         Assert.False(result.Calibration.Reviews[^1].Included);
@@ -42,6 +44,148 @@ public sealed class CameraCalibrationTests
         var incompatible = captures.ToArray();
         incompatible[0] = incompatible[0] with { Observation = incompatible[0].Observation with { Width = 500 } };
         Assert.Throws<ArgumentException>(() => CameraCalibrationSolver.Solve(incompatible, Conditions));
+    }
+
+    [Fact]
+    public void LowPoseCoverageReturnsCalibrationAndPixelErrorsWithWarning()
+    {
+        var reference = Model(960, 720, 740, 760, 477, 361, [.10, -.035, .0013, -.0018, .007]);
+        var captures = ProjectViews(reference, Views.Select(v => (.07 * v.Ax, .07 * v.Ay, v.Az, v.Tx, v.Ty, v.Depth)));
+
+        var result = CameraCalibrationSolver.Solve(captures, Conditions);
+
+        Assert.InRange(result.MaximumViewNormalAngle, 0, 4.9);
+        Assert.True(result.HasInsufficientPoseCoverage);
+        Assert.True(result.TiltSpan is { LeftRightDegrees: < 5, ForwardBackDegrees: < 5 });
+        var json = JsonSerializer.Serialize(result.Calibration, JsonDefaults.Options);
+        var reloaded = JsonSerializer.Deserialize<CameraCalibrationResource>(json, JsonDefaults.Options)!;
+        Assert.True(reloaded.HasInsufficientPoseCoverage);
+        Assert.Equal(result.MaximumViewNormalAngle, reloaded.MaximumViewNormalAngle);
+        Assert.Equal(result.Calibration.GeometryId, reloaded.GeometryId);
+        var legacy = JsonSerializer.Deserialize<CameraCalibrationResource>(
+            JsonSerializer.Serialize(reference, JsonDefaults.Options), JsonDefaults.Options)!;
+        Assert.Null(legacy.HasInsufficientPoseCoverage);
+        Assert.Null(legacy.MaximumViewNormalAngle);
+        Assert.InRange(result.Calibration.ReprojectionRmsPixels!.Value, 0, .001);
+        Assert.Equal(captures.Length, result.Calibration.Reviews.Count);
+        Assert.All(captures, capture => Assert.Equal(Board.Columns * Board.Rows, result.PixelErrors[capture.Sample].Count));
+    }
+
+    [Fact]
+    public void AcquisitionGuideSeparatesHorizontalTiltFromVerticalAndGridOccupancy()
+    {
+        var reference = Model(960, 720, 740, 760, 477, 361, [.10, -.035, .0013, -.0018, .007]);
+        var horizontal = CameraCalibrationSolver.Solve(ProjectViews(reference, Views.Select(v =>
+            (.01 * v.Ax, v.Ay, 0d, v.Tx, v.Ty, v.Depth))), Conditions);
+        var vertical = CameraCalibrationSolver.Solve(ProjectViews(reference, Views.Select(v =>
+            (v.Ax, .01 * v.Ay, 0d, v.Tx, v.Ty, v.Depth))), Conditions);
+        Assert.True(horizontal.TiltSpan is { LeftRightDegrees: > 15, ForwardBackDegrees: < 1 });
+        Assert.True(vertical.TiltSpan is { LeftRightDegrees: < 1, ForwardBackDegrees: > 15 });
+        // Directional advice must not change the geometry acceptance rule.
+        Assert.False(horizontal.HasInsufficientPoseCoverage);
+        Assert.False(vertical.HasInsufficientPoseCoverage);
+        var view = ProjectViews(reference, [Views[0]])[0].Observation;
+        var corners = view.Corners.Points.Select((_, index) => index % 2 == 0 ? new Point2D(0, 0) : new Point2D(959, 719));
+        Assert.Equal(257, CameraCalibrationSolver.Coverage([view with { Corners = new(corners.ToArray()) }]).OccupiedCellMask);
+    }
+
+    [Fact]
+    public void DuplicateLayoutsDoNotCountAsIndependentViewsAfterRenamingOrReversing()
+    {
+        var model = Model(960, 720, 740, 760, 477, 361, [.10, -.035, .0013, -.0018, .007]);
+        var captures = ProjectViews(model, Views);
+        var first = captures[0].Observation;
+        CalibrationCapture Duplicate(int number) => new($"copy{number}.png", first with
+        {
+            FrameId = Guid.NewGuid(),
+            Corners = new(first.Corners.Points.Reverse().Select(p => new Point2D(p.X + .1, p.Y)).ToArray())
+        });
+        var fiveFiles = new[] { captures[0], Duplicate(1), Duplicate(2), Duplicate(3), captures[1] };
+        Assert.Equal([1, 2, 3], CameraCalibrationSolver.RepeatedViews(fiveFiles.Select(c => c.Observation).ToArray()));
+        var error = Assert.Throws<ArgumentException>(() => CameraCalibrationSolver.Solve(fiveFiles, Conditions));
+        Assert.Contains("copy1.png", error.Message);
+        Assert.Contains("2 个不同视角", error.Message);
+        Assert.Empty(CameraCalibrationSolver.RepeatedViews(captures.Select(c => c.Observation).ToArray()));
+    }
+
+    [Fact]
+    public void CorrectedAndOriginalPreviewsKeepTheSamePhysicalCornerIds()
+    {
+        var model = Model(960, 720, 740, 760, 477, 361, [.10, -.035, .0013, -.0018, .007]);
+        using var image = new ImageFrameBuilder(model.Width, model.Height, PixelFormat.Mono8);
+        using var frame = image.Build();
+        var geometry = CameraUndistortion.GetGeometry(frame, model, new());
+        var observation = ProjectViews(model, Views)[0].Observation;
+        var corrected = CameraUndistortion.Points(observation.Corners, geometry).Points;
+        foreach (var orientation in observation.Board.Orientations())
+        {
+            var ordered = observation.OrderedPoints(orientation);
+            var expected = CameraUndistortion.Points(new(ordered), geometry);
+            Assert.Equal(expected.Points, observation.OrderedPoints(orientation, corrected));
+        }
+        Assert.Throws<ArgumentException>(() => observation.OrderedPoints(BoardOrientation.HalfTurn, []));
+    }
+
+    [Fact]
+    public void ScaraUsesProductContactsToRecoverHeightAndHeadingFromSingleAxisBoardMotion()
+    {
+        var camera = Model(960, 720, 740, 760, 477, 361, [.06, -.014, .001, -.001, .005]);
+        static RigidCalibrationPose Pose(double[] vector, double[] translation)
+        {
+            using var input = Mat.FromArray(vector);
+            using var rotation = new Mat();
+            Cv2.Rodrigues(input, rotation);
+            return RigidCalibrationPose.Read(Enumerable.Range(0, 4).Select(i => i == 3 ? [0d, 0, 0, 1] :
+                new[] { rotation.At<double>(i, 0), rotation.At<double>(i, 1), rotation.At<double>(i, 2), translation[i] }).ToArray());
+        }
+        var cameraFromBase = Pose([.09, -.13, .1], [.03, -.015, .72]);
+        var endFromBoard = Pose([.02, -.03, .19], [.017, -.013, .051]);
+        Point2D Pixel((double X, double Y, double Z) p)
+        {
+            var c = cameraFromBase.Map(p.X, p.Y, p.Z);
+            return Distort(camera, c.X / c.Z, c.Y / c.Z);
+        }
+        var motion = new (double X, double Y, double Z, double Yaw)[]
+        {
+            (-.12, -.07, -.09, 0), (.04, -.08, -.09, 0), (-.1, .07, -.09, 0), (.06, .07, -.065, 0),
+            (-.04, -.035, -.07, .24), (.08, .02, -.10, -.32), (.03, .04, -.08, .42)
+        };
+        var samples = motion.Select((p, i) =>
+        {
+            var tcp = Pose([0, 0, p.Yaw], [p.X, p.Y, p.Z]);
+            var baseFromBoard = tcp.Compose(endFromBoard);
+            var pixels = Board.ObjectPoints(.001).Select(q => Pixel(baseFromBoard.Map(q.X, q.Y, q.Z))).ToArray();
+            return new HandEyeSample($"board-{i}", new(Guid.NewGuid(), camera.Width, camera.Height, Board, new(pixels)),
+                BoardOrientation.Detected, tcp, i == 6 ? CalibrationGroup.Validation : CalibrationGroup.Fit, true);
+        }).ToArray();
+        const double height = -.13;
+        const double zero = 18.5;
+        var contacts = new (double X, double Y, double Angle)[] { (-.1, -.05, -165), (.1, -.06, 168), (-.04, .075, 55) }
+            .Select((c, i) =>
+            {
+                var radians = c.Angle * Math.PI / 180;
+                return new ScaraContact($"contact-{i}", Pixel((c.X, c.Y, height)),
+                    Pixel((c.X + .05 * Math.Cos(radians), c.Y + .05 * Math.Sin(radians), height)),
+                    new(c.X * 1000, c.Y * 1000), Math.IEEERemainder(c.Angle + zero, 360),
+                    i == 2 ? CalibrationGroup.Validation : CalibrationGroup.Fit);
+            }).ToArray();
+
+        var result = ScaraPlaneCalibration.Solve(samples, contacts, camera, height * 1000);
+
+        Assert.InRange(result.BaseFromCamera.TranslationDistanceMillimetres(cameraFromBase.Inverse()), 0, .1);
+        Assert.InRange(Math.Abs(result.AngleOffsetDegrees - zero), 0, .03);
+        Assert.InRange(result.BoardValidationRmsPixels, 0, .02);
+        Assert.All(result.Contacts, contact => Assert.InRange(contact.ErrorMm, 0, .1));
+        var projection = ScaraPlaneCalibration.Project(result, camera, contacts[2].Center, contacts[2].Heading);
+        var differentLens = Model(960, 720, 741, 760, 477, 361, [.06, -.014, .001, -.001, .005]);
+        Assert.Throws<ArgumentException>(() => ScaraPlaneCalibration.Project(result, differentLens, contacts[2].Center, contacts[2].Heading));
+        Assert.Throws<ArgumentException>(() => ScaraPlaneCalibration.Solve(samples,
+            [contacts[0], contacts[1], contacts[0] with { Id = "copy", Group = CalibrationGroup.Validation }], camera, height * 1000));
+        Assert.Throws<ArgumentException>(() => ScaraPlaneCalibration.Solve(
+            [.. samples[..6], samples[0] with { Image = "renamed.bmp", Group = CalibrationGroup.Validation }], contacts, camera, height * 1000));
+        Assert.InRange(Math.Abs(projection.Position.Xmm - contacts[2].BaseXY.X), 0, .1);
+        Assert.InRange(Math.Abs(projection.AngleDegrees - contacts[2].RobotAngleDegrees), 0, .03);
+        Assert.Throws<ArgumentException>(() => { ScaraPlaneCalibration.Solve(samples, contacts[..2], camera, height * 1000); });
     }
 
     [Fact]
@@ -157,6 +301,13 @@ public sealed class CameraCalibrationTests
 
     private static CameraCalibrationResource Model(int w, int h, double fx, double fy, double cx, double cy, double[] coeffs) =>
         new(1, CameraCalibrationResource.PinholeModel, w, h, fx, fy, cx, cy, coeffs, Conditions);
+
+    private static CalibrationCapture[] ProjectViews(CameraCalibrationResource model,
+        IEnumerable<(double Ax, double Ay, double Az, double Tx, double Ty, double Depth)> views) =>
+        views.Select((view, index) => new CalibrationCapture($"synthetic-{index + 1:D2}.png",
+            new(Guid.NewGuid(), model.Width, model.Height, Board,
+                new(Enumerable.Range(0, Board.Columns * Board.Rows)
+                    .Select(i => Project(model, i % Board.Columns * Board.SquareSize, i / Board.Columns * Board.SquareSize, view)).ToArray())))).ToArray();
 
     private static Point2D Project(CameraCalibrationResource model, double x, double y,
         (double Ax, double Ay, double Az, double Tx, double Ty, double Depth) view)

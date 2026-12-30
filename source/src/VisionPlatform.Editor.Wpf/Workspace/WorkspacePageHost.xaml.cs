@@ -5,6 +5,8 @@ public partial class WorkspacePageHost : UserControl
 {
     public WorkspacePageHost() => InitializeComponent();
     public event EventHandler? SetupRequested;
+    public event RoutedEventHandler? GuideRequested;
+    private void Guide_Click(object sender, RoutedEventArgs e) => GuideRequested?.Invoke(this, e);
     public event EventHandler? PackagesRequested;
     public event EventHandler? CalibrationRequested;
     private void Setup_Click(object sender, RoutedEventArgs e) => SetupRequested?.Invoke(this, EventArgs.Empty);

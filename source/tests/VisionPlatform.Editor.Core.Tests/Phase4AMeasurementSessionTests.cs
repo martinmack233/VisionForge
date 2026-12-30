@@ -71,7 +71,8 @@ public sealed class Phase4AMeasurementSessionTests
             var outputs = Assert.IsAssignableFrom<IDictionary<string, IReadOnlyDictionary<string, object>>>(session.CurrentOutputs);
             Assert.Throws<NotSupportedException>(() => outputs.Add("fake", new Dictionary<string, object>()));
             var report = (InspectionReport)session.CurrentOutputs["report"]["Result"];
-            Assert.True(report.IsOk); Assert.True(report.Measurement!.Valid);
+            Assert.False(report.IsOk); Assert.Equal("UNKNOWN", report.Verdict);
+            Assert.True(report.Measurement!.Valid);
             Assert.True(session.InspectOutput("caliper", "Result"));
             Assert.Contains(session.SelectedOutputInspection!.Fields, f => f.Name == "测量类型" && f.Value == "Caliper");
             var caliper = session.Nodes.Single(n => n.NodeId == "caliper");

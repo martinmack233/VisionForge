@@ -1,0 +1,226 @@
+<Window x:Class="VisionPlatform.Editor.Wpf.Deployment.StationWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:VisionPlatform.Editor.Wpf.Localization"
+        Title="{loc:Ui StationTitle}" Width="660" SizeToContent="Height" MaxHeight="860" MinWidth="460" MinHeight="365"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource StudioBackground}" Foreground="{DynamicResource StudioForeground}">
+  <Window.Resources>
+    <Style x:Key="StationLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="{DynamicResource StudioMutedForeground}"/>
+      <Setter Property="Margin" Value="0,4,12,4"/>
+    </Style>
+    <Style x:Key="StationPanel" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource StudioPanel}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource StudioBorder}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="14,12"/>
+    </Style>
+    <Style x:Key="StationMetric" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="18"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="{DynamicResource StudioForeground}"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="22,17">
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <DockPanel>
+        <Border DockPanel.Dock="Right" CornerRadius="10" Background="{DynamicResource StudioToolbox}" Padding="10,4">
+          <TextBlock x:Name="StateLabel" VerticalAlignment="Center" Foreground="{DynamicResource StudioPrimary}"
+                     FontWeight="SemiBold" Text="{loc:Ui StationIdle}" AutomationProperties.AutomationId="StationState"/>
+        </Border>
+        <TextBlock Text="{loc:Ui StationTitle}" FontSize="22" FontWeight="SemiBold"/>
+      </DockPanel>
+      <TextBlock x:Name="ProjectTitle" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"
+                 Foreground="{DynamicResource StudioMutedForeground}"/>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom">
+      <ProgressBar x:Name="Working" Height="5" Margin="0,8,0,0" Visibility="Collapsed"/>
+      <ScrollViewer MaxHeight="72" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <TextBlock x:Name="Notice" TextWrapping="Wrap" Margin="0,9,0,0" AutomationProperties.AutomationId="StationNotice"/>
+      </ScrollViewer>
+      <WrapPanel HorizontalAlignment="Right" Margin="0,10,0,0">
+        <Button x:Name="Dismiss" Content="{loc:Ui Close}" Click="Dismiss_Click" Padding="14,6"/>
+        <Button x:Name="Reveal" Content="{loc:Ui StandaloneReveal}" Click="Reveal_Click" Margin="8,0,0,0"
+                Padding="14,6" Visibility="Collapsed"/>
+        <Button x:Name="CheckDelivery" Content="{loc:Ui DeliverCheckStation}" Click="CheckDelivery_Click"
+                Margin="8,0,0,0" Padding="14,6" Visibility="{Binding Visibility, ElementName=Reveal}"/>
+        <Button x:Name="ExportButton" Content="{loc:Ui StationExport}" Click="Export_Click"
+                Style="{DynamicResource StudioPrimaryButton}" Margin="8,0,0,0" Padding="18,6"
+                AutomationProperties.AutomationId="ExportStation"/>
+      </WrapPanel>
+    </StackPanel>
+    <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="0,0,5,0">
+        <StackPanel x:Name="Settings">
+          <TextBlock Text="{loc:Ui StationMenuHelp}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+          <Border x:Name="SourcesPanel" Style="{StaticResource StationPanel}">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="128"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <TextBlock x:Name="InputLabel" Text="{loc:Ui StationInput}" Style="{StaticResource StationLabel}"/>
+              <ComboBox x:Name="Input" DisplayMemberPath="Label" Grid.Column="1" Margin="0,3"
+                        AutomationProperties.AutomationId="StationInput" ToolTip="{loc:Ui StationInputHelp}"/>
+              <TextBlock x:Name="DecisionLabel" Text="{loc:Ui StationDecision}" Grid.Row="1" Style="{StaticResource StationLabel}"/>
+              <ComboBox x:Name="Decision" DisplayMemberPath="Label" Grid.Row="1" Grid.Column="1" Margin="0,3"
+                        AutomationProperties.AutomationId="StationDecision" ToolTip="{loc:Ui StationDecisionHelp}"/>
+              <TextBlock x:Name="OverlayLabel" Text="{loc:Ui StationOverlay}" Grid.Row="2" Style="{StaticResource StationLabel}"/>
+              <ComboBox x:Name="Overlay" DisplayMemberPath="Label" Grid.Row="2" Grid.Column="1" Margin="0,3"
+                        AutomationProperties.AutomationId="StationOverlay" ToolTip="{loc:Ui StationOverlayHelp}"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StationPanel}" Margin="0,9,0,0">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="DiscardBindings" DockPanel.Dock="Right" Visibility="Collapsed"
+                        Content="{loc:Ui StationDiscard}" Click="Discard_Click" Padding="9,4"/>
+                <Button x:Name="SaveBindingsButton" Visibility="Collapsed" DockPanel.Dock="Right" Content="{loc:Ui StationSaveBindings}" Click="SaveBindings_Click" Padding="9,4" AutomationProperties.AutomationId="SaveStationConfiguration"/>
+                <TextBlock Text="{loc:Ui StationChooseOutputs}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+              </DockPanel>
+              <Grid Margin="0,8,0,4">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="1.35*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="OutputNode" DisplayMemberPath="Label" SelectionChanged="OutputNodeChanged"
+                          ToolTip="{loc:Ui StationChooseNode}" AutomationProperties.AutomationId="StationSourceNode"/>
+                <ComboBox x:Name="OutputPort" DisplayMemberPath="Label" Grid.Column="1" Margin="6,0"
+                          ToolTip="{loc:Ui StationChoosePort}" AutomationProperties.AutomationId="StationSourcePort"/>
+                <Button Grid.Column="2" x:Name="AddOutput" Content="{loc:Ui StationAddOutput}" Click="AddOutput_Click"
+                        AutomationProperties.AutomationId="AddStationOutput" Padding="12,4"/>
+              </Grid>
+              <TextBlock x:Name="NoFields" Text="{loc:Ui StationNoFields}" Foreground="{DynamicResource StudioMutedForeground}" TextWrapping="Wrap"/>
+              <Grid x:Name="FieldHeaders" Margin="0,4,0,0" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="1.25*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="60"/><ColumnDefinition Width="76"/><ColumnDefinition Width="36"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Ui StationSource}" Style="{StaticResource StationLabel}"/>
+                <TextBlock Grid.Column="1" Text="{loc:Ui StationName}" Style="{StaticResource StationLabel}"/>
+                <TextBlock Grid.Column="2" Text="{loc:Ui StationUnit}" Style="{StaticResource StationLabel}" ToolTip="{loc:Ui StationUnitHint}"/>
+                <TextBlock Grid.Column="3" Text="{loc:Ui StationAffects}" Style="{StaticResource StationLabel}" TextAlignment="Center" ToolTip="{loc:Ui StationAffectsHelp}"/>
+              </Grid>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="148">
+                <StackPanel x:Name="OutputRows"/>
+              </ScrollViewer>
+            </StackPanel>
+          </Border>
+          <Expander x:Name="Advanced" Margin="0,9,0,9">
+            <Expander.Header>
+              <TextBlock Text="{loc:Ui StationAdvanced}" Foreground="{DynamicResource StudioForeground}"/>
+            </Expander.Header>
+            <Border Style="{StaticResource StationPanel}" Margin="0,6,0,0">
+              <StackPanel>
+              <CheckBox x:Name="GuardFrames" Margin="0,0,0,8" ToolTip="{loc:Ui StationGuardHelp}">
+                <TextBlock Text="{loc:Ui StationGuardFrames}" TextWrapping="Wrap"/>
+              </CheckBox>
+              <UniformGrid Columns="2">
+                <StackPanel Margin="0,0,12,4">
+                  <TextBlock Text="{loc:Ui StationWarmCount}" Style="{StaticResource StationLabel}"/>
+                  <TextBox x:Name="WarmCount" Text="5" ToolTip="{loc:Ui StationWarmHelp}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,0,4">
+                  <TextBlock Text="{loc:Ui StationTestCount}" Style="{StaticResource StationLabel}"/>
+                  <TextBox x:Name="TestCount" Text="100"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,12,0">
+                  <TextBlock Text="{loc:Ui StationTarget}" Style="{StaticResource StationLabel}"/>
+                  <TextBox x:Name="Target" ToolTip="{loc:Ui StationTargetHelp}"/>
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Text="{loc:Ui StationTimeout}" Style="{StaticResource StationLabel}"/>
+                  <TextBox x:Name="Deadline" Text="30000" ToolTip="{loc:Ui StationTimeoutHelp}"/>
+                </StackPanel>
+              </UniformGrid>
+              </StackPanel>
+            </Border>
+          </Expander>
+          <Border Style="{StaticResource StationPanel}">
+            <StackPanel>
+              <DockPanel>
+                <TextBlock x:Name="ReadyHint" DockPanel.Dock="Right" Visibility="Collapsed" Foreground="{DynamicResource StudioSuccess}"
+                           Text="{loc:Ui StationReady}" ToolTip="{loc:Ui StationReadyHelp}"/>
+                <TextBlock Text="{loc:Ui StationOffline}" FontWeight="SemiBold" ToolTip="{loc:Ui StationOfflineHelp}"/>
+              </DockPanel>
+              <DockPanel Margin="0,9,0,9">
+                <Button DockPanel.Dock="Right" Content="{loc:Ui StationBrowse}" Click="Browse_Click"
+                        AutomationProperties.AutomationId="StationBrowse" Padding="12,4" Margin="8,0,0,0"/>
+                <TextBox x:Name="Sample" IsReadOnly="True" VerticalContentAlignment="Center" ToolTip="{loc:Ui StationSampleHelp}"/>
+              </DockPanel>
+              <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="{loc:Ui StationExpected}" Style="{StaticResource StationLabel}"/>
+                <ComboBox x:Name="Expected" MinWidth="118" HorizontalAlignment="Left"
+                          ToolTip="{loc:Ui StationExpectedHelp}" AutomationProperties.AutomationId="StationExpected"/>
+              </DockPanel>
+              <TextBlock x:Name="FormatHint" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}"/>
+              <WrapPanel>
+                <Button x:Name="Trial" Content="{loc:Ui StationTrial}" Click="Trial_Click"
+                        ToolTip="{loc:Ui StationTrialHelp}" AutomationProperties.AutomationId="StationTrial" Padding="12,5"/>
+                <Button x:Name="TryOther" Content="{loc:Ui StationTryOther}" Click="TryOther_Click"
+                        ToolTip="{loc:Ui StationTryOtherHelp}" Margin="8,0,0,0" AutomationProperties.AutomationId="StationTryOther" Padding="12,5"/>
+                <Button x:Name="MeasureButton" Content="{loc:Ui StationBenchmark}" Click="Measure_Click"
+                        ToolTip="{loc:Ui StationMeasureHelp}" Margin="8,0,0,0" AutomationProperties.AutomationId="StationBenchmark" Padding="12,5"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <CheckBox x:Name="Rights" Visibility="Collapsed" Margin="0,8,0,0">
+            <TextBlock Text="{loc:Ui StandaloneRights}" TextWrapping="Wrap" MaxWidth="370"/>
+          </CheckBox>
+        </StackPanel>
+        <Border x:Name="Results" Style="{StaticResource StationPanel}" Margin="0,10,0,0" Visibility="Collapsed">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="SaveReport" Content="{loc:Ui StationReport}" Click="Report_Click"
+                      DockPanel.Dock="Right" Padding="10,4"/>
+              <TextBlock Text="{loc:Ui StationResults}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Border x:Name="Metrics" Background="{DynamicResource StudioToolbox}" CornerRadius="6" Padding="12,6" Margin="0,8,0,0">
+              <UniformGrid Columns="3">
+                <StackPanel>
+                  <TextBlock Text="{loc:Ui StationAverage}" Style="{StaticResource StationLabel}"/>
+                  <TextBlock x:Name="Average" Style="{StaticResource StationMetric}" Foreground="{DynamicResource StudioPrimary}"/>
+                </StackPanel>
+                <StackPanel ToolTip="{loc:Ui StationP95Help}">
+                  <TextBlock Text="P95" Style="{StaticResource StationLabel}"/>
+                  <TextBlock x:Name="P95" Style="{StaticResource StationMetric}"/>
+                </StackPanel>
+                <StackPanel ToolTip="{loc:Ui StationP99Help}">
+                  <TextBlock Text="P99" Style="{StaticResource StationLabel}"/>
+                  <TextBlock x:Name="P99" Style="{StaticResource StationMetric}"/>
+                </StackPanel>
+              </UniformGrid>
+            </Border>
+            <TextBlock x:Name="Summary" LineHeight="21" Margin="0,8,0,0" TextWrapping="Wrap" AutomationProperties.AutomationId="StationSummary"/>
+            <StackPanel x:Name="OutputPreview" Visibility="Collapsed" Margin="0,9,0,0">
+              <TextBlock Text="{loc:Ui StationPreview}" FontWeight="SemiBold"/>
+              <TextBlock x:Name="PreviewValues" TextWrapping="Wrap" Margin="0,6" AutomationProperties.AutomationId="StationOutputSummary"/>
+              <Expander Header="{loc:Ui StationPreviewJson}" x:Name="JsonDetails">
+                <TextBox x:Name="PreviewJson" FontFamily="Consolas" FontSize="12" IsReadOnly="True" MaxHeight="205"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.AutomationId="StationResponseJson"/>
+              </Expander>
+            </StackPanel>
+            <Expander x:Name="Details" Margin="0,9,0,0">
+              <Expander.Header>
+                <TextBlock Text="{loc:Ui StationTimes}" Foreground="{DynamicResource StudioForeground}"/>
+              </Expander.Header>
+              <ItemsControl x:Name="Times">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,3">
+                      <TextBlock Text="{Binding Duration}" DockPanel.Dock="Right" Margin="10,0,0,0"/>
+                      <TextBlock Text="{Binding Node}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Node}"/>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

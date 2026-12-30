@@ -9,7 +9,7 @@ public sealed partial class AiWorkspaceViewModel
 {
     private Task _projectChangeTask = Task.CompletedTask;
     private string _starterStatus = "离线可查看说明和12张合成原图；执行准备需先配置现有Python并连接工作区。不会下载模型或自动训练。";
-    private string _preparationStatus = "预览仅查看切片；切片任务完成后仍需生成可训练数据集。进度数量不是训练Epoch。";
+    private string _preparationStatus = UiText.Chinese("AiPreparationHint", "");
     private string _preparedDatasetPath = "";
     private string? _preparationTaskId, _preparationProjectId, _preparedProjectId;
     public event Action? TrainingPageRequested;
@@ -34,7 +34,12 @@ public sealed partial class AiWorkspaceViewModel
         }
     }
     public string StarterStatus { get => _starterStatus; private set => Set(ref _starterStatus, value); }
-    public string DataPreparationStatus { get => _preparationStatus; private set => Set(ref _preparationStatus, value); }
+    private Func<string>? _preparationMessage;
+    public string DataPreparationStatus
+    {
+        get => _preparationMessage?.Invoke() ?? _preparationStatus;
+        private set { _preparationMessage = null; _preparationStatus = value; Notify(nameof(DataPreparationStatus)); }
+    }
     public string PreparedDatasetPath { get => _preparedDatasetPath; private set { if (Set(ref _preparedDatasetPath, value)) Notify(nameof(CanUsePreparedDataset)); } }
     public bool CanUsePreparedDataset => HasProject && _preparedProjectId == SelectedProject?.Id && File.Exists(PreparedDatasetPath);
     public async Task PrepareStarterExampleAsync(bool fresh)
@@ -61,8 +66,11 @@ public sealed partial class AiWorkspaceViewModel
                     throw new InvalidOperationException(UiText.Current["AiStarterEmptyProject"]);
                 var options = AiJson.Field(response, "recommended");
                 TileWidthText = AiJson.Number(options, "tile_width").ToString(CultureInfo.InvariantCulture); TileHeightText = AiJson.Number(options, "tile_height").ToString(CultureInfo.InvariantCulture);
-                OverlapText = AiJson.Number(options, "overlap").ToString(CultureInfo.InvariantCulture); Grouping = "batch"; TrainRatioText = (2d / 3).ToString("R", CultureInfo.InvariantCulture); ValidationRatioText = TestRatioText = (1d / 6).ToString("R", CultureInfo.InvariantCulture); DatasetTiled = true;
-                foreach (var property in new[] { nameof(TileWidthText), nameof(TileHeightText), nameof(OverlapText), nameof(Grouping), nameof(TrainRatioText), nameof(ValidationRatioText), nameof(TestRatioText), nameof(DatasetTiled) }) Notify(property);
+                OverlapText = AiJson.Number(options, "overlap").ToString(CultureInfo.InvariantCulture);
+                _starterSplit = true;
+                ResetSplit();
+                DatasetTiled = true;
+                foreach (var property in new[] { nameof(TileWidthText), nameof(TileHeightText), nameof(OverlapText), nameof(DatasetTiled) }) Notify(property);
                 SelectedImage = Images.FirstOrDefault(); StarterStatus = AiJson.Text(response, "message");
                 StarterProjectReady?.Invoke();
             }
@@ -78,7 +86,7 @@ public sealed partial class AiWorkspaceViewModel
     private void ResetPreparationContext()
     {
         _preparationTaskId = _preparationProjectId = _preparedProjectId = null; PreparedDatasetPath = "";
-        DataPreparationStatus = "预览、切片任务、可训练数据集是三个步骤；这些步骤均不会启动训练。";
+        DataPreparationStatus = "先生成数据集，再用于模型训练。";
         Notify(nameof(CanUsePreparedDataset));
     }
     private void UpdatePreparationStatus(JsonElement[] tasks)
@@ -98,11 +106,19 @@ public sealed partial class AiWorkspaceViewModel
             }
             else DataPreparationStatus = "切片任务完成；尚未生成可训练数据集，也没有开始训练。请点击“生成可训练数据集”。";
         }
-        else if (state is "failed" or "cancelled" or "interrupted") DataPreparationStatus = "数据准备" + state + "：" + AiJson.Text(task, "error") + "。没有启动训练。";
+        else if (state is "failed" or "cancelled" or "interrupted")
+        {
+            var error = AiJson.Text(task, "error");
+            _preparationMessage = () => AiDisplay.Format("PrepFail", AiDisplay.Token(state), UiText.Message(error));
+            Notify(nameof(DataPreparationStatus));
+        }
         else
         {
             var progress = AiJson.Field(task, "progress");
-            DataPreparationStatus = $"{(kind == "dataset" ? "数据集生成" : "切片处理")} · {AiJson.Number(progress, "current")} / {AiJson.Number(progress, "total")} 张/片 · 非训练Epoch。";
+            var current = AiJson.Number(progress, "current");
+            var total = AiJson.Number(progress, "total");
+            _preparationMessage = () => AiDisplay.Format("PrepCount", AiDisplay.Token(kind), current, total);
+            Notify(nameof(DataPreparationStatus));
         }
     }
 }

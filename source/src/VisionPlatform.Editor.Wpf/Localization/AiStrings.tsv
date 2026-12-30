@@ -1,0 +1,256 @@
+AiLocToken_training	模型训练	Training
+AiLocToken_import	导入图片	Image import
+AiLocToken_inference	模型检测	Inference
+AiLocToken_evaluation	模型评估	Evaluation
+AiLocToken_comparison	模型对比	Comparison
+AiLocToken_slices	切片处理	Tiling
+AiLocToken_dataset	数据集生成	Dataset generation
+AiLocToken_dataset-check	数据集检查	Dataset check
+AiLocToken_export	导出模型	Model export
+AiLocToken_labels.import	导入标注	Import labels
+AiLocToken_labels.export	导出标注	Export labels
+AiLocToken_review-field	现场图片复判	Field review
+AiLocToken_review.field	现场图片复判	Field review
+AiLocToken_review-csv	导入复判记录	Import reviews
+AiLocToken_review.csv	导入复判记录	Import reviews
+AiLocToken_review-analysis	重新分析复判结果	Reanalyse reviews
+AiLocToken_review.reanalyze	重新分析复判结果	Reanalyse reviews
+AiLocToken_versions.preview	预览样本版本	Preview sample version
+AiLocToken_versions.build	生成样本版本	Build sample version
+AiLocToken_versions.create	生成样本版本	Build sample version
+AiLocToken_versions.members	样本清单	Sample list
+AiLocToken_candidate.preview	预览增量训练	Preview incremental training
+AiLocToken_candidate.launch	提交增量训练	Start incremental training
+AiLocToken_study.sweep	阈值分析	Threshold analysis
+AiLocToken_study.compare	对比评估结果	Compare evaluations
+AiLocToken_study.live	与当前节点对比	Compare with current node
+AiLocToken_report.prepare	准备分析报告	Prepare report
+AiLocToken_waiting	等待中	Waiting
+AiLocToken_starting	启动中	Starting
+AiLocToken_running	进行中	Running
+AiLocToken_stopping	停止中	Stopping
+AiLocToken_queued	已排队	Queued
+AiLocToken_paused	已暂停	Paused
+AiLocToken_cancel_requested	已请求取消	Cancellation requested
+AiLocToken_cancelled	已取消	Cancelled
+AiLocToken_canceled	已取消	Cancelled
+AiLocToken_failed	失败	Failed
+AiLocToken_completed	已完成	Completed
+AiLocToken_stopped	已停止	Stopped
+AiLocToken_interrupted	已中断	Interrupted
+AiLocToken_skipped	已跳过	Skipped
+AiLocToken_success	成功	Success
+AiLocToken_error	错误	Error
+AiLocToken_ready	已就绪	Ready
+AiLocToken_unknown	未知	Unknown
+AiLocToken_pending	待确认	Pending
+AiLocToken_unverified	未验证	Unverified
+AiLocToken_review	复判	Review
+AiLocToken_field	现场图片	Field images
+AiLocToken_official	官方评估	Official evaluation
+AiLocToken_industrial	工业评估	Industrial evaluation
+AiLocToken_camera_snapshot	相机快照	Camera snapshot
+AiLocToken_file	文件	File
+AiLocToken_directory	目录	Folder
+AiLocToken_image	原图	Source image
+AiLocToken_tile	独立切片	Individual tile
+AiLocToken_operator	人工复判	Operator review
+AiLocToken_csv	表格导入	CSV import
+AiLocToken_correct	修正标注	Correct labels
+AiLocToken_defer	暂缓	Defer
+AiLocToken_ignore	忽略	Ignore
+AiLocToken_undo	撤销复判	Undo review
+AiLocToken_queue	加入改进样本	Add to improvement set
+AiLocToken_remove	移出改进样本	Remove from improvement set
+AiLocToken_replacement	加入验收集	Add to acceptance set
+AiLocToken_validation	加入验证集	Add to validation set
+AiLocToken_promote	批准转为训练样本	Approve for training
+AiLocToken_approved_train	已批准用于训练	Approved for training
+AiLocToken_test	验收集	Acceptance set
+AiLocToken_val	验证集	Validation set
+AiLocToken_train	训练集	Training set
+AiLocToken_percentile	百分位拉伸	Percentile stretch
+AiLocToken_range	固定灰度范围	Fixed intensity range
+AiLocToken_auto	自动	Automatic
+AiLocToken_onnx	ONNX	ONNX
+AiLocToken_pt	训练权重（PT）	Training weights (PT)
+AiLocToken_cpu	处理器（CPU）	CPU
+AiLocToken_new_only	仅新增样本	New samples only
+AiLocToken_representative	代表性样本	Representative samples
+AiLocToken_all	全部样本	All samples
+AiLocToken_fixed	固定范围	Fixed range
+AiLocToken_True	是	Yes
+AiLocToken_False	否	No
+AiLocToken_Success	成功	Success
+AiLocToken_Cancelled	已取消	Cancelled
+AiLocToken_Failed	失败	Failed
+AiLocToken_Skipped	已跳过	Skipped
+AiLocToken_Running	执行中	Running
+AiLocToken_Pending	等待中	Pending
+AiLocToken_Disabled	未启用	Disabled
+AiLocToken_ConditionFalse	条件不满足	Condition false
+AiLocToken_DependencyFailed	上游失败	Dependency failed
+AiLocToken_InputMissing	缺少输入	Missing input
+AiLocToken_NotExecuted	未执行	Not executed
+AiLocToken_Image	图像	Image
+AiLocToken_BlobCount	斑块数	Blob count
+AiLocToken_BlobResults	斑块结果	Blob results
+AiLocToken_Mask	掩膜	Mask
+AiLocToken_FilteredMask	筛选后掩膜	Filtered mask
+AiLocToken_IsOk	合格	Pass
+AiLocToken_Count	数量	Count
+AiLocToken_T	阈值	Threshold
+AiLocToken_dark	暗前景	Dark foreground
+AiLocToken_area	面积	Area
+AiLocToken_outside	超出范围	Outside range
+AiLocToken_in	输入数量	Input count
+AiLocToken_width	宽度	Width
+AiLocToken_height	高度	Height
+AiLocToken_ratio	宽高比	Aspect ratio
+AiLocToken_circularity	圆度	Circularity
+AiLocToken_sort	排序	Sort
+AiLocToken_max	上限	Limit
+AiLocToken_conf	置信度	Confidence
+AiLocToken_iou	重叠阈值	IoU
+AiLocToken_match_iou	匹配阈值	Matching IoU
+AiLocToken_classes	类别	Classes
+AiLocToken_post-NMS	抑制后数量	Post-NMS count
+AiLocToken_tiles	切片数	Tiles
+AiLocToken_size	输入尺寸	Input size
+AiLocToken_imgsz	输入尺寸	Input size
+AiLocToken_batch	批大小	Batch size
+AiLocToken_backend	推理后端	Backend
+AiLocToken_device	设备	Device
+AiLocToken_split	数据划分	Split
+AiLocToken_tiled	启用切片	Tiling
+AiLocToken_tile_width	切片宽度	Tile width
+AiLocToken_tile_height	切片高度	Tile height
+AiLocToken_overlap	重叠比例	Overlap
+AiLocToken_merge_iou	合并阈值	Merge IoU
+AiLocToken_class_ids	类别编号	Class IDs
+AiLocToken_ng_min_count	不合格最少目标数	Minimum NG count
+AiLocToken_ng_classes	不合格类别	NG classes
+AiLocToken_model	模型	Model
+AiLocToken_model_sha256	模型指纹	Model SHA256
+AiLocToken_deployment_sha256	部署指纹	Deployment SHA256
+AiLocToken_preprocess	预处理	Preprocessing
+AiLocToken_epochs	训练轮数	Epochs
+AiLocToken_optimizer	优化器	Optimizer
+AiLocToken_lr0	初始学习率	Initial learning rate
+AiLocToken_amp	混合精度	Mixed precision
+AiLocToken_GT	真值	Truth
+AiLocToken_Pred	预测	Prediction
+AiLocToken_TP	检出正确	True positives
+AiLocToken_FP	误检	False positives
+AiLocToken_FN	漏检	Misses
+AiLocEpoch	轮次	Epoch
+AiLocOpset	算子集版本（Opset）	Opset
+AiLocWait	等待进度	Waiting for progress
+AiLocNonTraining	（数据准备）	 (data preparation)
+AiLocSynthetic	合成样例	Synthetic demo
+AiLocRange	合格区间	Accepted range
+AiLocMatched	已匹配	Matched
+AiLocTraceKind	{0}  ·  {1}  ·  {2}   {3}	{0}  ·  {1}  ·  {2}   {3}
+AiLocDemoSet	双视图 A + B	Views A + B
+AiLocToken_FilteredBlobs	保留斑块	Retained blobs
+AiLocToken_report	结果显示	Results
+AiLocToken_judge	合格判定	Decision
+AiLocToken_input	输入	Input
+AiLocToken_detect	检测	Detect
+AiLocToken_filter	筛选	Filter
+AiLocToken_synthetic-v1	合成样本 v1	Synthetic v1
+AiLocDemoSpace	原图坐标	Source coordinates
+AiLocDemoBlobs	斑块检测	Blob detection
+AiLocDemoFilter	斑块筛选	Blob filter
+AiLocDemoPixel	八位灰度	8-bit grayscale
+AiLocTrueOK	确认正常	Confirm OK
+AiLocTrueNG	确认缺陷	Confirm NG
+AiLocSubmitted	任务已提交 · {0} · {1}	Task submitted · {0} · {1}
+AiLocSummary	{0} · {1} 个目标 · {2:F2} ms · {3}\n模型指纹 SHA256 · {4}　任务 · {5}\n帧编号 · {6}　来源 · {7}	{0} · {1} targets · {2:F2} ms · {3}\nModel SHA256 · {4}   Task · {5}\nFrame ID · {6}   Source · {7}
+AiLocPrepFail	数据准备{0} · {1}。未启动训练。	Data preparation · {0} · {1}. Training did not start.
+AiLocPrepCount	{0} · 已处理 {1} / {2} 张或片	{0} · {1} / {2} images or tiles processed
+AiLocChart	第 0 至 {0:G} 轮    红 · 定位损失  橙 · 分类损失  绿 · mAP50  蓝 · mAP50-95	Epoch 0 to {0:G}    Red · Box loss  Orange · Class loss  Green · mAP50  Blue · mAP50-95
+AiLocDeleteProject	永久删除 AI 项目“{0}”？\n将删除此 AI 项目独立目录内的图片副本、标注、训练和检测输出。检测工程会保留。\n项目编号 · {1}	Permanently delete AI project “{0}”?\nImage copies, labels, training and inspection outputs in its folder will be removed. The inspection project will be kept.\nProject ID · {1}
+AiLocDeleteImages	删除所选 {0} 张图片记录及关联标注？保留外部原图及受保护的历史输出。	Delete {0} image records and associated labels? Original files and protected history will be kept.
+AiLocAnnotation	{0} · {1} × {2} · {3} 个标注 · 已保存	{0} · {1} × {2} · {3} labels · Saved
+AiLocSaving	{0} · {1} 个标注 · 正在自动保存…	{0} · {1} labels · Saving…
+AiLocSaved	{0} · {1} 个标注 · 已自动保存	{0} · {1} labels · Saved automatically
+AiLocPending	{0} · {1} 个标注 · 有待保存修改	{0} · {1} labels · Unsaved changes
+AiLocPP	个百分点	pp
+AiLocChartWait	等待真实训练指标。	Waiting for training metrics.
+AiLocCurrent	当前方案	Current project
+AiLocObjectCount	检出正确 {0}   误检 {1}   漏检 {2}	TP {0}   FP {1}   FN {2}
+AiLocMatch	匹配	Matching
+AiLocPercent	百分位	Percentile
+AiLocClassId	类别编号	Class ID
+AiLocSampleDemo	演示	Demo
+AiLocTestCheck	实际 ONNX 输入 · {0} · {1} · {2}\n已验证模型指纹、部署文件与 CPU 输入。未执行检测，当前测试设备为 {3}。	ONNX input · {0} · {1} · {2}\nModel fingerprint, deployment file and CPU input verified. No inspection run. Test device · {3}.
+AiLocDynamicBatch	动态批大小	Dynamic batch size
+AiLocFixedBatch	固定批大小 {0}	Fixed batch size {0}
+AiLocDynamicSize	动态尺寸	Dynamic size
+AiLocFixedSize	固定尺寸 {0}	Fixed size {0}
+AiLocDeployTitle	部署至 {0}	Deploy to {0}
+AiLocReviewAction	复判记录	Review history
+AiLocMessage1	标注超出原图边界，请检查X、Y、宽度和高度。	The box lies outside the image. Check X, Y, width and height.
+AiLocMessage2	参数草稿未通过校验，模型尚未应用。	The draft parameters are invalid. The model was not applied.
+AiLocMessage3	处理参数草稿	Resolve draft parameters
+AiLocMessage4	创建检测节点	Create inspection node
+AiLocMessage5	当前检测尚无图像结果。	No image results yet.
+AiLocMessage6	当前节点有尚未应用的参数。请选择先应用或明确放弃，再应用 AI 模型。	This node has unsaved parameters. Apply or discard the draft before deploying the model.
+AiLocMessage7	导出目录与请求不一致。	The export folder does not match the request.
+AiLocMessage8	等待业务服务实际进度	Waiting for progress
+AiLocMessage9	该模型记录的实际文件已删除或移走，请重新选择。	The model file was moved or deleted. Select another file.
+AiLocMessage10	可选训练工作区未启用；核心和独立AI检测可继续使用。已有数据和配置没有删除。	The optional training workspace is disabled. Core features and independent AI inspection remain available. Data and settings were kept.
+AiLocMessage11	宽度和高度必须大于0。	Width and height must be positive.
+AiLocMessage12	没有可取消的任务。	No task is available to cancel.
+AiLocMessage13	模型文件类型与所选推理后端不匹配，请显式选择对应后端。	Choose the inference backend that matches the model file type.
+AiLocMessage14	模型与部署契约验证完成。应用不会启动检测或替换正在运行的模型。	Model and deployment verified. Applying changes won't start inspection or replace a running model.
+AiLocMessage15	配置已有 Python 环境后连接 AI 工作区；普通视觉功能可独立使用。	Choose your Python environment to connect. Standard vision tools work independently.
+AiLocMessage16	切片预览已生成；未执行切片任务、未生成训练数据集，也未开始训练。	Preview ready. Tiling, dataset generation and training have not started.
+AiLocMessage17	请先停止当前检测流程，再配置 AI 模型。	Stop the inspection flow before configuring a model.
+AiLocMessage18	请先为当前AI项目成功生成可训练数据集 data.yaml。	Generate a training dataset with data.yaml for this project first.
+AiLocMessage19	请先选择标注类别。	Select a label class first.
+AiLocMessage20	请先选择图片。	Select an image first.
+AiLocMessage21	请先选择图片和标注。	Select an image and a label first.
+AiLocMessage22	请先选择一次检测任务。	Select an inspection task first.
+AiLocMessage23	请先选择一个模型。	Select a model first.
+AiLocMessage24	请先在“首次配置与部署诊断”中配置独立AI检测组件；训练工作区路径不再写入新检测节点。	Configure the standalone AI inspection component in Setup and deployment diagnostics. New nodes use the standalone component.
+AiLocMessage25	请选择当前项目中的有效类别。	Select a class from this project.
+AiLocMessage26	请选择模型的完整绝对路径，或点击右侧选择按钮。	Enter the full model path or click Browse.
+AiLocMessage27	请选择训练任务。	Select a training task.
+AiLocMessage28	请选择已有 .pt 或带 deployment.json 的 .onnx 检测模型。	Select a .pt detector or an .onnx detector with deployment.json.
+AiLocMessage29	请再次确认已备份需要的AI数据。此操作不可撤销。	Confirm that you have backed up all necessary AI data. This cannot be undone.
+AiLocMessage30	删除图片记录	Delete image records
+AiLocMessage31	尚无可打开的输出位置。	No output folder is available yet.
+AiLocMessage32	实际预处理参数已保存至 AI 项目；后续数据准备保留独立快照，未修改原图。	Preprocessing saved to this project. Data preparation keeps its own snapshot and preserves the original images.
+AiLocMessage33	宿主尚未配置工程关联命令。	The host has no project linking command.
+AiLocMessage34	宿主尚未配置模型应用命令。	The host has no model deployment command.
+AiLocMessage35	所选模型文件不存在，请重新选择。	The selected model file does not exist. Select another file.
+AiLocMessage36	现有PT推理后端需要明确CUDA设备编号（如0）；不会静默改为GPU或CPU。ONNX可显式选择cpu。	PT inference requires a CUDA device index such as 0. ONNX also supports an explicit CPU selection.
+AiLocMessage37	业务服务未返回任务身份。	The service did not return a task ID.
+AiLocMessage38	已按真实标注计算尺寸统计；详情可复制或导出CSV。	Size statistics were calculated from recorded labels. Copy or export the results to CSV.
+AiLocMessage39	已带入本机训练环境；请显式连接。数据目录保持原值，未访问数据库或启动任务。	Local training settings loaded. Connect when ready. The data folder is unchanged. No database was opened and no task was started.
+AiLocMessage40	已请求取消，已完成的数据保留。	Cancellation requested. Completed data is kept.
+AiLocMessage41	已请求现有训练服务安全停止；正在等待检查点和进程状态。	Safe stop requested. Waiting for a checkpoint and process state.
+AiLocMessage42	已通过原服务 Runtime 校验	Runtime verified by the service
+AiLocMessage43	已修改检测工程节点参数；请保存工程。未执行检测或发送通信数据。	Node settings updated. Save the project. No inspection or communication was started.
+AiLocMessage44	原图像素坐标	Source pixel coordinates
+AiLocMessage45	再次确认AI项目身份	Confirm project identity
+AiLocMessage46	正在生成可训练数据集；完成后可带入训练页，不会自动训练。	Building a dataset. Open it on the Training tab when ready. Training requires a separate start.
+AiLocMessage47	正在执行切片任务；片数进度不是训练进度。	Tiling images. Progress counts tiles.
+AiLocMessage48	AI 工作区仍有运行中的任务。停止并关闭会请求安全取消；继续后台训练会保留可恢复的训练记录，其他数据任务会先取消。	AI tasks are running. Stop and close requests safe cancellation. Keep training retains resumable training records and cancels other data tasks.
+AiLocMessage49	保留训练时，任务 ID 和输出目录会保存，下次连接后可继续管理；其他短时任务将取消。	Keeping training saves task IDs and output folders for the next connection and cancels other short tasks.
+AiLocMessage50	AI 任务仍在运行	AI tasks are running
+AiLocMessage51	保留训练并关闭	Keep training and close
+AiLocMessage52	停止任务后关闭	Stop tasks and close
+AiLocMessage53	返回工作区	Back to workspace
+AiLocMessage54	先应用草稿	Apply draft
+AiLocMessage55	放弃草稿	Discard draft
+AiLocMessage56	ONNX设备须为cpu或明确GPU编号，是否可用由原引擎最终验证。	Choose cpu or a GPU index for ONNX. The engine verifies availability.
+AiLocMessage57	模板匹配失败。	Template matching failed.
+AiLocMessage58	演示目录必须为空。	Expected an empty demo folder.
+AiLocMessage59	回放超时。	Replay timed out.
+AiLocMessage60	未执行有效终判。	No executed business decision.
+AiLocMessage61	循环未完成。	Incomplete iteration.
+AiLocMessage62	多源回放需要完整工件键。	Missing cycle for multi-input replay.
+AiLocMessage63	未知类别	Unknown class

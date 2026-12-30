@@ -38,6 +38,10 @@ public interface IEditorSession : INotifyPropertyChanged, IDisposable
     EditorNode? SelectedNode { get; set; }
     ImageFrame? DisplayImage { get; }
     InspectionReport? CurrentInspectionReport => null;
+    StationProjectSettings? StationSettings => null;
+    bool InvalidStationSettings => false;
+    bool IsPartialRun => false;
+    void SetStationSettings(StationProjectSettings settings) { }
     OutputInspection? SelectedOutputInspection => null;
     /// <summary>Borrowed current-execution values. Consumers must not dispose image values or keep them after invalidation.</summary>
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, object>> CurrentOutputs => new ReadOnlyDictionary<string, IReadOnlyDictionary<string, object>>(new Dictionary<string, IReadOnlyDictionary<string, object>>());
@@ -62,6 +66,7 @@ public interface IEditorSession : INotifyPropertyChanged, IDisposable
     /// <summary>Changes when a project is opened or replaced, including reopening the same document.</summary>
     long ProjectGeneration { get; }
     long RetainedImageBytes { get; }
+    long RetainedResultImageBytes => RetainedImageBytes;
     long ResultImageBudgetBytes { get; }
     void AddNode(string typeId, double x = 0, double y = 0);
     void MoveNode(EditorNode node, double x, double y);
@@ -90,6 +95,7 @@ public interface IEditorSession : INotifyPropertyChanged, IDisposable
     Task OpenConfigurationAsync(string path) => OpenAsync(path);
     Task SaveAsync(string? path = null);
     Task ImportImageAsync(string path, PixelFormat? format = null);
+    Task SelectImageFileAsync(EditorNode node, JsonElement parameters);
     Task CreateDemoAsync(string directory);
     Task RunAsync(EditorRunMode mode = EditorRunMode.All);
     Task RunWithFrameAsync(string sourceNodeId, ImageFrame frame, CameraFrameInfo? info = null) => throw new NotSupportedException("当前编辑器不支持冻结帧检测。");

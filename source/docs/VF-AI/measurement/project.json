@@ -1,0 +1,381 @@
+{
+  "SchemaVersion": 3,
+  "ProjectId": "5b7d0dc4-2bbe-47b2-868e-118602e11098",
+  "ProjectName": "宽度与夹角综合判定",
+  "Nodes": [
+    {
+      "NodeId": "input",
+      "NodeTypeId": "ImageInput",
+      "Name": "读取合成图",
+      "Parameters": {
+        "Path": "rectangle.png"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "threshold",
+      "NodeTypeId": "Threshold",
+      "Name": "提取亮区",
+      "Parameters": {
+        "ThresholdValue": 127
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "contours",
+      "NodeTypeId": "FindContours",
+      "Name": "保留外轮廓全部点",
+      "Parameters": {
+        "Retrieval": "External",
+        "Chain": "None"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "shape",
+      "NodeTypeId": "ContourAnalysis",
+      "Name": "计算轮廓几何",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "sides",
+      "NodeTypeId": "RectangleSides",
+      "Name": "按四边分组",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "box",
+      "NodeTypeId": "RectangleFromLines",
+      "Name": "计算实际交点",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "view",
+      "NodeTypeId": "ImageDisplay",
+      "Name": "查看四角与中心",
+      "Parameters": {
+        "MarkRoiCenter": true
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "fitTop",
+      "NodeTypeId": "LineFit",
+      "Name": "拟合上边",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "fitRight",
+      "NodeTypeId": "LineFit",
+      "Name": "拟合右边",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "fitBottom",
+      "NodeTypeId": "LineFit",
+      "Name": "拟合下边",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "fitLeft",
+      "NodeTypeId": "LineFit",
+      "Name": "拟合左边",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "cross",
+      "NodeTypeId": "LineIntersection",
+      "Name": "左上角与夹角",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "corner",
+      "NodeTypeId": "PointSetSelect",
+      "Name": "取第一个角点",
+      "Parameters": {
+        "Index": 0
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "foot",
+      "NodeTypeId": "PointLineProjection",
+      "Name": "投影到右边线",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "pair",
+      "NodeTypeId": "PointSetCombine",
+      "Name": "组合左上角与垂足",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "usable",
+      "NodeTypeId": "MeasurementValidity",
+      "Name": "检查边线与两点",
+      "Parameters": {
+        "MinimumPoints": 2
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "decision",
+      "NodeTypeId": "MultiConditionDecision",
+      "Name": "宽度和夹角都要合格",
+      "Parameters": {
+        "MeasurementA": {
+          "Key": "Distance",
+          "Minimum": 215,
+          "Maximum": 225,
+          "Unit": "px"
+        },
+        "MeasurementB": {
+          "Key": "Angle",
+          "Minimum": 89,
+          "Maximum": 91,
+          "Unit": "deg"
+        }
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "report",
+      "NodeTypeId": "ResultDisplay",
+      "Name": "查看综合判定",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "overlay",
+      "NodeTypeId": "GeometryOverlay",
+      "Name": "查看宽度标注",
+      "Parameters": {
+        "Text": "宽度",
+        "TextY": 8,
+        "ShowDimensions": true
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "input",
+      "SourcePort": "Image",
+      "TargetNodeId": "threshold",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "threshold",
+      "SourcePort": "ProcessedImage",
+      "TargetNodeId": "contours",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "contours",
+      "SourcePort": "Collection",
+      "TargetNodeId": "shape",
+      "TargetPort": "Collection"
+    },
+    {
+      "SourceNodeId": "shape",
+      "SourcePort": "Collection",
+      "TargetNodeId": "sides",
+      "TargetPort": "Collection"
+    },
+    {
+      "SourceNodeId": "input",
+      "SourcePort": "Image",
+      "TargetNodeId": "sides",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "input",
+      "SourcePort": "Image",
+      "TargetNodeId": "view",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "box",
+      "SourcePort": "Corners",
+      "TargetNodeId": "view",
+      "TargetPort": "Corners"
+    },
+    {
+      "SourceNodeId": "sides",
+      "SourcePort": "Top",
+      "TargetNodeId": "fitTop",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "fitTop",
+      "SourcePort": "Fit",
+      "TargetNodeId": "box",
+      "TargetPort": "Top"
+    },
+    {
+      "SourceNodeId": "sides",
+      "SourcePort": "Right",
+      "TargetNodeId": "fitRight",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "fitRight",
+      "SourcePort": "Fit",
+      "TargetNodeId": "box",
+      "TargetPort": "Right"
+    },
+    {
+      "SourceNodeId": "sides",
+      "SourcePort": "Bottom",
+      "TargetNodeId": "fitBottom",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "fitBottom",
+      "SourcePort": "Fit",
+      "TargetNodeId": "box",
+      "TargetPort": "Bottom"
+    },
+    {
+      "SourceNodeId": "sides",
+      "SourcePort": "Left",
+      "TargetNodeId": "fitLeft",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "fitLeft",
+      "SourcePort": "Fit",
+      "TargetNodeId": "box",
+      "TargetPort": "Left"
+    },
+    {
+      "SourceNodeId": "fitTop",
+      "SourcePort": "Fit",
+      "TargetNodeId": "cross",
+      "TargetPort": "FitA"
+    },
+    {
+      "SourceNodeId": "fitLeft",
+      "SourcePort": "Fit",
+      "TargetNodeId": "cross",
+      "TargetPort": "FitB"
+    },
+    {
+      "SourceNodeId": "box",
+      "SourcePort": "Corners",
+      "TargetNodeId": "corner",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "corner",
+      "SourcePort": "Points",
+      "TargetNodeId": "foot",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "fitRight",
+      "SourcePort": "Fit",
+      "TargetNodeId": "foot",
+      "TargetPort": "Fit"
+    },
+    {
+      "SourceNodeId": "cross",
+      "SourcePort": "Points",
+      "TargetNodeId": "pair",
+      "TargetPort": "PointsA"
+    },
+    {
+      "SourceNodeId": "foot",
+      "SourcePort": "Points",
+      "TargetNodeId": "pair",
+      "TargetPort": "PointsB"
+    },
+    {
+      "SourceNodeId": "pair",
+      "SourcePort": "Points",
+      "TargetNodeId": "usable",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "fitLeft",
+      "SourcePort": "Fit",
+      "TargetNodeId": "usable",
+      "TargetPort": "LineFit"
+    },
+    {
+      "SourceNodeId": "usable",
+      "SourcePort": "Valid",
+      "TargetNodeId": "decision",
+      "TargetPort": "Valid"
+    },
+    {
+      "SourceNodeId": "foot",
+      "SourcePort": "Result",
+      "TargetNodeId": "decision",
+      "TargetPort": "MeasurementA"
+    },
+    {
+      "SourceNodeId": "cross",
+      "SourcePort": "Result",
+      "TargetNodeId": "decision",
+      "TargetPort": "MeasurementB"
+    },
+    {
+      "SourceNodeId": "decision",
+      "SourcePort": "Decision",
+      "TargetNodeId": "report",
+      "TargetPort": "Decision"
+    },
+    {
+      "SourceNodeId": "view",
+      "SourcePort": "Image",
+      "TargetNodeId": "overlay",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "pair",
+      "SourcePort": "Points",
+      "TargetNodeId": "overlay",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "usable",
+      "SourcePort": "Valid",
+      "TargetNodeId": "overlay",
+      "TargetPort": "Valid"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {},
+  "AiProject": null
+}

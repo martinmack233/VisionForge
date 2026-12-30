@@ -10,7 +10,12 @@ public sealed record AiProjectSelection(string ProjectId, string WorkspaceId, st
 public sealed record AiModelSelection(string ModelPath, JsonElement Deployment, double Confidence, double Iou,
     int ImageSize, bool Tiled, int TileWidth, int TileHeight, double Overlap, double MergeIou,
     string AiProjectId, string AiWorkspaceId, string? ModelRecordId)
-{ public string ClassIds { get; init; } = ""; }
+{
+    public string ClassIds { get; init; } = "";
+    public bool BuiltIn { get; init; }
+    public int BatchSize { get; init; } = 1;
+    public (long Generation,string Node,string Parameters)? ComparedTarget { get; init; }
+}
 public sealed record AiProjectItem(string Id, string Name);
 public sealed record AiClassItem(int Id, string Name, string Color, int AnnotationCount = 0, string Shortcut = "")
 {
@@ -28,6 +33,8 @@ public sealed record AiImageItem(string Id, string Name, string Path, string Thu
 public sealed record AiModelItem(string Id, string Name, string Path, string RunId, string Created,
     string Metrics, string Sha256)
 {
+    public JsonElement Coverage { get; init; }
+    public JsonElement Evaluations { get; init; }
     public bool Exists => System.IO.File.Exists(Path);
     public string Availability => Exists ? "文件存在" : "文件缺失";
     public string Label => $"{Name} · {Kind} · {Availability}";

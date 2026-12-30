@@ -23,7 +23,9 @@ public sealed class ROITransformNode : NodeBase<ROITransformParameters>
     {
         cancellationToken.ThrowIfCancellationRequested();
         var p = context.Parameters<ROITransformParameters>();
-        var roi = RoiTransformer.Transform(p.ReferenceROI, p.ReferencePose, context.Input<Pose2D>("Pose2D"), context.Input<ImageFrame>("Image"));
+        var image = context.Input<ImageFrame>("Image");
+        var roi = RoiTransformer.Transform(p.ReferenceROI, p.ReferencePose, context.Input<Pose2D>("Pose2D"), image)
+            with { SourceFrameId = image.FrameId };
         return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["ROI"] = roi }));
     }
 }

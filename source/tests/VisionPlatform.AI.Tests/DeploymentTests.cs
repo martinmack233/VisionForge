@@ -6,6 +6,7 @@ using VisionPlatform.AI.Deployment;
 using VisionPlatform.Algorithms.AI;
 using VisionPlatform.Contracts.Images;
 using VisionPlatform.Contracts.Nodes;
+using VisionPlatform.Contracts.Recognition;
 using VisionPlatform.Editor.Core.Session;
 using VisionPlatform.Imaging;
 using Xunit;
@@ -42,6 +43,55 @@ public sealed class DeploymentTests : IDisposable
     private AiServiceSettings Settings => new() { YoloRoot = _root, PythonPath = Python, DataHome = Path.Combine(_root, "home") };
 
     [Fact]
+    public async Task BuiltInDeploymentPinsDimensionsAndConnectsTheOnlyInputWithoutAnExternalComponent()
+    {
+        await using var client = new Client(Settings);
+        var verified = await AiModelDeployment.VerifyAsync(client, Model);
+        using var session = new EditorSession();
+        session.AddNode("ImageInput");
+        var node = AiModelDeployment.ApplyToNode(session, verified, new(), new() { BuiltIn = true }, createNew: true);
+        var p = node.Parameters.Deserialize<YoloInferenceOptions>(JsonDefaults.Options)!;
+        Assert.Equal(YoloExecutionBackends.BuiltInCpu, p.ExecutionBackend);
+        Assert.Equal(128, p.ImageSize);
+        Assert.Equal(1, p.BatchSize);
+        Assert.False(p.Tiled);
+        Assert.Empty(p.PythonExecutable);
+        Assert.Empty(p.YoloStudioRoot);
+        Assert.Equal(verified.DeploymentSha256, p.ExpectedDeploymentSha256);
+        Assert.Equal("Image", Assert.Single(session.Connections).Target.Name);
+        Assert.Throws<ArgumentException>(() => AiModelDeployment.Preview(session, verified, new(), new() { BuiltIn = true, Tiled = true }));
+        session.Undo();
+        Assert.Single(session.Nodes);
+        Assert.Empty(session.Connections);
+    }
+
+    [Fact]
+    public async Task CreationInPopulatedFlowHonoursChosenSourceAndUndo()
+    {
+        await using var client = new Client(Settings);
+        var verified = await AiModelDeployment.VerifyAsync(client, Model);
+        using var session = new EditorSession();
+        session.AddNode("ImageInput");
+        session.AddNode("CropImage");
+        var image = session.Nodes[0].Outputs.Single(o => o.Name == "Image");
+        var crop = session.Nodes[1];
+        Assert.True(session.TryConnect(image, crop.Inputs.Single(i => i.Name == "Image"), out _));
+        var cropped = crop.Outputs.Single(o => o.Name == "CroppedImage");
+        AiNodeApplyOptions builtin = new() { BuiltIn = true };
+        var source = AiModelDeployment.ApplyToNode(session, verified, new(), builtin, true);
+        Assert.Equal(image, session.Connections.Single(c => c.Target.Node == source).Source);
+        session.Undo();
+        Assert.Single(session.Connections);
+        var current = session.Nodes.Single(n => n.TypeId == "CropImage").Outputs.Single(o => o.Name == "CroppedImage");
+        var chosen = AiModelDeployment.ApplyToNode(session, verified, new(), builtin with { ImageSource = current }, true);
+        Assert.Equal(current, session.Connections.Single(c => c.Target.Node == chosen).Source);
+        session.Undo();
+        Assert.Throws<InvalidOperationException>(() => AiModelDeployment.ApplyToNode(session, verified, new(), builtin with { ImageSource = cropped }, true));
+        var manual = AiModelDeployment.ApplyToNode(session, verified, new(), builtin with { AutoConnectImage = false }, true);
+        Assert.DoesNotContain(session.Connections, c => c.Target.Node == manual);
+    }
+
+    [Fact]
     public async Task ApplyWritesCompletePinnedContractAndPreservesRoiWithoutExecutingOrConnecting()
     {
         await using var client = new Client(Settings); var verified = await AiModelDeployment.VerifyAsync(client, Model);
@@ -71,6 +121,28 @@ public sealed class DeploymentTests : IDisposable
     }
 
     [Fact]
+    public async Task RepeatedAiInsertionsLeaveSpaceAroundExistingOperatorsAndUndoAsOneStep()
+    {
+        await using var client = new Client(Settings);
+        var verified = await AiModelDeployment.VerifyAsync(client, Model);
+        using var session = new EditorSession();
+        session.AddNode("ResultDisplay", 120, 120);
+        for (var i = 0; i < 7; i++)
+        {
+            var added = AiModelDeployment.ApplyToNode(session, verified, Settings, createNew: true);
+            foreach (var other in session.Nodes.Where(n => n != added))
+                Assert.True(Math.Abs(added.X - other.X) >= 448 || Math.Abs(added.Y - other.Y) >= 400);
+        }
+        Assert.False(VisionPlatform.Editor.Core.Persistence.GraphLayout.HasOverlap(session.Nodes));
+        Assert.Equal((120d,120d), (session.Nodes[0].X,session.Nodes[0].Y));
+        session.Undo();
+        Assert.Equal(7,session.Nodes.Count);
+        session.Redo();
+        Assert.Equal(8,session.Nodes.Count);
+        Assert.False(VisionPlatform.Editor.Core.Persistence.GraphLayout.HasOverlap(session.Nodes));
+    }
+
+    [Fact]
     public async Task InvalidModelPreprocessingOrServiceIdentityCannotBeApplied()
     {
         await using var client = new Client(Settings);
@@ -96,6 +168,25 @@ public sealed class DeploymentTests : IDisposable
         await Assert.ThrowsAsync<InvalidDataException>(() => engine.InferAsync(frame, p).AsTask()); Assert.Equal(0, runner.Calls);
         WriteDeployment(); File.WriteAllBytes(Model, [4, 5, 6]); WriteDeployment();
         await Assert.ThrowsAsync<InvalidDataException>(() => engine.InferAsync(frame, p).AsTask()); Assert.Equal(0, runner.Calls);
+    }
+
+    [Fact]
+    public async Task PinnedRollbackPreservesAllOptionsAndRejectsPartialChanges()
+    {
+        await using var client=new Client(Settings);
+        using var session=new EditorSession();
+        var verified=await AiModelDeployment.VerifyAsync(client,Model);
+        var node=AiModelDeployment.ApplyToNode(session,verified,Settings,new(){Confidence=.31,ClassIds="0"},true);
+        var a=DeploymentHistory.Current(session);
+        var b=a with { Confidence=.65, Tiled=false, ClassIds="" };
+        await Assert.ThrowsAsync<InvalidDataException>(()=>DeploymentHistory.ReplaceAsync(session,Settings.DataHome,b with {ExpectedModelSha256="bad"}));
+        Assert.Equal(a,DeploymentHistory.Current(session));
+        await DeploymentHistory.ReplaceAsync(session,Settings.DataHome,b);
+        Assert.Equal(b,DeploymentHistory.Current(session));
+        var restored=await DeploymentHistory.RestorePreviewAsync(session,Settings.DataHome);
+        await DeploymentHistory.ReplaceAsync(session,Settings.DataHome,restored);
+        Assert.Equal(a,DeploymentHistory.Current(session));
+        Assert.Single(session.Nodes);
     }
 
     private sealed class NeverRunner : IYoloBridgeRunner

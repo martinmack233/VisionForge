@@ -1,0 +1,30 @@
+# Stable key	Simplified Chinese	English
+StandaloneMenu	导出独立运行程序…	Export standalone application…
+StandaloneTitle	导出独立运行程序	Export standalone application
+StandaloneSuffix	独立运行	Standalone
+StandaloneSave	需要保存当前修改才能导出。保存并继续吗？	Save changes to this project before exporting?
+StandaloneChoose	选择位置并导出…	Export to…
+StandaloneReveal	打开所在文件夹	Open folder
+StandaloneZip	发给客户 · ZIP 压缩包	Send a ZIP archive
+StandaloneZipHelp	客户完整解压后双击「启动检测.exe」，无需安装 VF。	Extract the entire archive and double-click “Start inspection.exe”. No VF installation required.
+StandaloneFolder	直接运行 · 文件夹	Create a runnable folder
+StandaloneFolderHelp	适合本机试用或拷入 U 盘。请复制整个文件夹。	For local testing or a USB drive. Copy the entire folder.
+StandaloneIncluded	包含 Windows x64 运行环境、方案及引用的图片、模板、标定和模型。现场设备仍需驱动和本机配置。	Includes the Windows x64 runtime, project and referenced images, templates, calibration and models. Hardware still requires local drivers and configuration.
+StandaloneRights	我有权将本方案使用的模型和自选 OCR 字库随程序交付。	I have permission to distribute the models and custom OCR data used by this project.
+StandaloneConfirmRights	请确认有权携带模型和自选字库后再导出。	Confirm permission to distribute the models and OCR data before exporting.
+StandaloneZipFilter	独立运行压缩包 (*.zip)|*.zip	Standalone archive (*.zip)|*.zip
+StandaloneZipTitle	保存独立运行压缩包（请使用新名称）	Save standalone archive under a new name
+StandaloneFolderTitle	选择存放独立运行程序的父文件夹	Choose a parent folder for the standalone application
+StandaloneExists	目标已存在。请选择其他位置或使用新名称，原有文件不会被覆盖。	Destination already exists. Choose a different location or name. Existing files will be preserved.
+StandaloneBadTarget	请选择有效的保存位置，压缩包扩展名应为 .zip。	Choose a valid destination. Archive names must end in .zip.
+StandaloneCollecting	正在检查并收集工程资源…	Checking and collecting project resources…
+StandaloneCopying	正在校验并复制运行环境	Verifying and copying the runtime
+StandaloneCompressing	正在生成 ZIP 压缩包…	Creating the ZIP archive…
+StandaloneZipReady	已导出，包含 {0} 项工程资源。请完整解压到可写目录，双击「{1}」。	Exported with {0} project resources. Extract to a writable folder and double-click “{1}”.
+StandaloneFolderReady	已导出，包含 {0} 项工程资源。双击「{1}」即可打开方案。	Exported with {0} project resources. Double-click “{1}” to open the project.
+StandaloneDependencies	现场还需准备	Additional site requirements
+StandaloneReadme	{0} · 独立检测程序\n\n1. 请在 Windows x64 电脑上完整解压到可写目录，保留 Runtime 和 Project 文件夹。\n2. 双击「{1}」打开方案。确认设备和工件安全后，点「运行一次」或按 F5。\n3. 程序打开时不会自动运行。请勿单独移动启动文件。更换电脑时请复制整个目录。	{0} · Standalone inspection\n\n1. Extract everything to a writable folder on Windows x64. Keep Runtime and Project together.\n2. Double-click “{1}”. Check the equipment and workpiece, then select Run once or press F5.\n3. Opening the program does not run inspection. To move the application, copy the entire folder.
+StandaloneRuntimeRequired	当前目录缺少完整发行清单。请从支持独立导出的 Windows x64 便携版启动 VF，完整解压后重试。	The release inventory is missing. Fully extract and launch the Windows x64 VF release that supports standalone export.
+StandaloneRuntimeInvalid	运行文件缺失、版本不同或校验失败（{0}）。请重新完整解压配套的 VF 发行包。	Missing, incompatible or damaged runtime file ({0}). Extract a fresh matching VF release.
+StandaloneMissingProject	未找到 Project 文件夹中的 project.json。	Project/project.json is missing.
+StandaloneStartFailed	无法打开检测方案，请检查是否完整解压。	Cannot open the inspection project. Check that the entire archive was extracted.

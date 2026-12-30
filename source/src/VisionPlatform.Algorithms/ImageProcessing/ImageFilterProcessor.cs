@@ -153,7 +153,7 @@ public static class ImageFilterProcessor
         var view = ProcessingFrame.View(image, roi is null ? null : Rectangle(roi));
         var pixels = (long)view.Width * view.Height;
         string? error = null;
-        if (pixels > options.MaximumPixels) error = "图像超出滤波像素预算，请选择较小的 ROI。";
+        if (pixels > options.MaximumPixels) error = $"滤波输入 {view.Width}×{view.Height} 超出 {options.MaximumPixels} 像素处理上限。请缩小 ROI。";
         else if (options.Method == ImageFilterMethod.BoxSum && pixels > FloatPlaneBuilder.MaximumPixels)
             error = "方框邻域和最多处理 1600 万像素，请选择较小的 ROI。";
         else if (options.Method == ImageFilterMethod.Bilateral &&

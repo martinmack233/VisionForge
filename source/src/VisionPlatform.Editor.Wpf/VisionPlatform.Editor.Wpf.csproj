@@ -1,13 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><OutputType>WinExe</OutputType><AssemblyName>VisionStudio</AssemblyName></PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../VisionForge.SDK/VisionForge.SDK.csproj" />
     <InternalsVisibleTo Include="VisionPlatform.Editor.Wpf.Tests" />
-    <EmbeddedResource Include="Localization/UiStrings.tsv" LogicalName="VisionStudio.UiStrings" />
-    <EmbeddedResource Include="Localization/ExampleStrings.tsv" LogicalName="VisionStudio.ExampleStrings" />
-    <Content Include="../../tools/ai_workspace_service/service.py;../../tools/ai_workspace_service/starter_example.py;../../tools/ai_workspace_service/__init__.py" Link="tools/ai_workspace_service/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Localization/*Strings.tsv" LogicalName="VisionStudio.%(Filename)" />
+    <Content Include="../../tools/ai_workspace_service/service.py;../../tools/ai_workspace_service/industrial.py;../../tools/ai_workspace_service/analysis_results.py;../../tools/ai_workspace_service/review_flow.py;../../tools/ai_workspace_service/dataset_versions.py;../../tools/ai_workspace_service/candidate_training.py;../../tools/ai_workspace_service/qualification.py;../../tools/ai_workspace_service/offline_report.py;../../tools/ai_workspace_service/starter_example.py;../../tools/ai_workspace_service/__init__.py" Link="tools/ai_workspace_service/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../AIExamples/starter-v1/*" Link="AIExamples/starter-v1/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../VisionPlatform.Editor.Core/VisionPlatform.Editor.Core.csproj" />
     <ProjectReference Include="../../third_party/Nodify/Nodify.csproj" />
     <ProjectReference Include="..\VisionPlatform.AI\VisionPlatform.AI.csproj" />
   </ItemGroup>
+  <!-- AppLocal is relative to the managed DLL, already in Runtime. The customer needs no global .NET. -->
+  <Target Name="CreateStandaloneLauncher" AfterTargets="Publish" DependsOnTargets="_GetAppHostPaths"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SelfContained)' == 'true'">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$([System.IO.Path]::Combine('$(PublishDir)', 'standalone-host.bin'))"
+                   AppBinaryName="Runtime\$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="true"
+                   DotNetSearchLocations="AppLocal" />
+  </Target>
 </Project>

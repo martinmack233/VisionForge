@@ -1,0 +1,106 @@
+<Window x:Class="VisionPlatform.Editor.Wpf.AI.InspectionWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:VisionPlatform.Editor.Wpf.Localization" xmlns:ai="clr-namespace:VisionPlatform.Editor.Wpf.AI"
+ Title="{loc:Ui InspectTitle}" Width="1110" Height="766" MinWidth="820" MinHeight="560"
+ WindowStartupLocation="CenterOwner" Background="{DynamicResource StudioBackground}" Foreground="{DynamicResource StudioForeground}"
+ PreviewKeyDown="OnKey" Closed="OnClosed">
+ <Window.Resources>
+  <DataTemplate x:Key="DemoEndpoint"><TextBlock Text="{ai:AiText .}" ToolTip="{Binding}"/></DataTemplate>
+ </Window.Resources>
+ <Border Padding="16" Background="{DynamicResource StudioBackground}">
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel LastChildFill="False">
+   <Button DockPanel.Dock="Right" x:Name="CancelTask" Content="{loc:Ui CancelTask}" Click="Cancel_Click" Visibility="Collapsed"/>
+   <WrapPanel x:Name="Toolbar">
+    <Button Content="{loc:Ui InspectImport}" Click="Import_Click" Style="{DynamicResource StudioPrimaryButton}"/>
+    <Button Content="{loc:Ui InspectDemo}" Click="Demo_Click"/>
+    <Button x:Name="Single" Content="{loc:Ui InspectRun}" Click="Single_Click" Margin="16,0,0,0"/>
+    <Button x:Name="Batch" Content="{loc:Ui InspectBatch}" Click="Batch_Click"/>
+    <Button x:Name="Export" Content="{loc:Ui InspectReport}" Click="Export_Click" Margin="16,0,0,0"/>
+   </WrapPanel>
+  </DockPanel>
+  <StackPanel Grid.Row="1" Margin="0,12,0,10" ToolTip="{loc:Ui InspectImagesRule}">
+   <TextBlock x:Name="Counts" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Text="{loc:Ui InspectIntro}"/>
+   <TextBlock x:Name="Scope" Margin="0,4,0,0" Foreground="{DynamicResource StudioMutedForeground}" TextWrapping="Wrap" Text="{loc:Ui InspectHint}"/>
+  </StackPanel>
+  <Grid Grid.Row="2">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="0.92*" MaxWidth="410" MinWidth="294"/><ColumnDefinition Width="1.65*"/></Grid.ColumnDefinitions>
+   <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,7">
+     <ComboBox x:Name="Level" Width="102" SelectedIndex="0" SelectionChanged="Filter_Changed">
+      <ComboBoxItem Content="{loc:Ui InspectViews}"/><ComboBoxItem Content="{loc:Ui InspectParts}"/>
+     </ComboBox>
+     <ComboBox x:Name="Filter" SelectedIndex="0" Margin="6,0,0,0" SelectionChanged="Filter_Changed">
+      <ComboBoxItem Content="{loc:Ui InspectAll}"/><ComboBoxItem Content="{loc:Ui Analysis_overkill}"/>
+      <ComboBoxItem Content="{loc:Ui Analysis_miss}"/><ComboBoxItem Content="{loc:Ui InspectPending}"/>
+     </ComboBox>
+    </DockPanel>
+    <ListBox x:Name="Rows" Grid.Row="1" SelectionChanged="Row_Changed" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" HorizontalContentAlignment="Stretch">
+     <ListBox.ItemTemplate>
+      <DataTemplate>
+       <Grid Margin="7,5">
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Tag}" FontWeight="SemiBold" Margin="8,0,0,0"/>
+         <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/></DockPanel>
+        <TextBlock Grid.Row="1" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+       </Grid>
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
+   </Grid>
+   <Border Grid.Column="1" Margin="14,0,0,0" Padding="14" CornerRadius="6" Background="{DynamicResource StudioPanel}" BorderBrush="{DynamicResource StudioBorder}" BorderThickness="1">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition MinHeight="86"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Content="{loc:Ui Fit}" Click="Fit_Click"/>
+      <CheckBox DockPanel.Dock="Right" x:Name="Boxes" Content="{loc:Ui InspectShowBoxes}" ToolTip="{loc:Ui InspectBeforeFilter}"
+       IsChecked="True" Visibility="Collapsed" Margin="0,0,8,0" VerticalAlignment="Center" Click="Boxes_Click"/>
+      <TextBlock x:Name="TitleLine" Text="{loc:Ui InspectGlare}" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="17" TextTrimming="CharacterEllipsis"/>
+     </DockPanel>
+     <StackPanel Grid.Row="1" Margin="0,5,0,9">
+      <TextBlock x:Name="Verdicts" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="14"/>
+      <TextBlock x:Name="PartLine" Margin="0,4,0,3" TextWrapping="Wrap"/>
+      <ScrollViewer MaxHeight="70" VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="Views"/></ScrollViewer>
+     </StackPanel>
+     <Grid Grid.Row="2" Background="#182738" ToolTip="{loc:Ui InspectHintZoom}">
+      <TextBlock x:Name="Placeholder" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"
+       MaxWidth="390" TextWrapping="Wrap" Margin="15" Text="{loc:Ui InspectHint}"/>
+      <ScrollViewer x:Name="Viewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+       PreviewMouseWheel="Zoom" MouseDoubleClick="Fit_Click" SizeChanged="Resized">
+       <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Image x:Name="Preview" Stretch="Uniform"/>
+        <Canvas x:Name="Overlay" ClipToBounds="True" IsHitTestVisible="False"/>
+       </Grid>
+      </ScrollViewer>
+     </Grid>
+     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" x:Name="LowerPanel">
+     <StackPanel Margin="0,10,0,0">
+      <TextBlock x:Name="Tip" TextWrapping="Wrap" MaxHeight="68" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+      <CheckBox x:Name="Area" Visibility="Collapsed" Content="{loc:Ui InspectDemoArea}"
+         ToolTip="{loc:Ui InspectDemoAreaHelp}" Margin="0,8,0,0" Click="Area_Click"/>
+      <Expander x:Name="Details" Header="{loc:Ui InspectOptions}" Margin="0,7,0,0">
+       <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" MaxHeight="220">
+        <StackPanel Margin="0,5,8,0">
+         <WrapPanel x:Name="Configuration">
+          <Button Content="{loc:Ui InspectSelect}" Click="Project_Click"/>
+          <TextBlock Text="{loc:Ui InspectDecision}" VerticalAlignment="Center" Margin="10,0,4,0"/>
+          <ComboBox x:Name="Final" MinWidth="115" MaxWidth="205" SelectionChanged="Final_Changed"/>
+          <Button Content="{loc:Ui InspectSaveDemo}" Click="SaveDemo_Click"/>
+         </WrapPanel>
+         <TextBlock x:Name="ProjectInfo" TextWrapping="Wrap" Margin="0,4" Foreground="{DynamicResource StudioMutedForeground}"/>
+         <TextBlock x:Name="Trace" TextWrapping="Wrap" Text="{loc:Ui InspectEvidence}"/>
+        </StackPanel>
+       </ScrollViewer>
+      </Expander>
+     </StackPanel>
+     </ScrollViewer>
+    </Grid>
+   </Border>
+  </Grid>
+  <TextBlock x:Name="Status" Grid.Row="3" Margin="0,9,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+ </Grid>
+ </Border>
+</Window>

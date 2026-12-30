@@ -27,12 +27,25 @@ public sealed class ApplyMaskNode:NodeBase<InspectionEmptyOptions>
     {var output=InspectionProcessors.Mask(c.Input<ImageFrame>("Image"),c.Input<ImageFrame>("Mask"),c.TryInput<RotatedRectRoi>("ROI",out var r)?r:null,ct,c.Parameters<InspectionEmptyOptions>().MaximumPixels);return ValueTask.FromResult(new NodeOutput(new Dictionary<string,object>{["ProcessedImage"]=output},[output]));}
 }
 [SubflowSafe]
-public sealed class RegionStatisticsNode:NodeBase<InspectionEmptyOptions>
+public sealed class RegionStatisticsNode:NodeBase<RegionStatisticsOptions>
 {
-    protected override IReadOnlyList<string> Validate(InspectionEmptyOptions p)=>p.MaximumPixels is <1 or >100000000?["无效像素预算。"]:[];
+    protected override IReadOnlyList<string> Validate(RegionStatisticsOptions p)=>p.MaximumPixels is <1 or >100000000?["无效像素预算。"]:[];
     public override NodeDescriptor Descriptor=>Describe("RegionStatistics",[new("Image",typeof(ImageFrame)),new("Mask",typeof(ImageFrame),false),new("ROI",typeof(RotatedRectRoi),false)],[new("Statistics",typeof(RegionStatistics)),new("Valid",typeof(bool)),new("PixelCount",typeof(int)),new("NonZeroCount",typeof(int)),new("Mean",typeof(double),false),new("StandardDeviation",typeof(double),false),new("ForegroundRatio",typeof(double),false)]);
     public override ValueTask<NodeOutput> ExecuteAsync(NodeExecutionContext c,CancellationToken ct)
-    {var r=InspectionProcessors.Statistics(c.Input<ImageFrame>("Image"),c.TryInput<ImageFrame>("Mask",out var m)?m:null,c.TryInput<RotatedRectRoi>("ROI",out var roi)?roi:null,ct,c.Parameters<InspectionEmptyOptions>().MaximumPixels);var output=new Dictionary<string,object>{["Statistics"]=r,["Valid"]=r.Valid,["PixelCount"]=r.PixelCount,["NonZeroCount"]=r.NonZeroCount};if(r.Valid){output["Mean"]=r.Mean!.Value;output["StandardDeviation"]=r.StandardDeviation!.Value;output["ForegroundRatio"]=r.ForegroundRatio!.Value;}return ValueTask.FromResult(new NodeOutput(output));}
+    {
+        var r = InspectionProcessors.Statistics(c.Input<ImageFrame>("Image"),
+            c.TryInput<ImageFrame>("Mask", out var m) ? m : null, c.TryInput<RotatedRectRoi>("ROI", out var roi) ? roi : null,
+            c.Parameters<RegionStatisticsOptions>(), ct);
+        var output = new Dictionary<string, object>
+            { ["Statistics"] = r, ["Valid"] = r.Valid, ["PixelCount"] = r.PixelCount, ["NonZeroCount"] = r.NonZeroCount };
+        if (r.Valid)
+        {
+            output["Mean"] = r.Mean!.Value;
+            output["StandardDeviation"] = r.StandardDeviation!.Value;
+            output["ForegroundRatio"] = r.ForegroundRatio!.Value;
+        }
+        return ValueTask.FromResult(new NodeOutput(output));
+    }
 }
 [SubflowSafe]
 public sealed class ColorSpaceConvertNode:NodeBase<ColorConversionOptions>

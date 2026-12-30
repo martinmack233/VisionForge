@@ -1,3 +1,4 @@
+using VisionPlatform.Algorithms.Measurement;
 using VisionPlatform.Contracts.Collections;
 using System.Globalization;
 using VisionPlatform.Contracts.Acquisition;
@@ -13,6 +14,8 @@ namespace VisionPlatform.Editor.Core.Models;
 
 public sealed record OutputDetailField(string Name, string Value)
 {
+    // Only known symbols can be translated. Captured text may look like a boolean or a status.
+    public bool IsSymbol { get; init; }
     internal string? English { get; init; }
     public string EnglishValue => English ?? Value;
 }
@@ -37,7 +40,7 @@ public static class OutputInspector
         FloatPlaneFrame => "浮点图像（数值）", VisionPlatform.Contracts.Numerics.NumericMatrix => "数值矩阵", ProjectiveTransform2D => "透视坐标变换",
         ImageFrame => "图像", bool => "Boolean", string => "文本", InspectionReport or InspectionDecision => "检测结果",
         BlobResults => "目标集合", TemplateMatchResult or Pose2D => "定位", CoordinateTransform2D or RectRoi or RotatedRectRoi => "几何",
-        MeasurementResult or MeasurementSummary or EdgePointSet or LineGeometry or CircleGeometry => "几何测量",
+        MeasurementResult or MeasurementSummary or EdgePointSet or LineFitOutput or CircleFitOutput or LineGeometry or CircleGeometry => "几何测量",
         OcrResult => "字符识别", CodeReadResult => "条码识别", YoloInferenceResult => "AI 检测",
         CameraFrameInfo => "图像采集",
         CommunicationStatus => "通信", ControlSignal => "控制", _ when NodePorts.IsNumeric(value.GetType()) => "数值", _ => "其他数据"
@@ -45,7 +48,12 @@ public static class OutputInspector
     public static OutputInspection Describe(OutputValueRow row)
     {
         var fields = new List<OutputDetailField>();
-        void Add(string name, object? value, string? english = null) => fields.Add(new(name, Text(value)) { English = english });
+        void Add(string name, object? value, string? english = null) =>
+            fields.Add(new(name, Text(value))
+            {
+                English = english,
+                IsSymbol = value is bool or Enum || name is "测量类型" or "功能操作" or "来源"
+            });
         switch (row.Value)
         {
             case ImageSourceInfo imageSource:
@@ -101,9 +109,19 @@ public static class OutputInspector
                 foreach (var blob in blobs.Items.Take(100)) Add("Blob " + blob.Label, $"面积 {blob.Area}; 中心 ({Text(blob.CenterX)}, {Text(blob.CenterY)}); 宽×高 {Text(blob.Bounds.Width)}×{Text(blob.Bounds.Height)}");
                 if (blobs.Count > 100) Add("显示限制", "只列前100个对象；完整结果仍在当前运行输出中。"); break;
             case InspectionReport report:
-                Add("结果", report.IsOk ? "OK" : "NG"); Add("目标数量", report.BlobCount); Add("分数", report.MatchScore); Add("中心 X", report.CenterX); Add("中心 Y", report.CenterY);
+                Add("结果", report.Verdict); if (report.IndeterminateReason != null) Add("原因", report.IndeterminateReason); Add("目标数量", report.BlobCount); Add("分数", report.MatchScore); Add("中心 X", report.CenterX); Add("中心 Y", report.CenterY);
                 Add("角度", report.Angle); Add("尺度", report.Scale); Add("算法耗时 ms", report.ExecutionMilliseconds); Add("通信", report.Communication?.Description);
                 if (report.Measurement is { } reportMeasurement) DescribeMeasurement(reportMeasurement); break;
+            case LineFitOutput fit:
+                Add("坐标空间", fit.Result.CoordinateSpaceId);
+                DescribeMeasurement(fit.Result.Summary);
+                if (fit.Line is { } fitted) DescribeLine(fitted);
+                break;
+            case CircleFitOutput fit:
+                Add("坐标空间", fit.Result.CoordinateSpaceId);
+                DescribeMeasurement(fit.Result.Summary);
+                if (fit.Circle is { } fittedCircle) DescribeCircle(fittedCircle);
+                break;
             case MeasurementResult measuredResult:
                 Add("坐标空间", measuredResult.CoordinateSpaceId); DescribeMeasurement(measuredResult.Summary); break;
             case MeasurementSummary measuredSummary: DescribeMeasurement(measuredSummary); break;
@@ -112,10 +130,9 @@ public static class OutputInspector
                 foreach (var (point, index) in points.Points.Take(100).Select((p, i) => (p, i))) Add("点 " + index, $"({Text(point.X)}, {Text(point.Y)})");
                 if (points.Points.Count > 100) Add("显示限制", "仅显示前100个点；完整结果不变。"); break;
             case LineGeometry line:
-                Add("坐标空间", line.CoordinateSpaceId); Add("原点 X", line.Origin.X); Add("原点 Y", line.Origin.Y);
-                Add("方向 X", line.Direction.X); Add("方向 Y", line.Direction.Y); break;
+                Add("坐标空间", line.CoordinateSpaceId); DescribeLine(line); break;
             case CircleGeometry circle:
-                Add("坐标空间", circle.CoordinateSpaceId); Add("圆心 X", circle.Center.X); Add("圆心 Y", circle.Center.Y); Add("半径 px", circle.Radius); Add("直径 px", circle.Radius * 2); break;
+                Add("坐标空间", circle.CoordinateSpaceId); DescribeCircle(circle); break;
             case OcrResult ocr:
                 Add("成功", ocr.Success); Add("文本", ocr.Text); Add("置信度 (0..1)", ocr.Confidence); Add("词数", ocr.Words.Count);
                 Add("坐标空间", ocr.CoordinateSpaceId); Add("耗时 ms", ocr.ExecutionTime.TotalMilliseconds); Add("原因", ocr.FailureReason);
@@ -129,7 +146,7 @@ public static class OutputInspector
                 Add("Tile 数", yolo.TileCount); Add("Forward ms", yolo.ForwardMilliseconds); Add("节点耗时 ms", yolo.ExecutionTime.TotalMilliseconds); Add("坐标空间", yolo.CoordinateSpaceId); Add("原因", yolo.FailureReason);
                 foreach (var item in yolo.Detections.Take(100)) Add(item.Label, $"类别 {item.ClassId}; 分数 {Text(item.Confidence)}; ({Text(item.Bounds.X)}, {Text(item.Bounds.Y)}) {Text(item.Bounds.Width)}×{Text(item.Bounds.Height)}");
                 if (yolo.Detections.Count > 100) Add("显示限制", "仅显示前100个目标。"); break;
-            case InspectionDecision decision: Add("结果", decision.IsOk ? "OK" : "NG"); Add("原因", decision.Reason); break;
+            case InspectionDecision decision: Add("结果", decision.Verdict); Add("原因", decision.Reason); break;
             case CommunicationStatus status: Add("状态", status.State); Add("成功", status.Success); Add("字节数", status.BytesTransferred); Add("说明", status.Description); Add("错误", status.ErrorCode); break;
             case RectRoi rect: Add("X", rect.X); Add("Y", rect.Y); Add("宽度", rect.Width); Add("高度", rect.Height); break;
             case RotatedRectRoi rect: Add("中心 X", rect.CenterX); Add("中心 Y", rect.CenterY); Add("宽度", rect.Width); Add("高度", rect.Height); Add("角度", rect.AngleDegrees); break;
@@ -141,6 +158,16 @@ public static class OutputInspector
         }
         return new(row.NodeId, row.PortName, row.Value.GetType().Name, row.Summary, fields)
         { FullText = row.Value is string text ? text : row.Value is OcrResult fullOcr ? fullOcr.Text : row.Value is VisionPlatform.Contracts.Data.FileReadResult fileResult ? fileResult.Text : null };
+        void DescribeCircle(CircleGeometry circle)
+        {
+            Add("圆心 X", circle.Center.X); Add("圆心 Y", circle.Center.Y);
+            Add("半径 px", circle.Radius); Add("直径 px", circle.Radius * 2);
+        }
+        void DescribeLine(LineGeometry line)
+        {
+            Add("原点 X", line.Origin.X); Add("原点 Y", line.Origin.Y);
+            Add("方向 X", line.Direction.X); Add("方向 Y", line.Direction.Y);
+        }
         void DescribeMeasurement(MeasurementSummary measured)
         {
             Add("测量类型", measured.Kind); Add("有效", measured.Valid); Add("单位", measured.Unit); Add("错误原因", measured.ErrorReason);

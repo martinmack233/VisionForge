@@ -91,7 +91,7 @@ public partial class DevicesPage : UserControl
     private void BrowseFolder_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not DevicesViewModel { CanEditConnection: true } model) return;
-        var dialog = new OpenFolderDialog { Title = UiText.Current["ChooseFolder"] };
+        var dialog = new OpenFolderDialog { Title = UiText.Current["SelectFolder"] };
         if (dialog.ShowDialog(Window.GetWindow(this)) == true) model.FolderPath = dialog.FolderName;
     }
 

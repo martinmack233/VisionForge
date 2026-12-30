@@ -1,3 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup><ProjectReference Include="../VisionPlatform.Acquisition/VisionPlatform.Acquisition.csproj" /><ProjectReference Include="../VisionPlatform.Plugins/VisionPlatform.Plugins.csproj" /></ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../docs/VF-AI/ProjectInstructions.md;../../docs/VF-AI/VisionForge-AI.md"
+                      LogicalName="VisionForge.Guide.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/VF-AI/demo/project.json;../../docs/VF-AI/demo/input.png"
+                      LogicalName="VisionForge.Example.demo/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/VF-AI/rectangle/project.json;../../docs/VF-AI/rectangle/rectangle.png;../../docs/VF-AI/rectangle/blank.png"
+                      LogicalName="VisionForge.Example.rectangle/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/VF-AI/measurement/project.json;../../docs/VF-AI/measurement/rectangle.png;../../docs/VF-AI/measurement/narrow.png;../../docs/VF-AI/measurement/blank.png"
+                      LogicalName="VisionForge.Example.measurement/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

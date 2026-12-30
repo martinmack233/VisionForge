@@ -1,0 +1,37 @@
+{
+  "SchemaVersion": 3,
+  "ProjectId": "184b3a89-2365-4aa6-b069-2b8687382216",
+  "ProjectName": "二维码读取",
+  "Nodes": [
+    {
+      "NodeId": "camera",
+      "NodeTypeId": "ImageInput",
+      "Name": "输入标签图",
+      "Parameters": {
+        "Path": "code.png"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "decode",
+      "NodeTypeId": "QRCodeReader",
+      "Name": "读取工件编号",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "camera",
+      "SourcePort": "Image",
+      "TargetNodeId": "decode",
+      "TargetPort": "Image"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {},
+  "AiProject": null
+}

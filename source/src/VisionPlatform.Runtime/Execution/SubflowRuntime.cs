@@ -68,6 +68,7 @@ public sealed class IterationTraceStore(int maximumIterations, long imageBudgetB
     private readonly HashSet<VisionPlatform.Contracts.Numerics.NumericMatrix> _matrices = [];
     public IReadOnlyList<IterationTrace> Traces => _traces.AsReadOnly();
     public long RetainedBytes { get; private set; }
+    internal IEnumerable<FrameHandle> ImageBufferHandles => _handles;
     public void Capture(int index, RunResult run)
     {
         if (_traces.Count >= maximumIterations) return;
@@ -77,17 +78,19 @@ public sealed class IterationTraceStore(int maximumIterations, long imageBudgetB
             var values = new Dictionary<string, object>();
             foreach (var (port, value) in node.Outputs)
             {
-                if (value is ImageFrame image)
+                if (value is ImageFrame or FloatPlaneFrame or ColorPlaneFrame)
                 {
-                    var size = image.BufferHandle.Length;
-                    if (!_handles.Contains(image.BufferHandle) && RetainedBytes + size > imageBudgetBytes) continue;
-                    var share = image.Share(); _images.Add(share); values.Add(port, share);
-                    if (_handles.Add(image.BufferHandle)) RetainedBytes += size;
-                }
-                else if(value is FloatPlaneFrame plane)
-                {
-                    var size=plane.BufferHandle.Length;if(!_handles.Contains(plane.BufferHandle)&&RetainedBytes+size>imageBudgetBytes)continue;
-                    var share=plane.Share();_images.Add(share);values.Add(port,share);if(_handles.Add(plane.BufferHandle))RetainedBytes+=size;
+                    var handle = RunResult.GetFrameHandle(value)!;
+                    if (!_handles.Contains(handle) && RetainedBytes + handle.Length > imageBudgetBytes) continue;
+                    IDisposable share = value switch
+                    {
+                        ImageFrame image => image.Share(),
+                        ColorPlaneFrame color => color.Share(),
+                        _ => ((FloatPlaneFrame)value).Share()
+                    };
+                    _images.Add(share);
+                    values.Add(port, share);
+                    if (_handles.Add(handle)) RetainedBytes += handle.Length;
                 }
                 else if(value is VisionPlatform.Contracts.Numerics.NumericMatrix matrix){var size=(long)matrix.Rows*matrix.Columns*8;if(!_matrices.Contains(matrix)&&RetainedBytes+size>imageBudgetBytes)continue;if(_matrices.Add(matrix))RetainedBytes+=size;values.Add(port,matrix);}
                 else if (value is not IDisposable) values.Add(port, value);

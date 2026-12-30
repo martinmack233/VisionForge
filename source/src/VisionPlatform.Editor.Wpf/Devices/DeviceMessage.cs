@@ -34,13 +34,12 @@ internal sealed class DeviceDiagnostic(IReadOnlyList<string> details)
 
     private static string Translate(string detail)
     {
-        if (UiText.Current.Language != "en-US") return detail;
         const string cameraUnavailable = "博峤相机不可用：";
         const string adapterUnavailable = "博峤适配器不可用：";
         if (detail.StartsWith(cameraUnavailable, StringComparison.Ordinal))
-            return new DeviceMessage("CameraBoqUnavailable", UiText.Get(detail[cameraUnavailable.Length..])).ToString();
+            return new DeviceMessage("CameraBoqUnavailable", UiText.Message(detail[cameraUnavailable.Length..])).ToString();
         if (detail.StartsWith(adapterUnavailable, StringComparison.Ordinal))
-            return new DeviceMessage("CameraBoqAdapterUnavailable", UiText.Get(detail[adapterUnavailable.Length..])).ToString();
-        return UiText.Get(detail);
+            return new DeviceMessage("CameraBoqAdapterUnavailable", UiText.Message(detail[adapterUnavailable.Length..])).ToString();
+        return UiText.Message(detail);
     }
 }

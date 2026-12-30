@@ -69,10 +69,87 @@ public sealed record CalibrationDiagnosticSample(string Photo, string ImagePath,
 }
 public sealed record CalibrationDiagnostics(int Version, CalibrationTaskMode Mode, CalibrationReviewState State, DateTimeOffset CreatedAt,
     RobotPoseConvention? Convention, string? ConventionSource, string? IntrinsicsFingerprint, CalibrationIssue[] Issues,
-    CalibrationDiagnosticSample[] Samples, HandEyeLimits Limits, HandEyeGroupMetrics? Fit, HandEyeGroupMetrics? Validation, string? SolveError);
+    CalibrationDiagnosticSample[] Samples, HandEyeLimits Limits, HandEyeGroupMetrics? Fit, HandEyeGroupMetrics? Validation, string? SolveError)
+{
+    public double? IntrinsicsMaximumViewNormalAngle { get; init; }
+    public CalibrationTiltSpan? IntrinsicsTiltSpan { get; init; }
+    public CalibrationCoverage? IntrinsicsPositionCoverage { get; init; }
+}
 
 public static class CalibrationTaskStore
 {
+    /// <summary>Write a new self-contained folder. Keep image names intact for pose pairing.</summary>
+    public static void SavePortable(string destination, CalibrationTaskDocument task,
+        CameraCalibrationResource? memoryIntrinsics = null, CancellationToken ct = default)
+    {
+        Validate(task);
+        ct.ThrowIfCancellationRequested();
+        var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
+        if (Path.Exists(target)) throw new IOException("请选择新目录，不能覆盖已有标定任务。");
+        var staging = Path.Combine(Parent(target), ".calibration-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(staging);
+        try
+        {
+            CalibrationReference Copy(CalibrationReference reference, string folder, bool photo = false)
+            {
+                ct.ThrowIfCancellationRequested();
+                var path = reference.Path;
+                var extension = Path.GetExtension(path).ToLowerInvariant();
+                if (!Path.IsPathFullyQualified(path) || Path.GetFileName(path).Contains(':') ||
+                    (photo ? extension is not (".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff") : extension != ".json"))
+                    throw new InvalidDataException($"不支持的标定输入文件：{path}");
+                if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+                    throw new InvalidDataException($"标定输入不能是符号链接：{path}");
+                var output = Path.Combine(Directory.CreateDirectory(Path.Combine(staging, folder)).FullName, Path.GetFileName(path));
+                using (var input = File.OpenRead(path))
+                using (var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    if (input.Length is < 1 or > 128 * 1024 * 1024)
+                        throw new InvalidDataException($"标定文件为空或超过 128 MiB：{path}");
+                    var buffer = new byte[128 * 1024];
+                    int read;
+                    while ((read = input.Read(buffer)) != 0)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        file.Write(buffer, 0, read);
+                    }
+                }
+                var copied = reference with { Path = output };
+                if (copied.Check(ct) != CalibrationReferenceState.Matched)
+                    throw new InvalidDataException($"文件已变化，请重新核对标定输入：{path}");
+                return copied;
+            }
+
+            var camera = task.Intrinsics is { } original ? Copy(original, "camera") : null;
+            if (camera is null && memoryIntrinsics is not null)
+            {
+                var path = Path.Combine(staging, "intrinsics.json");
+                CameraCalibrationStore.Save(path, memoryIntrinsics, ct);
+                camera = CalibrationReference.Read(path, ct);
+            }
+            if (camera is null ? !string.IsNullOrEmpty(task.IntrinsicsFingerprint) :
+                CameraCalibrationStore.Load(camera.Path, ct, camera.Sha256).GeometryId != task.IntrinsicsFingerprint)
+                throw new InvalidDataException("内参缺失或与任务不匹配，请重新选择内参。");
+            var poses = task.Poses is { } poseFile ? Copy(poseFile, "poses") : null;
+            if (poses is not null && (task.PoseFileConvention ?? task.Convention) is { } convention)
+                _ = RobotPoseFile.Load(poses.Path, convention, ct);
+            var portable = task with
+            {
+                Intrinsics = camera, Poses = poses,
+                Samples = task.Samples.Select((s, i) => s with { Image = Copy(s.Image, $"photos/{i + 1:D3}", true) }).ToArray()
+            };
+            var taskFile = Path.Combine(staging, "task.json");
+            Save(taskFile, portable, ct);
+            _ = Load(taskFile, ct);
+            ct.ThrowIfCancellationRequested();
+            Directory.Move(staging, target);
+        }
+        finally
+        {
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+        }
+    }
+
     public static void Save(string path, CalibrationTaskDocument task, CancellationToken ct = default)
     {
         Validate(task);

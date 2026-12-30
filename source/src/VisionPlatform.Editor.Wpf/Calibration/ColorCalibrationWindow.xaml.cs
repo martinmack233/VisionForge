@@ -10,6 +10,7 @@ using VisionPlatform.Algorithms.ColorCalibration;
 using VisionPlatform.Contracts.Geometry;
 using VisionPlatform.Contracts.Images;
 using VisionPlatform.Editor.Wpf.Imaging;
+using VisionPlatform.Editor.Wpf.Localization;
 using VisionPlatform.Imaging;
 
 namespace VisionPlatform.Editor.Wpf.Calibration;
@@ -29,6 +30,10 @@ public partial class ColorCalibrationWindow : Window
     private bool _applyingPlacement;
     private int? _adjustPatch;
 
+    private string _statusKey = "CalLocSelectChart";
+    private object[] _statusArgs = [];
+    private string? _failure;
+
     public ColorCalibrationWindow()
     {
         InitializeComponent();
@@ -39,16 +44,52 @@ public partial class ColorCalibrationWindow : Window
         Neutral.Unchecked += (_, _) => InvalidateFit();
         EstimateConfirmation.Unchecked += (_, _) => InvalidateFit();
         Closing += CloseSafely;
-        Closed += (_, _) => _image?.Dispose();
+        PropertyChangedEventManager.AddHandler(UiText.Current, LanguageChanged, nameof(UiText.Language));
+        Closed += (_, _) =>
+        {
+            PropertyChangedEventManager.RemoveHandler(UiText.Current, LanguageChanged, nameof(UiText.Language));
+            _image?.Dispose();
+        };
+    }
+
+    private void LanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            if (!Dispatcher.HasShutdownStarted) _ = Dispatcher.InvokeAsync(() => LanguageChanged(sender, e));
+            return;
+        }
+        UpdateLabels();
+    }
+
+    private void UpdateLabels()
+    {
+        if (_reference is { } reference)
+            ReferenceText.Text = string.Format(UiText.Current["CalLocReferenceInfo"], reference.Source, reference.Redistribution);
+        Status.Text = _failure is null ? string.Format(UiText.Current[_statusKey], _statusArgs) : UiText.Message(_failure);
+    }
+
+    private void ShowStatus(string key, params object[] args)
+    {
+        _failure = null;
+        _statusKey = key;
+        _statusArgs = args;
+        UpdateLabels();
+    }
+
+    private void ShowFailure(Exception error)
+    {
+        _failure = error.GetBaseException().Message;
+        UpdateLabels();
     }
 
     private async void OpenImage_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "RGB 8-bit images|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff", CheckFileExists = true };
+        var dialog = new OpenFileDialog { Filter = UiText.Current["CalLocChartFilter"] + "|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff", CheckFileExists = true };
         if (dialog.ShowDialog(this) == true) await OpenImageAsync(dialog.FileName);
     }
 
-    public Task OpenImageAsync(string path) => RunAsync("正在读取原图及生成预览…", async ct =>
+    public Task OpenImageAsync(string path) => RunAsync("CalLocReadChart", async ct =>
     {
         _image?.Dispose();
         _image = null;
@@ -64,28 +105,27 @@ public partial class ColorCalibrationWindow : Window
         ct.ThrowIfCancellationRequested();
         _image = loaded.Share();
         Before.Source = preview.Bitmap;
-        Status.Text = $"{loaded.Width}×{loaded.Height}。可手动选取四角，或生成自动采样候选。";
+        ShowStatus("CalLocChartReady", loaded.Width, loaded.Height);
     });
 
     private async void OpenReference_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "24 patch reference|*.json", CheckFileExists = true };
+        var dialog = new OpenFileDialog { Filter = UiText.Current["CalLocReferenceFilter"] + "|*.json", CheckFileExists = true };
         if (dialog.ShowDialog(this) == true) await OpenReferenceAsync(dialog.FileName);
     }
 
-    public Task OpenReferenceAsync(string path) => RunAsync("正在读取参考表…", async ct =>
+    public Task OpenReferenceAsync(string path) => RunAsync("CalLocReadReference", async ct =>
     {
         var reference = await ColorCalibrationFiles.LoadReferenceAsync(path, ct);
         ct.ThrowIfCancellationRequested();
         _reference = reference;
         InvalidateFit();
-        ReferenceText.Text = $"参考来源：{reference.Source} · 再分发：{reference.Redistribution}";
-        Status.Text = "24 色参考表已读取。";
+        ShowStatus("CalLocReferenceReady");
     });
 
     private async void Detect_Click(object sender, RoutedEventArgs e) => await DetectAsync();
 
-    public Task DetectAsync() => RunAsync("正在计算亮度投影候选…", async ct =>
+    public Task DetectAsync() => RunAsync("CalLocProjecting", async ct =>
     {
         var image = RequireImage();
         var candidate = await Task.Run(() => ColorChartSampling.DetectCandidate(image, ct));
@@ -94,9 +134,7 @@ public partial class ColorCalibrationWindow : Window
         _corners.Clear();
         _acceptCorners = false;
         SetPlacement(candidate, updateSampleSize: true);
-        Status.Text = candidate.Kind == ChartPlacementKind.EstimatedGrid
-            ? "未找到可靠投影候选，当前为固定网格估算。核对并确认采样范围，或改用手动四角。"
-            : "已显示原工具投影法的候选。请核对编号及范围，必要时手动定位。";
+        ShowStatus(candidate.Kind == ChartPlacementKind.EstimatedGrid ? "CalLocEstimate" : "CalLocDetected");
     });
 
     private void Manual_Click(object sender, RoutedEventArgs e)
@@ -106,7 +144,7 @@ public partial class ColorCalibrationWindow : Window
         _corners.Clear();
         _acceptCorners = true;
         SetPlacement(null);
-        Status.Text = "请依次点击左上、右上、右下、左下。";
+        ShowStatus("CalLocClickCorners");
     }
 
     private void Undo_Click(object sender, RoutedEventArgs e)
@@ -115,15 +153,15 @@ public partial class ColorCalibrationWindow : Window
         _corners.Clear(); _corners.AddRange(previous.Corners);
         _acceptCorners = _corners.Count is > 0 and < 4 || previous.Placement is null;
         SetPlacement(previous.Placement, updateSampleSize: true);
-        Status.Text = "已撤销上一次布置。";
+        ShowStatus("CalLocUndoPlacement");
     }
 
     private void Adjust_Click(object sender, RoutedEventArgs e)
     {
         if (_task is not null || _placement is null || PatchTable.SelectedItem is not PatchRow selected)
-        { Status.Text = "请先读取采样，并在表格中选择要调整的编号。"; return; }
+        { ShowStatus("CalLocSelectPatch"); return; }
         _adjustPatch = selected.Number - 1;
-        Status.Text = $"在左侧原图中点击第 {selected.Number:D2} 个新采样中心。";
+        ShowStatus("CalLocClickCenter", selected.Number);
     }
 
     private void SourceViewport_Click(object sender, MouseButtonEventArgs e)
@@ -142,7 +180,7 @@ public partial class ColorCalibrationWindow : Window
                 var centers = placement.Centers.ToArray();
                 centers[patch] = pixel;
                 SetPlacement(placement with { Centers = Array.AsReadOnly(centers) });
-                Status.Text = $"采样框 {patch + 1:D2} 已移动。请重新读取采样。";
+                ShowStatus("CalLocMoved", patch + 1);
             }
             else
             {
@@ -152,18 +190,18 @@ public partial class ColorCalibrationWindow : Window
                 {
                     SetPlacement(ColorChartSampling.FromCorners(_corners, _image.Width, _image.Height, ReadSampleSize()));
                     _acceptCorners = false;
-                    Status.Text = "24 个采样框已布置。检查原图、调整采样框后读取采样。";
+                    ShowStatus("CalLocPlaced");
                 }
-                else { DrawPlacement(); Status.Text = $"已选 {_corners.Count}/4 个角点。"; }
+                else { DrawPlacement(); ShowStatus("CalLocCorners", _corners.Count); }
             }
         }
-        catch (Exception ex) { DrawPlacement(); Status.Text = ex.Message; }
+        catch (Exception ex) { DrawPlacement(); ShowFailure(ex); }
     }
 
     private async void Sample_Click(object sender, RoutedEventArgs e) => await ReviewAsync(false);
     private async void Solve_Click(object sender, RoutedEventArgs e) => await ReviewAsync(true);
 
-    public Task ReviewAsync(bool fit) => RunAsync("正在读取原图采样框…", async ct =>
+    public Task ReviewAsync(bool fit) => RunAsync("CalLocReadingPatches", async ct =>
     {
         var image = RequireImage();
         var placement = _placement ?? throw new InvalidOperationException("请先布置色块采样框。");
@@ -180,9 +218,9 @@ public partial class ColorCalibrationWindow : Window
         ct.ThrowIfCancellationRequested();
         PatchTable.ItemsSource = samples.Select(sample => PatchRow.FromSample(sample, reference)).ToArray();
         var valid = samples.Count(sample => sample.IsValid);
-        Status.Text = $"有效采样 {valid}/24。";
+        ShowStatus("CalLocValidCount", valid);
         if (!fit) return;
-        Status.Text = $"有效采样 {valid}/24，正在拟合 ΔE94 与生成校正图…";
+        ShowStatus("CalLocFitting", valid);
         var result = await Task.Run(() => ColorChartSampling.Fit(samples, reference!, preserve, ct));
         using var corrected = await Task.Run(() => ColorCorrectionProcessor.Apply(image, result.Calibration, ct: ct));
         var preview = await _preview.CreateAsync(corrected, 1500, 9 * 1024 * 1024, ct);
@@ -190,7 +228,7 @@ public partial class ColorCalibrationWindow : Window
         _fit = result;
         After.Source = preview.Bitmap;
         PatchTable.ItemsSource = result.Patches.Select(PatchRow.FromFit).ToArray();
-        Status.Text = $"有效采样 {valid}/24 · 拟合样本平均 ΔE94 {result.MeanDeltaE94Before:F3} → {result.MeanDeltaE94After:F3}。";
+        ShowStatus("CalLocComparison", valid, result.MeanDeltaE94Before, result.MeanDeltaE94After);
     });
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -198,17 +236,17 @@ public partial class ColorCalibrationWindow : Window
         if (_fit is not { } fit) return;
         var dialog = new SaveFileDialog { FileName = "calibration.ccm.json", Filter = "VisionForge CCM|*.ccm.json|JSON|*.json" };
         if (dialog.ShowDialog(this) == true)
-            await RunAsync("正在保存颜色校准资源…", async ct =>
+            await RunAsync("CalLocSaving", async ct =>
             {
                 await ColorCalibrationFiles.SaveAsync(fit.Calibration, dialog.FileName, ct);
-                Status.Text = "已保存。可在流程中使用“加载颜色校准”与“颜色校正”。";
+                ShowStatus("CalLocSaved");
             });
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
         _task?.Cancel();
-        if (_task is not null) Status.Text = "取消中，正在等待当前操作安全退出…";
+        if (_task is not null) ShowStatus("CalLocCancelling");
     }
 
     private async Task RunAsync(string status, Func<CancellationToken, Task> action)
@@ -218,10 +256,10 @@ public partial class ColorCalibrationWindow : Window
         _task = task;
         Tools.IsEnabled = false;
         Progress.IsIndeterminate = CancelButton.IsEnabled = true;
-        Status.Text = status;
+        ShowStatus(status);
         try { await action(task.Token); }
-        catch (OperationCanceledException) { Status.Text = "已取消。"; }
-        catch (Exception ex) { Status.Text = ex.GetBaseException().Message; }
+        catch (OperationCanceledException) { ShowStatus("CalLocCancelled"); }
+        catch (Exception ex) { ShowFailure(ex); }
         finally
         {
             _task = null;
@@ -238,7 +276,7 @@ public partial class ColorCalibrationWindow : Window
         _closing = true;
         _task.Cancel();
         e.Cancel = true;
-        Status.Text = "正在等待当前颜色校准任务退出…";
+        ShowStatus("CalLocClosing");
     }
 
     private ImageFrame RequireImage() => _image ?? throw new InvalidOperationException("请先打开色卡原图。");

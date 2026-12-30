@@ -15,9 +15,19 @@ public sealed record BlobResult(int Label, int Area, double CenterX, double Cent
 public sealed record BlobResults(IReadOnlyList<BlobResult> Items, string CoordinateSpaceId = "image")
 {
     public int Count => Items.Count;
+    /// <summary>Pixel centers included in the detector's mask before threshold and area filtering.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int? SamplePixelCount { get; init; }
     public int RasterWidth { get; init; }
     public int RasterHeight { get; init; }
     public double RasterOriginX { get; init; }
     public double RasterOriginY { get; init; }
 }
-public sealed record InspectionDecision(bool IsOk, string Reason);
+public sealed record InspectionDecision(bool IsOk, string Reason)
+{
+    // Keep the original constructor and wire representation for existing two-state decisions.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsIndeterminate { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Verdict => IsIndeterminate ? "UNKNOWN" : IsOk ? "OK" : "NG";
+}

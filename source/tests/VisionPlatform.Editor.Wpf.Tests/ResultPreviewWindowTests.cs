@@ -14,6 +14,7 @@ using VisionPlatform.Editor.Core.Session;
 using VisionPlatform.Editor.Core.Workspace;
 using VisionPlatform.Editor.Wpf.Graph;
 using VisionPlatform.Editor.Wpf.Imaging;
+using VisionPlatform.Editor.Wpf.Localization;
 using VisionPlatform.Runtime.Projects;
 using Xunit;
 
@@ -57,7 +58,7 @@ public sealed class ResultPreviewWindowTests
             var location = canvas.GetType().GetProperty("ViewportLocation")?.GetValue(canvas);
             await Select("input");
             Assert.NotEqual(PixelFormat.Mono8, session.DisplayImage!.PixelFormat);
-            Assert.EndsWith("/ Image", title.Text);
+            Assert.EndsWith("/ " + UiText.Term("Image"), title.Text);
             Capture(window, "01-original.png");
 
             var selectedContainer = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem));
@@ -70,7 +71,7 @@ public sealed class ResultPreviewWindowTests
             Capture(window, "02-grayscale-keyboard.png");
 
             await Select("binary");
-            Assert.EndsWith("/ ProcessedImage", title.Text);
+            Assert.EndsWith("/ " + UiText.Term("ProcessedImage"), title.Text);
             Assert.True(session.DisplayImage is not null);
             Capture(window, "03-binary.png");
 
@@ -111,7 +112,7 @@ public sealed class ResultPreviewWindowTests
             Assert.True(graph.InspectOutput("gray", "ConvertedImage"));
             await WaitForUi(window);
             Assert.Equal("gray", ((EditorNode)list.SelectedItem).NodeId);
-            Assert.EndsWith("/ ConvertedImage", title.Text);
+            Assert.EndsWith("/ " + UiText.Term("ConvertedImage"), title.Text);
 
             await Select("binary2");
             await session.RunAsync(EditorRunMode.ToSelected);

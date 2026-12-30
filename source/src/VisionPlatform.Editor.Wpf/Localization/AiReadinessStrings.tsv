@@ -1,0 +1,26 @@
+AiDeployErrors	{0} 漏检 {1} 张 / {2} 个目标，误报 {3} 张 / {4} 个目标。	{0} missed {1} images / {2} objects, false alarms on {3} images / {4} objects.
+AiDeployReviewMiss	先到结果分析复核漏检框和标注。	Review missed objects and annotations in Results first.
+AiDeployRecheckThreshold	当前置信度不同，请重新评估。	Confidence changed. Evaluate again.
+AiDeployEmpty	有 {0} 个类别无训练框，请补标或排除。	{0} classes lack training boxes. Add labels or exclude them.
+AiDeployVerifySplits	证据不足。按批次分开正常图和缺陷图，补做验证和独立测试。	Insufficient evidence. Include normal and defective images, keep batches separate and run validation and independent testing.
+AiDeployVerifyProcess	历史评估只作参考。请按现场配置和验收标准独立复测。	Historical results only. Retest independently with the production settings and acceptance criteria.
+AiDeployPractice	仅建议离线试跑，尚未通过生产验收。历史评估提示风险。	Offline trials only. Production acceptance is unverified. Check the following risks.
+AiDeployWrite	了解风险，写入节点	Acknowledge risks and update node
+AiBatchScanning	正在逐个读取图像尺寸，已检查 {0} 个文件。	Checking image dimensions. {0} files scanned.
+AiBatchCount	已读 {0} 张原图，其中 {1} 张超过 25 MP。	Dimensions read for {0} images. {1} exceed 25 MP.
+AiBatchSkipped	有 {0} 项未能预检，例如 {1}。请检查路径、访问权限和格式。	Unable to inspect {0} items, including {1}. Check paths, permissions and formats.
+AiBatchEmpty	未读到图像尺寸，无法估算切片。	No image dimensions available for tile estimates.
+AiBatchNeedTiles	有 {0} 张大图（如 {1}），请先开启上方的切片推理。	Enable tiled inference above for {0} large images, including {1}.
+AiBatchTooLarge	{0} 超出工作区 400 MP 上限，开启切片也无法处理，请先裁切。	{0} exceeds the 400 MP workspace limit even with tiling. Crop it first.
+AiTileSettings	切片参数与数据准备页共用。依次为宽、高、重叠比例。	Shared with data preparation. Set tile width, height and overlap.
+AiSweepCompare	仅供试跑。先复核误报，再以独立测试集比较新旧配置。	Trial only. Review false positives and compare both settings on an independent test set.
+AiSweepOneSided	缺少正常图或缺陷图，无法同时衡量误报和漏检。补齐验证集后再推荐阈值。	Normal or defective images are missing. Add both to validation to measure false alarms and misses before recommending a threshold.
+AiSweepMiss	最优点仍有漏检或目标框未匹配。请复核标注、切片和输入尺寸，暂不推荐阈值。	The best point still misses images or objects. Check annotations, tiles and input size. No threshold suggested.
+AiSweepUnverified	缺少目标框匹配证据，请在当前版本重新评估验证集。	Object matching is unverified. Re-evaluate validation data with this version.
+AiSweepStale	搜索范围或目标已变动，请重新推理后再写入。	The search settings changed. Recompute before applying a threshold.
+AiStudySameRun	请为 A 和 B 选择不同的评估记录。	Select different evaluation records for A and B.
+AiNormalNeedsEmpty	只有无标注的图片可以标为正常。请先核实图中的标注。	Only images without boxes can be marked normal. Check the annotations first.
+AiLocEmptyReview	{0} · 已保存空标注，暂列为未检查。若确认无缺陷，请点击“标记已检查 / 正常”。	{0} · Empty annotations saved as unreviewed. If there are no defects, click Mark reviewed / normal.
+AiLocNormalConfirmed	{0} · 已确认正常样本。	{0} · Confirmed normal sample.
+AiStudyGuide	换模型前，先保留原节点和旧评估。A 为当前节点，B 为上方所选 ONNX。使用同一独立测试集和参数。若参数也有变化，勾选配置对比。检查新增漏检和误报，再决定是否替换。	Keep the original node and its evaluation. A is the current node and B is the ONNX model selected above. Use the same independent test data and settings. Select profile comparison if settings changed. Review new misses and false alarms before replacing the model.
+AiStudyPair	优先配对同一路径测试集中的不同模型。上方 A 为旧记录，下方 B 为新记录。方括号内为模型指纹前 8 位。对比时还会核对标注和图片。	Prefers distinct models evaluated on the same test dataset path. A is the earlier run, B the newer run. Brackets show the first eight hash digits. Images and labels are checked on comparison.

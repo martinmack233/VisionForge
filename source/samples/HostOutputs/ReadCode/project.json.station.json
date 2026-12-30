@@ -1,0 +1,32 @@
+{
+  "ProjectId": "184b3a89-2365-4aa6-b069-2b8687382216",
+  "Options": {
+    "InputId": "camera",
+    "DecisionId": null,
+    "IncludeGraphics": false,
+    "Outputs": [
+      {
+        "NodeId": "decode",
+        "Port": "Text",
+        "Name": "serialNumber",
+        "Type": "Text",
+        "Unit": null
+      },
+      {
+        "NodeId": "decode",
+        "Port": "Success",
+        "Name": "readOk",
+        "Type": "Boolean",
+        "Unit": null
+      },
+      {
+        "NodeId": "decode",
+        "Port": "Count",
+        "Name": "codeCount",
+        "Type": "Integer",
+        "Unit": null
+      }
+    ]
+  },
+  "Published": null
+}

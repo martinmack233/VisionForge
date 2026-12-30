@@ -84,6 +84,19 @@ public sealed class HandEyeCalibrationTests
             var expected = truth.Map(.05, -.03, .7);
             var actual = restored.CameraToBaseMetres(.05, -.03, .7);
             Assert.InRange(Math.Abs(actual.X - expected.X) + Math.Abs(actual.Y - expected.Y) + Math.Abs(actual.Z - expected.Z), 0, .004);
+            Assert.Null(restored.IntrinsicsMaximumViewNormalAngle);
+            var limited = new CameraCalibrationResource(1, intrinsics.Model, intrinsics.Width, intrinsics.Height,
+                intrinsics.Fx, intrinsics.Fy, intrinsics.Cx, intrinsics.Cy, intrinsics.Distortion, intrinsics.Conditions)
+                { MaximumViewNormalAngle = .618 };
+            EyeToHandCalibration.Save(path, result, limited, convention, views[0].Observation.Board, "Synthetic fixture", []);
+            var reviewed = EyeToHandCalibration.Load(path);
+            Assert.Equal(.618, reviewed.IntrinsicsMaximumViewNormalAngle);
+            Assert.Equal(actual, reviewed.CameraToBaseMetres(.05, -.03, .7));
+            var loader = new LoadEyeToHandCalibrationNode();
+            var strict = new NodeSpecification("load", "LoadEyeToHandCalibration", "load",
+                JsonDefaults.Element(new EyeToHandResourceOptions { Path = path, RequirePoseCoverage = true }));
+            Assert.Throws<InvalidDataException>(() => loader.ExecuteAsync(
+                new(strict, new Dictionary<string, object>(), temporary.FullName), default));
         }
         finally { temporary.Delete(recursive: true); }
     }

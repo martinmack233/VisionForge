@@ -27,7 +27,14 @@ public sealed class CollectionFlowTests
         using var filter = await Single("CollectionFilter", new CollectionFilterOptions { Field = "Confidence", Number = .7 }, "Collection", sorted);
         Assert.Equal(sorted.Items.Select(i => i.Origin.Key), filter.Nodes["test"].Output<VisionCollection>("Collection").Items.Select(i => i.Origin.Key));
         using var selected = await Single("CollectionSelect", new { Index = 0 }, "Collection", sorted); Assert.Same(sorted.Items[0], selected.Nodes["test"].Output<VisionItem>("Item"));
-        using var bad = await Single("CollectionSelect", new { Index = 3 }, "Collection", sorted); Assert.False(bad.Success); Assert.Contains("Zero-based", bad.ErrorMessage);
+        using var bad = await Single("CollectionSelect", new { Index = 3 }, "Collection", sorted);
+        Assert.False(bad.Success);
+        Assert.Contains("索引 3", bad.ErrorMessage);
+        Assert.Contains("0 至 2", bad.ErrorMessage);
+        using var empty = await Single("CollectionSelect", new { Index = 0 }, "Collection",
+            new VisionCollection(VisionItemKind.Detection, Array.Empty<VisionItem>()));
+        Assert.False(empty.Success);
+        Assert.Contains("未检出目标", empty.ErrorMessage);
         using var slice = await Single("CollectionSlice", new { Mode = "Range", Start = 1, Count = 2 }, "Collection", sorted); Assert.Equal(2, slice.Nodes["test"].Output<VisionCollection>("Collection").Count);
         using var unsupported = await Single("CollectionFilter", new { Field = "FakeMetric" }, "Collection", sorted); Assert.False(unsupported.Success);
     }

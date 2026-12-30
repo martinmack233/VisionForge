@@ -41,10 +41,10 @@
       <TextBlock Text="{loc:Ui CameraSessionID}"/><TextBox Text="{Binding CameraId,UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" Padding="6" AutomationProperties.AutomationId="CameraId"/>
       <StackPanel Visibility="{Binding VirtualOptionsVisibility}">
       <TextBlock Text="{loc:Ui ImageFolderNonRecursiveSorted}"/><DockPanel Margin="0,4,0,10"><Button DockPanel.Dock="Right" Content="{loc:Ui Browse2}" Click="BrowseFolder_Click" AutomationProperties.AutomationId="BrowseCameraFolder"/><TextBox Text="{Binding FolderPath,UpdateSourceTrigger=PropertyChanged}" Padding="6" AutomationProperties.AutomationId="CameraFolder"/></DockPanel>
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
        <StackPanel><TextBlock Text="{loc:Ui FrameRateLimitHz}"/><TextBox Text="{Binding FrameRateText,UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" Padding="6" AutomationProperties.AutomationId="CameraFrameRate"/></StackPanel>
        <StackPanel Grid.Column="2"><TextBlock Text="{loc:Ui FilePixelFormat}"/><ComboBox ItemsSource="{Binding PixelFormats}" SelectedItem="{Binding PixelFormatChoice}" Margin="0,4,0,10" Padding="4" AutomationProperties.AutomationId="CameraPixelFormat">
-        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:UiValue .}"/></DataTemplate></ComboBox.ItemTemplate>
+        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:UiValue .,Term=True}" ToolTip="{Binding}"/></DataTemplate></ComboBox.ItemTemplate>
        </ComboBox></StackPanel>
       </Grid>
       <CheckBox Content="{loc:Ui LoopPlayback}" IsChecked="{Binding Loop}" Margin="0,0,0,8" AutomationProperties.AutomationId="CameraLoop"/>
@@ -65,7 +65,9 @@
         <Grid IsEnabled="{Binding CanWrite}" Visibility="{Binding ValueEditorVisibility}">
          <TextBox Text="{Binding ValueText,UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding TextVisibility}" Padding="5"/>
          <CheckBox IsChecked="{Binding BooleanValue}" Visibility="{Binding BooleanVisibility}" VerticalAlignment="Center"/>
-         <ComboBox ItemsSource="{Binding AllowedValues}" SelectedItem="{Binding ValueText,Mode=TwoWay}" Visibility="{Binding EnumerationVisibility}" Padding="4"/>
+         <ComboBox ItemsSource="{Binding AllowedValues}" SelectedItem="{Binding ValueText,Mode=TwoWay}" Visibility="{Binding EnumerationVisibility}" Padding="4">
+          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:UiValue .,Term=True}" ToolTip="{Binding}"/></DataTemplate></ComboBox.ItemTemplate>
+         </ComboBox>
         </Grid>
        </DockPanel>
        <TextBlock Text="{Binding RangeDescription}" FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource StudioMutedForeground}"/>

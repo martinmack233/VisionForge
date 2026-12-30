@@ -12,7 +12,7 @@ namespace VisionPlatform.Editor.Wpf.Localization;
 internal static class NodeLabels
 {
     internal static string Chinese(string name, string typeId, string? defaultName) =>
-        name == typeId ? defaultName ?? name : name;
+        name == typeId || name == defaultName ? UiText.Term(defaultName ?? name, false) : name;
 
     internal static string English(string name, string typeId, string? defaultName)
     {

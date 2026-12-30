@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using VisionPlatform.Contracts.Images;
+using VisionPlatform.Contracts.Matching;
 using VisionPlatform.Contracts.Nodes;
 
 namespace VisionPlatform.Runtime.Execution;
@@ -28,13 +30,22 @@ public sealed class RunResult : IDisposable
     public NodeExecutionStatus Status { get; internal set; } = NodeExecutionStatus.Pending;
     public bool Success => Status == NodeExecutionStatus.Success;
     public string? ErrorMessage { get; internal set; }
-    internal long RetainedImageBytes => _ownedResources.Select(r => r switch
-        {
-            VisionPlatform.Contracts.Images.ImageFrame image => image.BufferHandle,
-            VisionPlatform.Contracts.Images.ColorPlaneFrame color => color.BufferHandle,
-            VisionPlatform.Contracts.Images.FloatPlaneFrame numeric => numeric.BufferHandle,
-            _ => null
-        }).Where(h => h is not null).Distinct().Sum(h => h!.Length) + _nodes.Values.SelectMany(n=>n.Outputs.Values).OfType<VisionPlatform.Contracts.Numerics.NumericMatrix>().Distinct().Sum(m=>(long)m.Rows*m.Columns*8);
+    /// <summary>Native allocations kept alive by this run and its retained subflow traces.</summary>
+    public IEnumerable<FrameHandle> ImageBufferHandles => _ownedResources.Select(GetFrameHandle).OfType<FrameHandle>()
+        .Concat(_ownedResources.OfType<IterationTraceStore>().SelectMany(trace => trace.ImageBufferHandles)).Distinct();
+
+    internal long RetainedImageBytes => ImageBufferHandles.Sum(handle => handle.Length)
+        + _nodes.Values.SelectMany(n => n.Outputs.Values).OfType<VisionPlatform.Contracts.Numerics.NumericMatrix>()
+            .Distinct().Sum(m => (long)m.Rows * m.Columns * 8);
+
+    internal static FrameHandle? GetFrameHandle(object value) => value switch
+    {
+        ImageFrame image => image.BufferHandle,
+        ColorPlaneFrame color => color.BufferHandle,
+        FloatPlaneFrame numeric => numeric.BufferHandle,
+        TemplateModel template => template.Image.BufferHandle,
+        _ => null
+    };
 
     public RunResult() => Nodes = new ReadOnlyDictionary<string, NodeExecutionResult>(_nodes);
     internal void Add(NodeExecutionResult node) => _nodes.Add(node.NodeId, node);

@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using VisionPlatform.Contracts.Acquisition;
+using VisionPlatform.Contracts.Deployment;
 
 namespace VisionPlatform.Acquisition.Boq;
 
@@ -11,7 +12,7 @@ public sealed class BoqWorkerSdkFactory(string sdkPath, string? workerPath = nul
 {
     public const int CommandTimeoutMilliseconds = 8000;
     private readonly string _sdkPath = Path.GetFullPath(sdkPath);
-    private readonly string _workerPath = Path.GetFullPath(workerPath ?? Path.Combine(AppContext.BaseDirectory, "CameraAdapters", "Boq", "VisionPlatform.BoqWorker.exe"));
+    private readonly string _workerPath = Path.GetFullPath(MachineConfiguration.ResolveBoqWorker(workerPath));
     public IReadOnlyList<BoqSdkIdentity> Enumerate()
     {
         using var worker = Open();
@@ -104,6 +105,8 @@ public sealed class BoqWorkerSdkFactory(string sdkPath, string? workerPath = nul
             try
             {
                 var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                // Vendor native dependencies remain next to the SDK, isolated from the editor.
+                start.Environment["PATH"] = Path.GetDirectoryName(sdk) + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
                 foreach (var argument in new[] { "--control", key + ".control", "--frames", key + ".frames", "--sdk", sdk }) start.ArgumentList.Add(argument);
                 process = Process.Start(start) ?? throw new IOException("无法启动博峤工作进程。");
                 // Drain vendor console output; it must never mix with the framed control/image protocols.

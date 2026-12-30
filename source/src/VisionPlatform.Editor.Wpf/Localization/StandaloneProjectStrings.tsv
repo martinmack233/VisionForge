@@ -1,0 +1,20 @@
+StandaloneProjectParameters	算子“{0}”的参数不完整，请先检查并保存工程。	Check the settings for “{0}” and save the project before exporting.
+StandaloneProjectCamera	此流程使用现场相机。请在客户电脑准备对应适配器、驱动和厂商 SDK，核对工程中的设备标识后再运行。	This flow uses a physical camera. Prepare the matching adapter, driver and vendor SDK on the customer PC. Verify the configured device ID before running.
+StandaloneProjectNetwork	此流程可能连接网络设备、收发数据或写入寄存器。请先核对工程中的地址、端口和写入设置。	This flow can connect to network devices, exchange data or write registers. Check addresses, ports and write settings before running.
+StandaloneProjectSerial	此流程使用串口。请确认驱动、端口号、通信参数及读写权限，避免误操作设备。	This flow uses a serial port. Verify drivers, port number, communication settings and read/write permissions before running.
+StandaloneProjectRobot	此流程依赖 ROS 2 网关。请在目标机配置兼容的本地网关并核对机器人连接。	This flow requires a ROS 2 gateway. Configure a compatible local gateway and verify the robot connection.
+StandaloneProjectExists	请选择尚不存在的新工程目录，原目录不会被覆盖。	Choose a new project folder. Existing folders cannot be overwritten.
+StandaloneProjectSize	工程文件超过 4 MB，请检查保存的工程。	The project exceeds 4 MB. Review the saved project.
+StandaloneProjectEmpty	工程中没有已启用的算子。请先完成检测流程。	The project has no enabled operators. Prepare the inspection flow first.
+StandaloneProjectRights	工程含模型或指定的文字识别字库。请确认有权向客户分发这些文件后再导出。	The project includes a model or custom OCR language files. Confirm that you have permission to distribute them to the customer.
+StandaloneProjectSinglePackage	共 {0} 张虚拟相机图片，超过独立程序的单包上限。请用专用图片目录另存工程，核验后再导出。	The {0} virtual camera images exceed the standalone package limit. Save a project copy with a dedicated image folder and verify it before exporting.
+StandaloneProjectExternal	仍有未包含的外部资源。请补齐资源并核对分发授权后再试。	External resources are still missing. Check the files and redistribution permissions.
+StandaloneProjectPython	算子“{0}”使用外部 Python 推理。请在工程副本中改用内置 ONNX CPU，选择兼容的单文件检测模型，核验结果并保存。	“{0}” uses external Python inference. In a project copy, select built-in ONNX CPU and a compatible single-file detection model. Verify the results and save.
+StandaloneProjectTiling	算子“{0}”启用了切片或批量推理。内置 ONNX 仅支持单张检测，请关闭切片、将批量设为 1 并重新验证。	“{0}” uses tiling or batch inference. Built-in ONNX supports one image at a time. Disable tiling, set batch size to 1 and verify the results again.
+StandaloneProjectModel	“{0}”需要有效的单文件 ONNX 目标检测模型，大小不能超过 256 MiB。	“{0}” requires a valid, single-file ONNX detection model up to 256 MiB.
+StandaloneProjectLanguage	算子“{0}”的 {1}.traineddata 字库缺失或无法携带。请检查是否为 4 字节至 64 MB 的本地文件，并核对语言和字库目录。	“{0}” needs a local {1}.traineddata file between 4 bytes and 64 MB. Check the OCR language and folder.
+StandaloneProjectFolderCamera	算子“{0}”含本地图片目录。请使用“虚拟相机”算子携带整组图片，或清空实体相机中的本机路径。	“{0}” includes a local image folder. Use a Virtual camera node to bundle the images or clear the local folder on the physical camera.
+StandaloneProjectDynamic	算子“{0}”从上游动态获取文件路径，无法确定客户机所需的全部图片。请在工程副本中选择固定图片、虚拟相机或连接图像输入。	“{0}” receives a dynamic file path. The required images cannot be determined in advance. In a project copy, use a fixed image, a virtual camera or a connected image input.
+StandaloneProjectMissing	“{0}”缺少可用的输入资源。请选择有效文件或连接相应输入后再导出。	“{0}” needs a valid file or a connected input. Configure it before exporting.
+StandaloneProjectOutput	算子“{0}”指定了输出目录。请在工程副本中清空该目录并保存，客户运行时将写入 Project/outputs。	“{0}” specifies an output folder. Clear it in a project copy and save. The customer application will write to Project/outputs.
+StandaloneProjectPrivate	“{0}”含本机路径或敏感配置。请先移除或替换相关内容，核验工程后重新导出。	“{0}” contains a machine-specific path or sensitive setting. Remove or replace that content and verify the project before exporting again.

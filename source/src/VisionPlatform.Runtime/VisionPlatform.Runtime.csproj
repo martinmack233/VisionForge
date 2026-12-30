@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\VisionPlatform.Contracts\VisionPlatform.Contracts.csproj" />
+    <ProjectReference Include="../VisionForge.SDK/VisionForge.SDK.csproj" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
   </ItemGroup>
 </Project>

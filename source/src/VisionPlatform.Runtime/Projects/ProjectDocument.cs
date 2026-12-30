@@ -43,6 +43,9 @@ public sealed class ProjectStore(NodeRegistry registry, IReadOnlyDictionary<stri
     };
 
     public IReadOnlyList<string> Validate(ProjectDocument project, string resourceRoot)
+        => Validate(project, resourceRoot, false);
+
+    private IReadOnlyList<string> Validate(ProjectDocument project, string resourceRoot, bool repairBindings)
     {
         ArgumentNullException.ThrowIfNull(project);
         var errors = new List<string>();
@@ -63,8 +66,8 @@ public sealed class ProjectStore(NodeRegistry registry, IReadOnlyDictionary<stri
                 errors.Add("AI association requires independent project/workspace identities and an absolute data-home path.");
         }
         var validator = new GraphValidator(registry);
-        errors.AddRange(project.Nodes.Any(n => n is { IsEnabled: false })
-            ? validator.ValidateStructure(project.ToGraph()) : validator.Validate(project.ToGraph()));
+        errors.AddRange(validator.ValidateForStorage(project.ToGraph(),
+            allowIncomplete: project.Nodes.Any(n => n is { IsEnabled: false }), repairBindings: repairBindings));
         foreach (var roi in project.ROI)
         {
             try { roi.Validate(); }
@@ -167,7 +170,13 @@ public sealed class ProjectStore(NodeRegistry registry, IReadOnlyDictionary<stri
         }
     }
 
-    public async Task<ProjectDocument> LoadAsync(string path, CancellationToken cancellationToken = default)
+    public Task<ProjectDocument> LoadAsync(string path, CancellationToken cancellationToken = default)
+        => ReadAsync(path, false, cancellationToken);
+
+    public Task<ProjectDocument> LoadForEditingAsync(string path, CancellationToken cancellationToken = default)
+        => ReadAsync(path, true, cancellationToken);
+
+    private async Task<ProjectDocument> ReadAsync(string path, bool repairBindings, CancellationToken cancellationToken)
     {
         var target = Path.GetFullPath(path);
         await using var stream = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -177,7 +186,7 @@ public sealed class ProjectStore(NodeRegistry registry, IReadOnlyDictionary<stri
         // Schema1 never defined IsEnabled. Do not accept a disguised Schema2 document as legacy.
         if (document.SchemaVersion == 1 && document.Nodes is not null && document.Nodes.Any(n => n is { IsEnabled: false }))
             throw new ProjectValidationException(["Schema1 cannot contain disabled nodes; use SchemaVersion 2."]);
-        var errors = Validate(document, Path.GetDirectoryName(target)!);
+        var errors = Validate(document, Path.GetDirectoryName(target)!, repairBindings);
         if (errors.Count != 0) throw new ProjectValidationException(errors);
         return document with { SchemaVersion = ProjectDocument.CurrentSchemaVersion };
     }

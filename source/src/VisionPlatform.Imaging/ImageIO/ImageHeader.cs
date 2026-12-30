@@ -5,7 +5,9 @@ namespace VisionPlatform.Imaging;
 // Read dimensions before invoking the native decoder. Format acceptance and decoded shape are checked separately.
 internal static class ImageHeader
 {
-    public static (long Width, long Height) Read(Stream file, string path, CancellationToken ct)
+    internal readonly record struct Dimensions(long Width, long Height, bool IsStreamableGrayPng = false);
+
+    public static Dimensions Read(Stream file, string path, CancellationToken ct)
     {
         try
         {
@@ -13,26 +15,31 @@ internal static class ImageHeader
             file.ReadExactly(header[..4]);
             file.Position = 0;
             if (header[..4].SequenceEqual(new byte[] { 137, 80, 78, 71 })) return Png(file);
-            if (header[..2].SequenceEqual("BM"u8)) return Bmp(file);
-            if (header[0] == 255 && header[1] == 216) return Jpeg(file, ct);
-            if (header[..2].SequenceEqual("II"u8) || header[..2].SequenceEqual("MM"u8)) return Tiff(file, ct);
+            if (header[..2].SequenceEqual("BM"u8)) return Other(Bmp(file));
+            if (header[0] == 255 && header[1] == 216) return Other(Jpeg(file, ct));
+            if (header[..2].SequenceEqual("II"u8) || header[..2].SequenceEqual("MM"u8)) return Other(Tiff(file, ct));
             if (Path.GetExtension(path).ToLowerInvariant() is ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff")
                 throw new InvalidDataException("图像文件头损坏或与扩展名不匹配。");
             throw new NotSupportedException("未知或不支持的图像格式。支持 PNG、BMP、JPEG 和经典 TIFF。");
         }
         catch (EndOfStreamException e) { throw new InvalidDataException("图像文件头截断或已损坏。", e); }
+
+        static Dimensions Other((long Width, long Height) size) => new(size.Width, size.Height);
     }
 
-    private static (long, long) Png(Stream file)
+    private static Dimensions Png(Stream file)
     {
-        Span<byte> h = stackalloc byte[26];
+        Span<byte> h = stackalloc byte[33];
         file.ReadExactly(h);
         if (!h[..8].SequenceEqual(new byte[] { 137,80,78,71,13,10,26,10 }) ||
             BinaryPrimitives.ReadUInt32BigEndian(h[8..]) != 13 || !h[12..16].SequenceEqual("IHDR"u8))
             throw new InvalidDataException("PNG 文件头无效。");
         if (h[24] != 8 || h[25] is not (0 or 2 or 3))
             throw new NotSupportedException("PNG 只支持 8 位灰度、RGB 或解码为三通道的索引色。");
-        return (BinaryPrimitives.ReadUInt32BigEndian(h[16..]), BinaryPrimitives.ReadUInt32BigEndian(h[20..]));
+        if (h[26] != 0 || h[27] != 0 || h[28] > 1 ||
+            GrayPngDecoder.UpdateCrc(uint.MaxValue, h[12..29]) != ~BinaryPrimitives.ReadUInt32BigEndian(h[29..]))
+            throw new InvalidDataException("PNG 文件头的方法或 CRC 校验无效。");
+        return new(BinaryPrimitives.ReadUInt32BigEndian(h[16..]), BinaryPrimitives.ReadUInt32BigEndian(h[20..]), h[25] == 0 && h[28] == 0);
     }
 
     private static (long, long) Bmp(Stream file)

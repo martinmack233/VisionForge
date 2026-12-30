@@ -7,6 +7,8 @@ using VisionPlatform.Contracts.Images;
 using VisionPlatform.Contracts.Results;
 using VisionPlatform.Imaging;
 using VisionPlatform.Algorithms.Recognition;
+using VisionPlatform.Algorithms.ROI;
+using VisionPlatform.Algorithms.Transforms;
 
 namespace VisionPlatform.Algorithms.ImageProcessing;
 public enum ImageArithmeticOperation { AbsoluteDifference, Add, Subtract, Weighted }
@@ -21,6 +23,11 @@ public sealed record ImageArithmeticOptions
 public sealed record InspectionEmptyOptions
 {
     [DisplayName("最多处理像素（大图请指定ROI）"),Range(1,100000000)] public int MaximumPixels{get;init;}=100000000;
+}
+public sealed record RegionStatisticsOptions
+{
+    [DisplayName("按 ROI 尺寸重采样（支持旋转）")] public bool ResampleRoi { get; init; }
+    [DisplayName("最多处理像素（大图请指定ROI）"),Range(1,100000000)] public int MaximumPixels { get; init; } = 100000000;
 }
 
 
@@ -68,10 +75,32 @@ public static class InspectionProcessors
         return ProcessingFrame.Execute(view,(a,o)=>{o.SetTo(Scalar.All(0));a.CopyTo(o,m.Mat);},ct);
     }
     public static RegionStatistics Statistics(ImageFrame image,ImageFrame? mask,RotatedRectRoi? roi,CancellationToken ct,int maximumPixels=100000000)
+        => Statistics(image, mask, roi, new RegionStatisticsOptions { MaximumPixels = maximumPixels }, ct);
+
+    public static RegionStatistics Statistics(ImageFrame image, ImageFrame? mask, RotatedRectRoi? roi, RegionStatisticsOptions options, CancellationToken ct)
     {
+        var maximumPixels = options.MaximumPixels;
         if(maximumPixels is <1 or >100000000)throw new ArgumentException("无效统计像素预算。");
         InspectionFrames.Check(image,true);if(mask is not null){InspectionFrames.Pair(image,mask);InspectionFrames.Check(mask,true);}
-        using var view=RecognitionRegion.Open(image,roi,maximumPixels);using var input=new OpenCvImageLease(view);using var mv=mask is null?null:RecognitionRegion.Open(mask,roi);using var ml=mv is null?null:new OpenCvImageLease(mv);
+        ct.ThrowIfCancellationRequested();
+        if (roi is not null && !options.ResampleRoi && Math.Abs(Math.IEEERemainder(roi.AngleDegrees, 180)) > 1e-8)
+            throw new ArgumentException("区域灰度统计默认只支持水平 ROI。请勾选「按 ROI 尺寸重采样（支持旋转）」并应用参数，或先用旋转裁切节点。");
+        if (roi is not null && options.ResampleRoi)
+        {
+            RoiTransformer.ValidateInImage(roi, image);
+            var width = Math.Round(roi.Width, MidpointRounding.AwayFromZero);
+            var height = Math.Round(roi.Height, MidpointRounding.AwayFromZero);
+            if (width * height > maximumPixels)
+                throw new ArgumentException($"重采样 {width}×{height} 超出 {maximumPixels} 像素处理上限。请缩小 ROI。");
+        }
+        // Apply an identical output grid to the already aligned image and mask. Nearest preserves mask membership.
+        ImageFrame Sample(ImageFrame frame, CropInterpolation mode) => roi is not null && options.ResampleRoi
+            ? RotatedCropProcessor.Process(frame, new() { Interpolation = mode }, roi, ct: ct).Image
+            : RecognitionRegion.Open(frame, roi, maximumPixels);
+        using var view = Sample(image, CropInterpolation.Linear);
+        using var input = new OpenCvImageLease(view);
+        using var mv = mask is null ? null : Sample(mask, CropInterpolation.Nearest);
+        using var ml = mv is null ? null : new OpenCvImageLease(mv);
         ct.ThrowIfCancellationRequested();var count=ml is null?checked(view.Width*view.Height):Cv2.CountNonZero(ml.Mat);
         if(count==0)return new(false,null,null,0,0,null,image.FrameId,view.CoordinateSpace,"掩膜没有选中像素，均值/比例未定义。");
         Scalar mean, std;

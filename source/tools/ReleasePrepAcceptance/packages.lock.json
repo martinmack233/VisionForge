@@ -15,6 +15,22 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "8.0.2"
         }
       },
+      "Microsoft.ML.OnnxRuntime": {
+        "type": "Transitive",
+        "resolved": "1.32.0",
+        "contentHash": "3O3isLjl6ChjMvzZMt3in+uUymFxQK5+vd1UuSShmbUjHezHXgcze6KF5NquC/uPuL/++0CpI7qUBRrf+g1ezg==",
+        "dependencies": {
+          "Microsoft.ML.OnnxRuntime.Managed": "1.32.0"
+        }
+      },
+      "Microsoft.ML.OnnxRuntime.Managed": {
+        "type": "Transitive",
+        "resolved": "1.32.0",
+        "contentHash": "ApCfJdeUnrO4v+9KWtxnm/Uk3UlzdbNqGb64uBXh85RToxYbW1COJM/avDj3INNTwfEE6LUIWaJIxov0YWNa1g==",
+        "dependencies": {
+          "System.Numerics.Tensors": "9.0.0"
+        }
+      },
       "OpenCvSharp4": {
         "type": "Transitive",
         "resolved": "4.13.0.20260627",
@@ -70,6 +86,11 @@
           "runtime.native.System.IO.Ports": "8.0.0"
         }
       },
+      "System.Numerics.Tensors": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "hyJB4UlpAi19Xr9AXzu2NuagKC4lPfHObNMEAA0HmqFz2rX7wKgzeYzO/jM/eBHDhnUGFFEjk5cOoJaxqg5J4A=="
+      },
       "Tesseract": {
         "type": "Transitive",
         "resolved": "5.2.0",
@@ -89,33 +110,37 @@
       "nodify": {
         "type": "Project"
       },
+      "visionforge.sdk": {
+        "type": "Project"
+      },
       "visionplatform.acquisition": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Contracts": "[0.6.0-preview.1, )",
-          "VisionPlatform.Imaging": "[0.6.0-preview.1, )"
+          "VisionPlatform.Contracts": "[0.6.7, )",
+          "VisionPlatform.Imaging": "[0.6.7, )"
         }
       },
       "visionplatform.acquisition.boq": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Contracts": "[0.6.0-preview.1, )"
+          "VisionPlatform.Contracts": "[0.6.7, )"
         }
       },
       "visionplatform.ai": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Contracts": "[0.6.0-preview.1, )",
-          "VisionPlatform.Editor.Core": "[0.6.0-preview.1, )"
+          "VisionPlatform.Contracts": "[0.6.7, )",
+          "VisionPlatform.Editor.Core": "[0.6.7, )"
         }
       },
       "visionplatform.algorithms": {
         "type": "Project",
         "dependencies": {
           "CvInspect": "[0.34.0, )",
+          "Microsoft.ML.OnnxRuntime": "[1.32.0, )",
           "Tesseract": "[5.2.0, )",
-          "VisionPlatform.Contracts": "[0.6.0-preview.1, )",
-          "VisionPlatform.Imaging": "[0.6.0-preview.1, )",
+          "VisionPlatform.Contracts": "[0.6.7, )",
+          "VisionPlatform.Imaging": "[0.6.7, )",
           "ZXing.Net": "[0.16.11, )"
         }
       },
@@ -123,7 +148,7 @@
         "type": "Project",
         "dependencies": {
           "System.IO.Ports": "[8.0.0, )",
-          "VisionPlatform.Contracts": "[0.6.0-preview.1, )"
+          "VisionPlatform.Contracts": "[0.6.7, )"
         }
       },
       "visionplatform.contracts": {
@@ -132,8 +157,8 @@
       "visionplatform.editor.core": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Acquisition": "[0.6.0-preview.1, )",
-          "VisionPlatform.Plugins": "[0.6.0-preview.1, )"
+          "VisionPlatform.Acquisition": "[0.6.7, )",
+          "VisionPlatform.Plugins": "[0.6.7, )"
         }
       },
       "visionplatform.imaging": {
@@ -141,32 +166,81 @@
         "dependencies": {
           "OpenCvSharp4": "[4.13.0.20260627, )",
           "OpenCvSharp4.runtime.win.slim": "[4.13.0.20260627, )",
-          "VisionPlatform.Contracts": "[0.6.0-preview.1, )"
+          "VisionPlatform.Contracts": "[0.6.7, )"
         }
       },
       "visionplatform.plugins": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Acquisition": "[0.6.0-preview.1, )",
-          "VisionPlatform.Acquisition.Boq": "[0.6.0-preview.1, )",
-          "VisionPlatform.Algorithms": "[0.6.0-preview.1, )",
-          "VisionPlatform.Communication": "[0.6.0-preview.1, )",
-          "VisionPlatform.Runtime": "[0.6.0-preview.1, )"
+          "VisionPlatform.Acquisition": "[0.6.7, )",
+          "VisionPlatform.Acquisition.Boq": "[0.6.7, )",
+          "VisionPlatform.Algorithms": "[0.6.7, )",
+          "VisionPlatform.Communication": "[0.6.7, )",
+          "VisionPlatform.Runtime": "[0.6.7, )"
         }
       },
       "visionplatform.runtime": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[8.0.3, )",
-          "VisionPlatform.Contracts": "[0.6.0-preview.1, )"
+          "VisionForge.SDK": "[0.7.8, )",
+          "VisionPlatform.Contracts": "[0.6.7, )"
         }
       },
       "VisionStudio": {
         "type": "Project",
         "dependencies": {
           "Nodify": "[7.3.0, )",
-          "VisionPlatform.AI": "[0.6.0-preview.1, )",
-          "VisionPlatform.Editor.Core": "[0.6.0-preview.1, )"
+          "VisionPlatform.AI": "[0.6.7, )",
+          "VisionPlatform.Editor.Core": "[0.6.7, )"
+        }
+      }
+    },
+    "net10.0-windows7.0/win-x64": {
+      "Microsoft.ML.OnnxRuntime": {
+        "type": "Transitive",
+        "resolved": "1.32.0",
+        "contentHash": "3O3isLjl6ChjMvzZMt3in+uUymFxQK5+vd1UuSShmbUjHezHXgcze6KF5NquC/uPuL/++0CpI7qUBRrf+g1ezg==",
+        "dependencies": {
+          "Microsoft.ML.OnnxRuntime.Managed": "1.32.0"
+        }
+      },
+      "OpenCvSharp4.runtime.win.slim": {
+        "type": "Transitive",
+        "resolved": "4.13.0.20260627",
+        "contentHash": "8A4slgE6f5uzX/HWn+AXRMisUOIAaLVfinj1yUTzq+c6b1qaPxPJ9jzW/fjLbZWe0dLjvfiyXcIdc4VK+2g4Dw=="
+      },
+      "runtime.linux-arm.runtime.native.System.IO.Ports": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "gK720fg6HemDg8sXcfy+xCMZ9+hF78Gc7BmREbmkS4noqlu1BAr9qZtuWGhLzFjBfgecmdtl4+SYVwJ1VneZBQ=="
+      },
+      "runtime.linux-arm64.runtime.native.System.IO.Ports": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "KYG6/3ojhEWbb3FwQAKgGWPHrY+HKUXXdVjJlrtyCLn3EMcNTaNcPadb2c0ndQzixZSmAxZKopXJr0nLwhOrpQ=="
+      },
+      "runtime.linux-x64.runtime.native.System.IO.Ports": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "Wnw5vhA4mgGbIFoo6l9Fk3iEcwRSq49a1aKwJgXUCUtEQLCSUDjTGSxqy/oMUuOyyn7uLHsH8KgZzQ1y3lReiQ=="
+      },
+      "runtime.osx-arm64.runtime.native.System.IO.Ports": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "rbUBLAaFW9oVkbsb0+XSrAo2QdhBeAyzLl5KQ6Oci9L/u626uXGKInsVJG6B9Z5EO8bmplC8tsMiaHK8wOBZ+w=="
+      },
+      "runtime.osx-x64.runtime.native.System.IO.Ports": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "IcfB4jKtM9pkzP9OpYelEcUX1MiDt0IJPBh3XYYdEISFF+6Mc+T8WWi0dr9wVh1gtcdVjubVEIBgB8BHESlGfQ=="
+      },
+      "System.IO.Ports": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "MaiPbx2/QXZc62gm/DrajRrGPG1lU4m08GWMoWiymPYM+ba4kfACp2PbiYpqJ4QiFGhHD00zX3RoVDTucjWe9g==",
+        "dependencies": {
+          "runtime.native.System.IO.Ports": "8.0.0"
         }
       }
     }

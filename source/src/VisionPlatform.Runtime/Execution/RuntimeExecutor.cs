@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using VisionPlatform.Contracts.Images;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Runtime.Graph;
 
@@ -16,6 +17,40 @@ public sealed class RuntimeExecutor(NodeRegistry registry, ILogger? logger, IExe
 
     public Task<RunResult> ExecuteAsync(NodeGraph graph, string resourceRoot = ".", CancellationToken cancellationToken = default)
         => ExecutePlanAsync(new GraphValidator(registry).Compile(graph, false), resourceRoot, null, cancellationToken);
+
+    /// <summary>Supplies a borrowed, immutable frame to one unconnected ImageInput for this invocation only.
+    /// The caller owns the frame. The node shares its pixels and publishes the normal input metadata.</summary>
+    public async Task<RunResult> ExecuteWithImageAsync(NodeGraph graph, string imageInputId, ImageFrame image,
+        string resourceRoot = ".", CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        return await PrepareImagePlan(graph, imageInputId, resourceRoot)(image, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Compile one immutable station graph. Its node instances are used serially by this delegate.</summary>
+    public Func<ImageFrame, CancellationToken, Task<RunResult>> PrepareImagePlan(
+        NodeGraph graph, string imageInputId, string resourceRoot = ".")
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(imageInputId);
+        var plan = new GraphValidator(registry).Compile(graph, false);
+        if (!plan.Specifications.TryGetValue(imageInputId, out var input) || !input.IsEnabled ||
+            input.NodeTypeId != "ImageInput" || plan.Incoming[imageInputId].Count != 0)
+            throw new ArgumentException("Select an enabled ImageInput without incoming connections.", nameof(imageInputId));
+        int busy = 0;
+        return async (image, token) =>
+        {
+            ArgumentNullException.ThrowIfNull(image);
+            if (Interlocked.Exchange(ref busy, 1) != 0)
+                throw new InvalidOperationException("The prepared image plan is already running.");
+            try
+            {
+                using var frame = image.Share();
+                return await ExecutePlanAsync(plan, resourceRoot, null, token,
+                    imageInput: (imageInputId, frame)).ConfigureAwait(false);
+            }
+            finally { Volatile.Write(ref busy, 0); }
+        };
+    }
 
     public Task<RunResult> ExecuteToAsync(NodeGraph graph, string targetNodeId, string resourceRoot = ".", CancellationToken cancellationToken = default)
     {
@@ -111,7 +146,8 @@ public sealed class RuntimeExecutor(NodeRegistry registry, ILogger? logger, IExe
     }
 
     private async Task<RunResult> ExecutePlanAsync(GraphValidator.ExecutionPlan plan, string resourceRoot,
-        HashSet<string>? selected, CancellationToken cancellationToken, string? sourceNodeId = null, NodeOutput? sourceSnapshot = null)
+        HashSet<string>? selected, CancellationToken cancellationToken, string? sourceNodeId = null, NodeOutput? sourceSnapshot = null,
+        (string Id, ImageFrame Frame)? imageInput = null)
     {
         var run = new RunResult();
         if (sourceSnapshot is not null) run.Own(sourceSnapshot.OwnedResources);
@@ -142,7 +178,17 @@ public sealed class RuntimeExecutor(NodeRegistry registry, ILogger? logger, IExe
                     run.Add(new NodeExecutionResult(id, NodeExecutionStatus.Success, TimeSpan.Zero, null, sourceSnapshot.Values));
                     continue;
                 }
-                var result = await ExecuteNodeAsync(node, plan.Specifications[id], preparation.Inputs!, resourceRoot,
+                var inputs = imageInput is { } binding && id == binding.Id
+                    ? new ReadOnlyDictionary<string, object>(new Dictionary<string, object> { ["Image"] = binding.Frame })
+                    : preparation.Inputs!;
+                if (ProjectionInputGuard.AppliesTo(plan.Specifications[id].NodeTypeId) &&
+                    inputs.GetValueOrDefault("Image") is ImageFrame original &&
+                    ProjectionInputGuard.ValidateFrame(plan, id, run, original) is { } originError)
+                {
+                    run.Add(Empty(id, NodeExecutionStatus.Failed, originError));
+                    continue;
+                }
+                var result = await ExecuteNodeAsync(node, plan.Specifications[id], inputs, resourceRoot,
                     run, services ?? ownedSession!, cancellationToken).ConfigureAwait(false);
                 run.Add(result);
             }
@@ -262,6 +308,12 @@ public sealed class RuntimeExecutor(NodeRegistry registry, ILogger? logger, IExe
         if (failedSource is not null)
             return (null, Empty(id, NodeExecutionStatus.Skipped, $"Upstream node '{failedSource.SourceNodeId}' did not succeed."));
         var missing = edges.FirstOrDefault(edge => !TryRead(edge, run, out _));
+        // A successful detector can legitimately return no target. Suppress only the
+        // presentation branch. Never substitute the whole image for a downstream ROI.
+        if (missing is { TargetPort: "ROI", SourcePort: "ROI" } && node.Descriptor.TypeId == "ImageDisplay" &&
+            run.Nodes[missing.SourceNodeId].Outputs.GetValueOrDefault("Found") is false &&
+            edges.All(e => e == missing || TryRead(e, run, out _)))
+            return (null, Inactive(id, "No target was found. The optional ROI display was skipped."));
         if (missing is not null)
             return (null, Empty(id, NodeExecutionStatus.Skipped, $"Source output '{missing.SourceNodeId}.{missing.SourcePort}' is unavailable for this run."));
         var values = edges.ToDictionary(e => e.TargetPort, e => { TryRead(e, run, out var value); return value; }, StringComparer.Ordinal);

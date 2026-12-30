@@ -41,6 +41,9 @@ public sealed class CollectionResultsView : UserControl
         Grid.SetRow(_table, 2); grid.Children.Add(_table); Grid.SetRow(_details, 3); grid.Children.Add(_details);
         var debug = new StackPanel { Margin = new(0, 8, 0, 0) };
         var header = new TextBlock { FontWeight = FontWeights.SemiBold }; header.SetBinding(TextBlock.TextProperty, UiText.LabelBinding("CollectionDebug")); debug.Children.Add(header);
+        var label = new FrameworkElementFactory(typeof(TextBlock));
+        label.SetBinding(TextBlock.TextProperty, UiValueExtension.CreateBinding(new Binding("."), term: true));
+        _port.ItemTemplate = new DataTemplate { VisualTree = label };
         debug.Children.Add(_iteration); debug.Children.Add(_node); debug.Children.Add(_port);
         var inspect = new Button { Margin = new(0, 4, 0, 3) }; inspect.SetBinding(ContentControl.ContentProperty, UiText.LabelBinding("CollectionInspectPort")); debug.Children.Add(inspect);
         var hint = new TextBlock { TextWrapping = TextWrapping.Wrap }; hint.SetBinding(TextBlock.TextProperty, UiText.LabelBinding("CollectionDebugHint")); debug.Children.Add(hint);
@@ -53,7 +56,7 @@ public sealed class CollectionResultsView : UserControl
             var row = _table.SelectedItem as CollectionTableRow; (Session as EditorSession)?.SelectCollectionItem(row?.Item); _local.IsEnabled = FocusBounds(row?.Item) is not null;
             SetDetails(() => row is null ? UiText.Current["CollectionPickItem"] : string.Format(UiText.Current["CollectionItemDetails"],
                 row.Index, row.Item.Origin.Key, row.Item.Origin.FrameId?.ToString() ?? UiText.Current["CollectionMissingFrame"], row.Item.Origin.CoordinateSpaceId) +
-                "\n" + string.Join("\n", row.Item.Fields.Select(p => p.Key + " = " + p.Value.Format(12))));
+                "\n" + string.Join("\n", row.Item.Fields.Select(p => UiText.Term(p.Key) + " = " + p.Value.Format(12))));
         };
         _iteration.SelectionChanged += (_, _) => { if (!_updating) { _node.ItemsSource = (_iteration.SelectedItem as IterationTrace)?.Nodes; _node.SelectedIndex = 0; } };
         _node.SelectionChanged += (_, _) => { _port.ItemsSource = (_node.SelectedItem as NodeExecutionResult)?.Outputs.Keys; _port.SelectedIndex = 0; };
@@ -63,8 +66,8 @@ public sealed class CollectionResultsView : UserControl
             {
                 session.InspectIterationOutput(trace.Index, node.NodeId, port);
                 var fields = session.SelectedOutputInspection?.Fields;
-                SetDetails(() => string.Format(UiText.Current["CollectionDebugDetails"], trace.Index, trace.RunId, node.NodeId, node.Status, node.ExecutionTime.TotalMilliseconds) +
-                    "\n" + UiText.Get(node.ErrorMessage ?? "") + "\n" + string.Join("\n", fields?.Select(f => UiText.Get(f.Name) + ": " + f.Value) ?? []));
+                SetDetails(() => string.Format(UiText.Current["CollectionDebugDetails"], trace.Index, trace.RunId, node.NodeId, UiText.Term(node.Status.ToString()), node.ExecutionTime.TotalMilliseconds) +
+                    "\n" + UiText.Message(node.ErrorMessage ?? "") + "\n" + string.Join("\n", fields?.Select(f => UiText.Term(f.Name) + ": " + EditorResultText.Detail(f)) ?? []));
             }
         };
     }
@@ -82,7 +85,7 @@ public sealed class CollectionResultsView : UserControl
     }
     private void SetDetails(Func<string> format) { _detailText = format; _details.Text = format(); }
     private void RefreshSummary() => _summary.Text = _report is { } report
-        ? string.Format(UiText.Current["CollectionSummary"], report.Collection.Kind, report.Collection.Count, report.VisibleItems.Count(), report.Options.MaximumOverlays)
+        ? string.Format(UiText.Current["CollectionSummary"], UiText.Term(report.Collection.Kind.ToString()), report.Collection.Count, report.VisibleItems.Count(), report.Options.MaximumOverlays)
         : UiText.Current["CollectionRunHelp"];
 
     private static RotatedRectRoi? FocusBounds(VisionItem? item)
@@ -113,7 +116,12 @@ public sealed class CollectionResultsView : UserControl
                 var available = report.Collection.Items.SelectMany(i => i.Fields.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                 foreach (var field in report.Options.Fields.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(f => available.Contains(f, StringComparer.OrdinalIgnoreCase))
                     .Concat(available).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => !f.Equals("Index", StringComparison.OrdinalIgnoreCase) && !f.Equals("State", StringComparison.OrdinalIgnoreCase)).Take(128))
-                    _table.Columns.Add(new DataGridTextColumn { Header = field, Binding = new Binding("Values[" + field + "]"), Width = 115 });
+                {
+                    var column = new DataGridTextColumn { Binding = new Binding("Values[" + field + "]"), Width = 115 };
+                    BindingOperations.SetBinding(column, DataGridColumn.HeaderProperty,
+                        UiValueExtension.CreateBinding(new Binding { Source = field }, term: true));
+                    _table.Columns.Add(column);
+                }
                 _table.ItemsSource = report.VisibleItems.Select(p => new CollectionTableRow(p.Index, p.Item, p.Item.State.ToString(),
                     p.Item.Fields.ToDictionary(f => f.Key, f => f.Value.Format(report.Options.DecimalPlaces), StringComparer.OrdinalIgnoreCase))).ToArray();
             }
@@ -126,7 +134,7 @@ public sealed class CollectionResultsView : UserControl
     }
     private void AddColumn(string key, string path, double width)
     {
-        var column = new DataGridTextColumn { Binding = new Binding(path), Width = width };
+        var column = new DataGridTextColumn { Binding = UiValueExtension.CreateBinding(new Binding(path), term: path == "State"), Width = width };
         BindingOperations.SetBinding(column, DataGridColumn.HeaderProperty, UiText.LabelBinding(key));
         _table.Columns.Add(column);
     }

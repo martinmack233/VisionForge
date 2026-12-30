@@ -21,8 +21,8 @@ public sealed record CircleFitOptions
     [DisplayName("最少内点"), Range(3, 100000)] public int MinimumInliers { get; init; } = 6;
     [DisplayName("RANSAC次数"), Range(1, 2048)] public int RansacTrials { get; init; } = 256;
 }
-public sealed record LineFitOutput(LineGeometry? Line, MeasurementResult Result);
-public sealed record CircleFitOutput(CircleGeometry? Circle, MeasurementResult Result);
+public sealed record LineFitOutput(LineGeometry? Line, MeasurementResult Result) : ILineFitResult;
+public sealed record CircleFitOutput(CircleGeometry? Circle, MeasurementResult Result) : ICircleFitResult;
 
 public static class LineFitProcessor
 {

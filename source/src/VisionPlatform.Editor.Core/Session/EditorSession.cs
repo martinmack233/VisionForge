@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using VisionPlatform.Algorithms.AI;
 using VisionPlatform.Algorithms.Matching;
+using VisionPlatform.Algorithms.Measurement;
 using VisionPlatform.Algorithms.ROI;
 using VisionPlatform.Algorithms.Transforms;
 using VisionPlatform.Acquisition;
@@ -103,6 +104,16 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
         }
     }
     public string? ProjectPath => _projectPath;
+    public StationProjectSettings? StationSettings { get; private set; }
+    public bool InvalidStationSettings { get; private set; }
+
+    public void SetStationSettings(StationProjectSettings settings)
+    {
+        if (settings.ProjectId != _document.ProjectId) throw new InvalidDataException("上位机配置与工程不匹配。");
+        StationSettings = settings;
+        InvalidStationSettings = false;
+        Notify(nameof(StationSettings));
+    }
     public string ResourceRoot => _resourceRoot;
     public string StatusMessage => _status;
     private string? _englishStatusMessage;
@@ -112,20 +123,20 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
     public long Revision => _revision;
     public long ProjectGeneration => _projectGeneration;
     public long ResultImageBudgetBytes { get; }
-    public long RetainedImageBytes
+    private FrameHandle? SourceBuffer => _sourceImage is { IsDisposed: false } source ? source.BufferHandle : null;
+    public long RetainedImageBytes => (SourceBuffer?.Length ?? 0) + RetainedResultImageBytes;
+    public long RetainedResultImageBytes => ResultImageBytes(_retainedRun is { } run ? _supportingRuns.Append(run) : _supportingRuns);
+
+    private long ResultImageBytes(IEnumerable<RunResult> runs)
     {
-        get
-        {
-            var handles = new HashSet<FrameHandle>();
-            if (_sourceImage is { IsDisposed: false }) handles.Add(_sourceImage.BufferHandle);
-            foreach (var frame in _outputs.Values.SelectMany(v => v.Values).OfType<ImageFrame>())
-                if (!frame.IsDisposed) handles.Add(frame.BufferHandle);
-            foreach (var frame in _supportingRuns.SelectMany(r => r.Nodes.Values).SelectMany(n => n.Outputs.Values).OfType<ImageFrame>())
-                if (!frame.IsDisposed) handles.Add(frame.BufferHandle);
-            foreach (var frame in _outputs.Values.SelectMany(v => v.Values).OfType<IterationTraceStore>().SelectMany(t => t.Traces).SelectMany(t => t.Nodes).SelectMany(n => n.Outputs.Values).OfType<ImageFrame>())
-                if (!frame.IsDisposed) handles.Add(frame.BufferHandle);
-            return handles.Sum(h => h.Length);
-        }
+        var source = SourceBuffer;
+        return runs.SelectMany(run => run.ImageBufferHandles).Distinct().Where(handle => handle != source).Sum(handle => handle.Length);
+    }
+
+    private void NotifyImageMemory()
+    {
+        Notify(nameof(RetainedImageBytes));
+        Notify(nameof(RetainedResultImageBytes));
     }
 
     public EditorSession() : this(BuiltinRegistration.CreateRegistry()) { }
@@ -152,7 +163,7 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
             ? JsonDefaults.Element(new YoloInferenceOptions { ExecutionBackend = YoloExecutionBackends.BuiltInCpu })
             : definition.DefaultParameters;
         var node = new EditorNode(new(id, typeId, definition.DisplayName, parameters, descriptor.Version), descriptor, x, y);
-        Nodes.Add(node); Invalidate("节点已添加，旧结果已失效。"); SelectedNode = node;
+        Nodes.Add(node); Invalidate("节点已添加，旧结果已失效。", preserveRoiDraft: KeepDrawnRegion(typeId)); SelectedNode = node;
         if (typeId == "TemplateMatching") foreach (var pair in _installedAlgorithms) _document.AlgorithmVersion[pair.Key] = pair.Value;
     }
     public void MoveNode(EditorNode node, double x, double y)
@@ -181,19 +192,53 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
         { reason = "连接端口不存在。"; return false; }
         var edge = new EditorConnection(source, target);
         var candidate = new NodeGraph(Nodes.Select(n => n.Specification), Connections.Select(c => c.ToContract()).Append(edge.ToContract()));
-        var errors = new GraphValidator(Registry).Validate(candidate, false)
-            .Where(error => !(error.StartsWith("Required input '", StringComparison.Ordinal) && error.EndsWith("' is not connected.", StringComparison.Ordinal))).ToArray();
-        if (errors.Length != 0) { reason = string.Join("; ", errors); return false; }
+        var errors = new GraphValidator(Registry).ValidateStructure(candidate, false).ToArray();
+        if (errors.Length != 0)
+        {
+            var suggestion = source.Node.Outputs.FirstOrDefault(p => NodePorts.Compatible(p.Definition, target.Definition));
+            var fix = !NodePorts.Compatible(source.Definition, target.Definition)
+                ? $"端口类型不同。「{target.Node.Name}」的 {target.Name} 不能接收 {source.Name}。"
+                    + (suggestion == null ? $"需要 {target.TypeName} 类型的输出。" : $"请从「{source.Node.Name}」的 {suggestion.Name} 拖到 {target.Name}。")
+                : Connections.Any(c => c.Target == target) ? $"「{target.Node.Name}」的 {target.Name} 已接线。请先断开原连接。"
+                : errors.Any(s => s.Contains("directed cycle")) ? "该连线会形成循环。请让数据从上游流向下游。"
+                : "连线未建立。";
+            reason = fix + " · " + errors[0];
+            return false;
+        }
         using var edit = BeginEdit("建立连接");
-        Connections.Add(edge); Invalidate("连接已建立，旧结果已失效。"); reason = null; return true;
+        Connections.Add(edge);
+        var hint = target.Node.TypeId is "ResultDecision" or "MultiConditionDecision" || target.Name == NodePorts.Execute
+            ? DecisionBranchHint(candidate) : null;
+        Invalidate(hint ?? "连接已建立，旧结果已失效。", preserveRoiDraft: KeepDrawnRegion(target.Node.TypeId));
+        reason = null; return true;
     }
     public void Disconnect(EditorConnection connection)
-    { CheckEditable(); using var edit = BeginEdit("断开连接"); if (Connections.Remove(connection)) Invalidate("连接已断开，旧结果已失效。"); }
+    {
+        CheckEditable();
+        using var edit = BeginEdit("断开连接");
+        if (!Connections.Remove(connection)) return;
+        var node = connection.Target.Node;
+        var warning = (Registry.Create(node.TypeId) as IInputBindingValidator)?.ValidateBindings(node.Parameters,
+            Connections.Where(c => c.Target.Node == node).Select(c => c.Target.Name).ToHashSet()).FirstOrDefault();
+        Invalidate(warning == null ? "连接已断开，旧结果已失效。" : $"{node.Name} 已断开。{warning}");
+    }
     public void CommitParameters(EditorNode node, JsonElement parameters)
     {
         CheckEditable(); if (!Nodes.Contains(node)) throw new ArgumentException("节点不属于当前工程。");
         var errors = Registry.Create(node.TypeId).ValidateParameters(parameters);
         if (errors.Count != 0) throw new ArgumentException(string.Join("; ", errors));
+        if (node.TypeId == "VirtualCamera" &&
+            node.Parameters.Deserialize<VirtualCameraParameters>(JsonDefaults.Options) is { FrameSequenceSha256.Length: > 0 } previous)
+        {
+            var next = parameters.Deserialize<VirtualCameraParameters>(JsonDefaults.Options)!;
+            var sameFolder = !string.IsNullOrWhiteSpace(previous.FolderPath) && !string.IsNullOrWhiteSpace(next.FolderPath) &&
+                Path.TrimEndingDirectorySeparator(ProjectStore.ResolveResourcePath(ResourceRoot, previous.FolderPath))
+                    .Equals(Path.TrimEndingDirectorySeparator(ProjectStore.ResolveResourcePath(ResourceRoot, next.FolderPath)),
+                        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+            var expected = sameFolder ? previous.FrameSequenceSha256 : null;
+            if (next.FrameSequenceSha256 != expected)
+                parameters = JsonDefaults.Element(next with { FrameSequenceSha256 = expected });
+        }
         using var edit = BeginEdit("应用参数");
         node.ApplySpecification(node.Specification with { Parameters = parameters.Clone() });
         if (node.TypeId == "ROITransform")
@@ -228,6 +273,7 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
                 foreach (var (port, value) in outputs)
                 {
                     if (value is Pose2D pose) _bindingPoses[(id, port)] = pose;
+                    if (value is TemplateMatchResult { Pose: { } matchPose }) _bindingPoses[(id, port)] = matchPose;
                     if (value is ImageFrame image) _bindingImageSpaces[(id, port)] = image.CoordinateSpace.Id;
                 }
         }
@@ -238,13 +284,20 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
             var p = roiNode.Parameters.Deserialize<ROITransformParameters>(JsonDefaults.Options)!;
             roiNode.ApplySpecification(roiNode.Specification with { Parameters = JsonDefaults.Element(p with { ReferenceROI = roi }) });
         }
-        Invalidate("ROI 已保存到工程数据；可绑定到选定节点。", preserveRoiDraft: true);
+        var preview = SelectedNode?.TypeId == "CropImage" && Math.Abs(roi.AngleDegrees) <= 1e-8
+            ? SnapRectangle(roi) : null;
+        Invalidate(preview is not null
+            ? $"参考框尚未绑定。预计裁切 ({preview.X}, {preview.Y})，{preview.Width} × {preview.Height} px。选择「绑定 ROI 到节点」后生效。"
+            : SelectedNode?.TypeId == "ROITransform" ? "已更新跟随参考框。请绑定当前模板姿态。"
+            : "已绘制参考框。选择目标节点，再点「绑定 ROI 到节点」让它生效。", preserveRoiDraft: true);
     }
     public void BindRoiToSelectedNode()
     {
         RequireRoiEditing();
-        CheckEditable(); var roi = EditedRoi ?? throw new InvalidOperationException("请先绘制 ROI。");
-        var node = SelectedNode ?? throw new InvalidOperationException("请先选择 ROI 跟随或模板匹配节点。");
+        CheckEditable();
+        var node = SelectedNode ?? throw new InvalidOperationException("请先选择裁切、识别、ROI 跟随或模板匹配节点。");
+        var roi = EditedRoi ?? throw new InvalidOperationException("请回到图像输入节点，在原图绘制 ROI，再选中要绑定的节点。");
+        string? bound = null;
         using var edit = BeginEdit("绑定 ROI");
         if (node.TypeId == "ROITransform")
         {
@@ -263,6 +316,21 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
         {
             if (Math.Abs(roi.AngleDegrees) > 1e-8) throw new NotSupportedException("模板搜索窗口目前要求轴对齐矩形；旋转 ROI 可绑定到 ROI 跟随节点。");
             var p = node.Parameters.Deserialize<TemplateMatchingParameters>(JsonDefaults.Options)!;
+            if (p.FollowSearchAnchor)
+            {
+                var anchorEdge = Connections.FirstOrDefault(e => e.Target.Node == node && e.Target.Name == "SearchAnchor");
+                Pose2D? anchor = null;
+                if (anchorEdge is not null)
+                {
+                    var key = (anchorEdge.Source.Node.NodeId, anchorEdge.Source.Name);
+                    if (_outputs.TryGetValue(key.Item1, out var values) && values.TryGetValue(key.Item2, out var value)
+                        && value is TemplateMatchResult match) anchor = match.Pose;
+                    else _bindingPoses.TryGetValue(key, out anchor);
+                }
+                if (anchor is null || anchor.CoordinateSpaceId != roi.CoordinateSpaceId)
+                    throw new InvalidOperationException("请在当前图像先运行基准标，再绘制和绑定跟随搜索区域。");
+                p = p with { SearchAnchorX = anchor.CenterX, SearchAnchorY = anchor.CenterY };
+            }
             node.ApplySpecification(node.Specification with { Parameters = JsonDefaults.Element(p with
             { Options = p.Options with { SearchRoi = new(roi.CenterX - roi.Width / 2, roi.CenterY - roi.Height / 2, roi.Width, roi.Height) } }) });
         }
@@ -272,9 +340,14 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
             if (Math.Abs(roi.AngleDegrees) > 1e-8) throw new NotSupportedException("普通裁切只接受轴对齐 ROI；旋转 ROI 请绑定 RotatedCrop。");
             if (Connections.Any(e => e.Target.Node == node && e.Target.Name == "CropRectangle"))
                 throw new InvalidOperationException("CropRectangle 已由端口连接提供；请先断开连接再绑定参数 ROI。");
-            var p = node.Parameters.Deserialize<CropImageOptions>(JsonDefaults.Options)!;
-            node.ApplySpecification(node.Specification with { Parameters = JsonDefaults.Element(p with
-            { X = IntegerRoi(roi.CenterX - roi.Width / 2), Y = IntegerRoi(roi.CenterY - roi.Height / 2), Width = IntegerRoi(roi.Width), Height = IntegerRoi(roi.Height) }) });
+            var p = SnapRectangle(roi);
+            roi = new RectRoi(p.X, p.Y, p.Width, p.Height).ToRotated(roi.CoordinateSpaceId);
+            if (_sourceImage is not null) RoiTransformer.ValidateInImage(roi, _sourceImage);
+            var parameters = JsonDefaults.Element(p);
+            var errors = Registry.Create(node.TypeId).ValidateParameters(parameters);
+            if (errors.Count > 0) throw new ArgumentException(string.Join(" ", errors));
+            node.ApplySpecification(node.Specification with { Parameters = parameters });
+            bound = $"已按整像素绑定裁切 ({p.X}, {p.Y})，{p.Width} × {p.Height} px。Ctrl+Z 可撤销。";
         }
         else if (node.TypeId == "RotatedCrop")
         {
@@ -282,8 +355,15 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
             if (Connections.Any(e => e.Target.Node == node && e.Target.Name is "ROI" or "Pose2D"))
                 throw new InvalidOperationException("旋转裁切几何已由 ROI/Pose2D 连接提供；请先断开连接再绑定参数 ROI。");
             var p = node.Parameters.Deserialize<RotatedCropOptions>(JsonDefaults.Options)!;
-            node.ApplySpecification(node.Specification with { Parameters = JsonDefaults.Element(p with
-            { CenterX = roi.CenterX - .5, CenterY = roi.CenterY - .5, Width = IntegerRoi(roi.Width), Height = IntegerRoi(roi.Height), Angle = roi.AngleDegrees }) });
+            var size = p with { CenterX = roi.CenterX - .5, CenterY = roi.CenterY - .5, Width = PixelSize(roi.Width),
+                Height = PixelSize(roi.Height), Angle = roi.AngleDegrees };
+            roi = roi with { Width = size.Width, Height = size.Height };
+            if (_sourceImage is not null) RoiTransformer.ValidateInImage(roi, _sourceImage);
+            var parameters = JsonDefaults.Element(size);
+            var errors = Registry.Create(node.TypeId).ValidateParameters(parameters);
+            if (errors.Count > 0) throw new ArgumentException(string.Join(" ", errors));
+            node.ApplySpecification(node.Specification with { Parameters = parameters });
+            bound = $"已按整像素绑定旋转裁切，{size.Width} × {size.Height} px。Ctrl+Z 可撤销。";
         }
         else if (node.TypeId is "OCR" or "BarcodeReader" or "QRCodeReader" or "YoloInference")
         {
@@ -303,7 +383,7 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
             node.ApplySpecification(node.Specification with { Parameters = parameters });
         }
         else throw new InvalidOperationException("请选择 ROI 跟随、模板匹配、裁切或识别节点进行绑定。");
-        SetFormalRoi(roi); Invalidate("ROI 和参考模板姿态已绑定并写入正式参数。");
+        SetFormalRoi(roi); Invalidate(bound ?? $"ROI 已绑定到「{node.Name}」。Ctrl+Z 可撤销。");
     }
     public void SelectOutput(OutputValueRow output)
     {
@@ -340,7 +420,11 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
     }
     public void SetStatus(string message) { EnglishStatusMessage = null; Set(ref _status, message, nameof(StatusMessage)); }
     public void Cancel()
-    { _runCancellation?.Cancel(); if (IsBusy && !_disposed) SetStatus("正在取消，等待当前运算安全结束…"); }
+    {
+        _runCancellation?.Cancel();
+        _imageLoadCancellation?.Cancel();
+        if (IsBusy && !_disposed) SetStatus("正在取消，等待当前运算安全结束…");
+    }
 
     public async Task NewAsync()
     {
@@ -352,6 +436,8 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
             await ResetExecutionServicesAsync();
             Invalidate("已创建新工程。"); ReleaseSource();
             _document = new(); _projectName = "新建工程"; _projectPath = null;
+            StationSettings = null;
+            InvalidStationSettings = false;
             _resourceRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VisionStudio", "Unsaved", Guid.NewGuid().ToString("N"));
             ReplaceGraph(_document, null); SetEditedRoi(null); MarkSavedState(); NotifyProjectProperties();
             ResetHistory();
@@ -368,23 +454,47 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
     }
     private async Task LoadCoreAsync(string path, long request, bool loadImagePreview = true)
     {
-        var document = await Task.Run(() => _store.LoadAsync(path));
+        var document = await Task.Run(() => _store.LoadForEditingAsync(path));
         var root = Path.GetDirectoryName(path)!;
         var inputNode = document.Nodes.FirstOrDefault(n => n.NodeTypeId == "ImageInput" && n.IsEnabled);
         var input = inputNode?.Parameters.Deserialize<ImageInputParameters>(JsonDefaults.Options);
         var suppliedInput = inputNode is not null && ProjectResourcePaths.HasConnectedImageInput(document, inputNode);
-        ImageFrame? image = null; EditorLayout? layout = null; string? layoutError = null;
+        string? missingPreview = null;
+        ImageFrame? image = null; LargeFilePreview? preview = null;
+        EditorLayout? layout = null; string? layoutError = null;
+        StationProjectSettings? station = null;
+        string? stationError = null;
         try
         {
-            if (loadImagePreview && !suppliedInput && input is { Path.Length: > 0 }) image = await Task.Run(() => ImageFile.LoadBounded(ProjectStore.ResolveResourcePath(root, input.Path), input.PixelFormat, input.MaximumPixels));
+            if (loadImagePreview && !suppliedInput && input is { Path.Length: > 0 })
+            {
+                var pathToImage = ProjectStore.ResolveResourcePath(root, input.Path);
+                try
+                {
+                    var loaded = await ReadFilePreviewAsync(inputNode!.NodeId, pathToImage, input, request);
+                    if (loaded is null) return;
+                    (image, preview) = loaded.Value;
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or DriveNotFoundException)
+                {
+                    // A missing preview must not prevent repairing a moved project. Never substitute a cached frame.
+                    missingPreview = pathToImage;
+                }
+            }
             try { layout = await EditorLayoutStore.LoadAsync(path, document.ProjectId); }
             catch (InvalidDataException ex) { layoutError = ex.Message; }
+            try { station = await Task.Run(() => StationProjectSettings.Read(path, document.ProjectId)); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            { stationError = ex.Message; }
             if (_disposed || request != _requests) return;
             await ResetExecutionServicesAsync();
             Invalidate("工程已打开。"); ReleaseSource();
             _document = document; _projectName = document.ProjectName; _projectPath = path; _resourceRoot = root;
-            _sourceImage = image; image = null; ReplaceGraph(document, layout);
-            var overlappingLayout = layout is { PreservePlacement: false } && GraphLayout.HasOverlap(Nodes);
+            StationSettings = station;
+            InvalidStationSettings = stationError != null;
+            _sourceImage = image; _largeFilePreview = preview; image = null; ReplaceGraph(document, layout);
+            _previewInputId = _sourceImage == null ? null : inputNode?.NodeId;
+            var overlappingLayout = layout is { PreservePlacement: false } && GraphLayout.NeedsSpacing(Nodes);
             if (layout is null || overlappingLayout)
             {
                 var byId = Nodes.ToDictionary(node => node.NodeId, StringComparer.Ordinal);
@@ -394,9 +504,30 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
                     node.X = position.X; node.Y = position.Y;
                 }
             }
+            else if (layout.PreservePlacement)
+            {
+                // An assistant can append operators to a saved project without updating its sidecar.
+                var known = layout.Nodes.Select(n => n.NodeId).ToHashSet(StringComparer.Ordinal);
+                var occupied = Nodes.Where(n => known.Contains(n.NodeId)).ToList();
+                foreach (var node in Nodes.Where(n => !known.Contains(n.NodeId)))
+                {
+                    (node.X, node.Y) = GraphLayout.FindSlot(occupied, node.Descriptor, 32, 32);
+                    occupied.Add(node);
+                }
+            }
             SetEditedRoi(document.ROI.FirstOrDefault()); SetDisplay(_sourceImage); MarkSavedState();
             NotifyProjectProperties(); BuildOverlays();
             ResetHistory();
+            if (missingPreview is not null)
+            {
+                SelectedNode = Nodes.First(n => n.NodeId == inputNode!.NodeId);
+                SetStatus($"缺少输入图，请重新选择原图，或从原电脑导出 .vspkg 工程包。找不到：{missingPreview}");
+                EnglishStatusMessage = $"Input image missing. Select the original image or export a .vspkg on the source PC. Missing file: {missingPreview}";
+                return;
+            }
+            if (stationError != null) { SetStatus(stationError); return; }
+            var repair = new GraphValidator(Registry).Validate(document.ToGraph(), false).FirstOrDefault();
+            if (repair != null) { SetStatus("请先修复接线。 " + repair); return; }
             SetStatus(layoutError is not null ? "工程已打开，布局已重置：" + layoutError : overlappingLayout
                 ? "已整理重叠的节点位置。保存工程可保留新布局。" : "工程已打开；使用相同 Runtime 执行。");
         }
@@ -414,7 +545,7 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
             ValidateFileReferences(snapshot, root);
             var layout = new EditorLayout(1, snapshot.ProjectId, Nodes.Select(n => new EditorNodeLayout(n.NodeId, n.X, n.Y)).ToArray())
             { PreservePlacement = true };
-            var warning = await Task.Run(() => EditorLayoutStore.SaveWithProjectAsync(target, layout, () => _store.SaveAsync(target, snapshot)));
+            var warning = await Task.Run(() => EditorLayoutStore.SaveAsAsync(ProjectPath, target, layout, () => _store.SaveAsync(target, snapshot)));
             _document = snapshot; _projectPath = target; _resourceRoot = root;
             foreach (var spec in snapshot.Nodes) Nodes.Single(n => n.NodeId == spec.NodeId).ApplySpecification(spec);
             MarkSavedState(); NotifyProjectProperties(); SetStatus(warning ?? "工程和编辑器布局已保存。");
@@ -440,28 +571,14 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
         finally { SetBusy(false, false); _operationGate.Release(); }
     }
 
-    public async Task ImportImageAsync(string path, PixelFormat? format = null)
+    public Task ImportImageAsync(string path, PixelFormat? format = null)
     {
-        using var edit = BeginEdit("导入图像");
-        var request = BeginRequest(); await _operationGate.WaitAsync(); ImageFrame? image = null;
-        try
-        {
-            CheckAlive(); SetBusy(true, true); var absolute = Path.GetFullPath(path);
-            image = await Task.Run(() => ImageFile.LoadBounded(absolute, format));
-            if (_disposed || request != _requests) return;
-            Invalidate("图像已导入，旧结果已失效。"); ReleaseSource();
-            _sourceImage = image; image = null;
-            var input = Nodes.FirstOrDefault(n => n.TypeId == "ImageInput");
-            if (input is null)
-            {
-                var descriptor = Registry.Create("ImageInput").Descriptor;
-                input = new(new("image", "ImageInput", "图像输入", JsonDefaults.Element(new ImageInputParameters { Path = absolute, PixelFormat = format }), descriptor.Version), descriptor);
-                Nodes.Add(input);
-            }
-            else input.ApplySpecification(input.Specification with { Parameters = JsonDefaults.Element(new ImageInputParameters { Path = absolute, PixelFormat = format }) });
-            SetDisplay(_sourceImage); SelectedNode = input; Notify(nameof(RetainedImageBytes));
-        }
-        finally { image?.Dispose(); SetBusy(false, false); _operationGate.Release(); }
+        var sources = Nodes.Where(n => n.TypeId == "ImageInput").ToArray();
+        var node = SelectedNode is { TypeId: "ImageInput" } selected ? selected :
+            sources.Length > 1 ? throw new InvalidOperationException("有多个图像输入，请先选中需要换图的输入节点。") :
+            sources.FirstOrDefault();
+        var previous = node?.Parameters.Deserialize<ImageInputParameters>(JsonDefaults.Options) ?? new();
+        return ChangeImageFileAsync(node, previous with { Path = Path.GetFullPath(path), PixelFormat = format ?? previous.PixelFormat });
     }
     public async Task CreateDemoAsync(string directory)
     {
@@ -492,18 +609,22 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
             if (mode != EditorRunMode.All && selected is null) throw new InvalidOperationException("请选择需要运行的节点。");
             if (mode != EditorRunMode.All && SelectedNode is { IsEnabled: false }) throw new InvalidOperationException("已禁用节点不能运行，请先启用并手动恢复连线。");
             _bindingPoses.Clear(); _bindingImageSpaces.Clear();
-            await ExecuteTrackedRunAsync(project.ProjectName, "正在后台执行…", async ct => mode switch
+            await WithPreparedInputAsync(() => ExecuteTrackedRunAsync(project.ProjectName, "正在后台执行…", async ct => mode switch
             {
                 EditorRunMode.All => new SessionExecution(await _executor.ExecuteAsync(project.ToGraph(), root, ct), []),
                 EditorRunMode.ToSelected => new SessionExecution(await _executor.ExecuteToAsync(DependencyGraph(project, selected!), selected!, root, ct), []),
                 EditorRunMode.Single => await ExecuteSingleFreshAsync(project, selected!, root, ct),
                 _ => throw new ArgumentOutOfRangeException(nameof(mode))
-            });
+            }, mode: mode));
         }
         finally { SetBusy(false, false); _operationGate.Release(); }
     }
     private async Task<SessionExecution> ExecuteSingleFreshAsync(ProjectDocument project, string selected, string root, CancellationToken ct)
     {
+        // The projection must see the producing edges, which a dictionary of scalar inputs would lose.
+        var type = project.Nodes.Single(n => n.NodeId == selected).NodeTypeId;
+        if (ProjectionInputGuard.AppliesTo(type) || type == "ImageDisplay")
+            return new SessionExecution(await _executor.ExecuteToAsync(DependencyGraph(project, selected), selected, root, ct), []);
         var snapshots = new List<RunResult>();
         try
         {
@@ -564,7 +685,7 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
             var project = SnapshotProject(); var imageEdge = project.Connections.FirstOrDefault(e => e.TargetNodeId == node.NodeId && e.TargetPort == "Image");
             var templatePath = Path.Combine(ResourceRoot, "resources", "template-" + Guid.NewGuid().ToString("N") + ".json");
             var root = ResourceRoot;
-            await Task.Run(async () =>
+            await WithPreparedInputAsync(() => Task.Run(async () =>
             {
                 using var upstream = imageEdge is null ? null : await _executor.ExecuteToAsync(DependencyGraph(project, imageEdge.SourceNodeId), imageEdge.SourceNodeId, root);
                 var image = imageEdge is null ? fallback ?? throw new InvalidOperationException("请先导入教学图像。")
@@ -579,7 +700,7 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
                 using var crop = image.CreateView(x, y, right - x, bottom - y);
                 using var model = new TemplateModel(crop, node.NodeId);
                 TemplateResourceStore.Save(templatePath, model);
-            });
+            }));
             var p = node.Parameters.Deserialize<TemplateMatchingParameters>(JsonDefaults.Options)!;
             node.ApplySpecification(node.Specification with { Parameters = JsonDefaults.Element(p with { TemplatePath = templatePath }) });
             _document.TemplateResources.RemoveAll(r => r.ResourceId == node.NodeId);
@@ -647,15 +768,18 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
         // Adopt the actual runtime input as the fallback preview. This removes the duplicate independently
         // decoded source after a run and prevents a changed ImageInput from reverting to an old image.
         var inputIds = Nodes.Where(n => n.TypeId is "ImageInput" or "VirtualCamera" or "CameraInput").Select(n => n.NodeId).ToHashSet(StringComparer.Ordinal);
-        var runtimeInput = execution.SupportingRuns.Append(result).SelectMany(r => r.Nodes.Values)
-            .Where(n => inputIds.Contains(n.NodeId)).SelectMany(n => n.Outputs.Values).OfType<ImageFrame>().FirstOrDefault();
-        if (runtimeInput is not null)
+        var runtimeSource = execution.SupportingRuns.Append(result).SelectMany(r => r.Nodes.Values)
+            .FirstOrDefault(n => inputIds.Contains(n.NodeId) && n.Outputs.GetValueOrDefault("Image") is ImageFrame);
+        if (runtimeSource?.Outputs["Image"] is ImageFrame runtimeInput)
         {
-            var next = runtimeInput.Share(); var previous = _sourceImage; _sourceImage = next; previous?.Dispose();
+            _previewInputId = runtimeSource.NodeId;
+            var next = runtimeInput.Share(); var previous = _sourceImage;
+            if (previous?.BufferHandle != next.BufferHandle) _largeFilePreview = null;
+            _sourceImage = next; previous?.Dispose();
         }
-        var allValues = execution.SupportingRuns.Append(result).SelectMany(r => r.Nodes.Values).SelectMany(n => n.Outputs.Values).ToArray();
-        var frames = allValues.OfType<ImageFrame>().Concat(allValues.OfType<IterationTraceStore>().SelectMany(t => t.Traces).SelectMany(t => t.Nodes).SelectMany(n => n.Outputs.Values).OfType<ImageFrame>()).ToArray();
-        var bytes = frames.Select(f => f.BufferHandle).Distinct().Sum(h => h.Length);
+        // The active source has its own import budget. Its views share an allocation and are free in the result budget.
+        var largeSource = runtimeSource != null && ImageFile.IsLargeGrayFrame(_sourceImage) ? _sourceImage!.BufferHandle : null;
+        var bytes = ResultImageBytes(execution.SupportingRuns.Append(result));
         var keepImages = bytes <= ResultImageBudgetBytes;
         RecordGeneratedText(execution);
         _hasPublishedResults = true;
@@ -669,16 +793,48 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
                 model.EnglishSummary = EnglishNodeSummary(node.Outputs, _englishGeneratedText.GetValueOrDefault((id, "Text")));
             }
             Results.Add(new(id, model?.Name ?? id, node.Status.ToString(), node.ExecutionTime.TotalMilliseconds, node.ErrorMessage ?? ""));
-            if (!keepImages)
-                foreach (var entry in node.Outputs.Where(v => v.Value is IDisposable))
-                    _discardedOutputs.Add((id, entry.Key));
-            _outputs[id] = node.Outputs.Where(v => keepImages || v.Value is not IDisposable).ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal);
+            var outputs = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (var (port, value) in node.Outputs)
+            {
+                if (keepImages || value is not IDisposable) outputs.Add(port, value);
+                else if (value is ImageFrame sourceView && sourceView.BufferHandle == largeSource)
+                {
+                    var share = sourceView.Share();
+                    _retainedSourceViews.Add(share);
+                    outputs.Add(port, share);
+                }
+                else _discardedOutputs.Add((id, port));
+            }
+            _outputs[id] = outputs;
         }
         var succeeded = result.Success; var error = result.ErrorMessage; var total = result.ExecutionTime.TotalMilliseconds;
+        if (!succeeded && result.Status == NodeExecutionStatus.Failed)
+        {
+            var failed = result.Nodes.Values.FirstOrDefault(n => n.Status == NodeExecutionStatus.Failed);
+            var invalid = result.Nodes.Values.FirstOrDefault(n => n.Outputs.GetValueOrDefault("Valid") is false &&
+                n.Outputs.GetValueOrDefault("ErrorReason") is string { Length: > 0 });
+            var problem = failed ?? invalid;
+            if (problem != null && Nodes.FirstOrDefault(n => n.NodeId == problem.NodeId) is { } source)
+            {
+                var detail = problem.ErrorMessage ?? problem.Outputs.GetValueOrDefault("ErrorReason");
+                error = $"「{source.Name}」{detail}";
+            }
+        }
         if (keepImages) { _retainedRun = result; _supportingRuns.AddRange(execution.SupportingRuns); } else execution.Dispose();
-        BuildOverlays(); RefreshSelectedOutputs(); Notify(nameof(RetainedImageBytes)); Notify(nameof(CurrentOutputs));
-        SetStatus(keepImages ? $"运行{(succeeded ? "完成" : "失败")} · {total:F2} ms" + (error is null ? "" : " · " + error)
-            : "运行完成；图像结果超过缓存上限，仅保留数值输出。请使用 ROI 或减少中间图像。");
+        BuildOverlays(); RefreshSelectedOutputs(); NotifyImageMemory(); Notify(nameof(CurrentOutputs));
+        var inactiveVerdict = Nodes.FirstOrDefault(n => n.TypeId is "ResultDecision" or "MultiConditionDecision" &&
+            result.Nodes.TryGetValue(n.NodeId, out var state) && state.SkipReason == NodeSkipReason.InactiveBranch);
+        if (succeeded && inactiveVerdict != null)
+            error = $"「{inactiveVerdict.Name}」本帧判定未执行。请核对控制分支，必要时使用「编辑 → 补齐判定分支」。";
+        if (succeeded && error == null && Nodes.FirstOrDefault(n => n.TypeId == "CircleEdgePoints" &&
+            _outputs.TryGetValue(n.NodeId, out var row) && row.GetValueOrDefault("Valid") is false) is { } circle)
+            error = $"「{circle.Name}」圆边缘不足。打开新手助手查看建议。{WorkflowCheck.CircleHint(circle, false, GuideInput(circle))}";
+        if (succeeded && error == null && Nodes.FirstOrDefault(n => n.TypeId == "CircleFit" &&
+            _outputs.TryGetValue(n.NodeId, out var row) && row.GetValueOrDefault("Valid") is false) is { } fit)
+            error = $"「{fit.Name}」拟合失败。{WorkflowCheck.FitHint(this, fit, false)}";
+        var prefix = IsPartialRun ? "局部调试 · 整体判定待 F5 全流程运行 · " : "";
+        SetStatus(prefix + $"运行{(succeeded ? "完成" : "失败")} · {total:F2} ms" + (error is null ? "" : " · " + error)
+            + (keepImages ? "" : " · 额外图像超过结果缓存上限。请使用较小 ROI 或减少中间图像。"));
     }
     private void RefreshSelectedOutputs()
     {
@@ -776,6 +932,8 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
     private static string BoundText(string text, int maximum) => text.Length <= maximum ? text : text[..maximum] + "…（详情查看完整内容）";
     private static string Summarize(object value) => value switch
     {
+        LineFitOutput fit => Summarize(fit.Result),
+        CircleFitOutput fit => Summarize(fit.Result),
         VisionCollection c => $"{c.Kind} · {c.Count}项（只读集合）",
         VisionItem i => $"{i.Kind} · {i.State} · {i.Origin.Key}",
         CollectionDisplayResult d => d.Summary,
@@ -784,8 +942,8 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
         CameraFrameInfo frame => $"采集 #{frame.Sequence} · {frame.Width}×{frame.Height} {frame.PixelFormat} · {frame.SourceName}",
         ImageFrame image => $"{image.Width}×{image.Height} {image.PixelFormat}",
         TemplateMatchResult m => $"{(m.Success ? "成功" : "失配")} 分数={m.Score:F5} 中心=({m.CenterX:F3},{m.CenterY:F3}) 角度={m.AngleDegrees:F3}° 尺度={m.Scale:F4}" + (m.FailureReason is null ? "" : " " + m.FailureReason),
-        InspectionDecision d => (d.IsOk ? "OK" : "NG") + " " + d.Reason,
-        InspectionReport r => $"{(r.IsOk ? "OK" : "NG")} · Blob={r.BlobCount?.ToString() ?? "—"} · Score={r.MatchScore?.ToString("F3", CultureInfo.InvariantCulture) ?? "—"}" + (r.Communication is null ? "" : " · " + r.Communication.State),
+        InspectionDecision d => d.Verdict + " " + d.Reason,
+        InspectionReport r => $"{r.Verdict} · Blob={r.BlobCount?.ToString() ?? "—"} · Score={r.MatchScore?.ToString("F3", CultureInfo.InvariantCulture) ?? "—"}" + (r.Communication is null ? "" : " · " + r.Communication.State),
         CommunicationStatus c => $"{c.State} · {c.BytesTransferred} B · {c.Description}",
         MeasurementResult m => $"{m.Kind} · {(m.Valid ? "有效" : "无效")} · {m.Unit}" + (m.ErrorReason is null ? "" : " · " + m.ErrorReason),
         OcrResult r => $"OCR · {(r.Success ? "成功" : "未识别")} · {r.Confidence:P1} · {r.Words.Count}词" + (r.FailureReason is null ? "" : " · " + r.FailureReason),
@@ -810,16 +968,17 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
     {
         _selectedOutputInspection = null; Notify(nameof(SelectedOutputInspection));
         SelectedOutputs.Clear(); Results.Clear(); _outputs.Clear(); _englishGeneratedText.Clear();
-        _discardedOutputs.Clear(); _hasPublishedResults = false;
+        _discardedOutputs.Clear(); _hasPublishedResults = false; IsPartialRun = false;
         SetDisplay(_resultPreviewNode is null ? _sourceImage : null);
         RefreshCollectionDisplay(); Notify(nameof(IterationTraces));
         Notify(nameof(CurrentInspectionReport)); Notify(nameof(CurrentOutputs));
         var previous = _retainedRun; _retainedRun = null; previous?.Dispose();
+        foreach (var view in _retainedSourceViews) view.Dispose(); _retainedSourceViews.Clear();
         foreach (var support in _supportingRuns) support.Dispose(); _supportingRuns.Clear();
         foreach (var node in Nodes) { node.Status = node.IsEnabled ? "未运行" : "已禁用"; node.ErrorMessage = ""; node.ExecutionMilliseconds = 0; node.Summary = ""; node.EnglishSummary = ""; }
         if (_resultPreviewNode is not null) RefreshSelectedOutputs();
         else { RestoreEditableRoi(); BuildOverlays(); }
-        Notify(nameof(RetainedImageBytes));
+        NotifyImageMemory();
     }
     private void Invalidate(string message, bool markChanges = true, bool preserveRoiDraft = false)
     {
@@ -830,25 +989,34 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
         SetStatus(message);
     }
     private void ReleaseSource()
-    { SetDisplay(null); var old = _sourceImage; _sourceImage = null; old?.Dispose(); Notify(nameof(RetainedImageBytes)); }
+    { SetDisplay(null); var old = _sourceImage; _sourceImage = null; _previewInputId = null; _largeFilePreview = null; old?.Dispose(); NotifyImageMemory(); }
     private void RestoreEditableRoi()
     {
         if (_pendingRoiBinding) return;
         var roi = SelectedNode?.TypeId switch
         {
             "ROITransform" => SelectedNode.Parameters.Deserialize<ROITransformParameters>(JsonDefaults.Options)?.ReferenceROI,
+            "TemplateMatching" => TemplateSearchRoi(SelectedNode) ?? _document.ROI.FirstOrDefault(),
             "CropImage" or "RotatedCrop" => CropInputSpace(SelectedNode) is not null ? CropParameterRoi(SelectedNode) : null,
-            "OCR" or "BarcodeReader" or "QRCodeReader" or "YoloInference" => RecognitionParameterRoi(SelectedNode) ?? _document.ROI.FirstOrDefault(),
+            "OCR" or "BarcodeReader" or "QRCodeReader" or "YoloInference" =>
+                (HasRegionWire(SelectedNode) ? null : RecognitionParameterRoi(SelectedNode)) ?? _document.ROI.FirstOrDefault(),
             _ => _document.ROI.FirstOrDefault()
         };
         SetEditedRoi(roi is not null && (_displayImage is null || roi.CoordinateSpaceId == _displayImage.CoordinateSpace.Id) ? roi : null);
+    }
+    private RotatedRectRoi? TemplateSearchRoi(EditorNode node)
+    {
+        if (CropInputSpace(node) is not { } space) return null;
+        var options = node.Parameters.Deserialize<TemplateMatchingParameters>(JsonDefaults.Options);
+        return options?.Options.SearchRoi?.ToRotated(space);
     }
     private RotatedRectRoi? RecognitionParameterRoi(EditorNode node)
     {
         var p = node.Parameters;
         if (!p.TryGetProperty("UseRoi", out var use) || use.ValueKind != JsonValueKind.True || CropInputSpace(node) is not { } space) return null;
-        if (!p.TryGetProperty("RoiX", out var x) || !p.TryGetProperty("RoiY", out var y) || !p.TryGetProperty("RoiWidth", out var w) || !p.TryGetProperty("RoiHeight", out var h)) return null;
-        return new RectRoi(x.GetDouble(), y.GetDouble(), w.GetDouble(), h.GetDouble()).ToRotated(space);
+        var defaults = Catalog.Get(node.TypeId).DefaultParameters;
+        double Value(string name) => (p.TryGetProperty(name, out var v) ? v : defaults.GetProperty(name)).GetDouble();
+        return new RectRoi(Value("RoiX"), Value("RoiY"), Value("RoiWidth"), Value("RoiHeight")).ToRotated(space);
     }
     private RotatedRectRoi CropParameterRoi(EditorNode node)
     {
@@ -884,11 +1052,43 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
         if (space is null || space != roi.CoordinateSpaceId)
             throw new InvalidOperationException("ROI 与裁切输入图像坐标空间不一致；请在原图中绘制，或通过已有 ROITransform/CoordinateTransform 显式传递坐标。");
     }
-    private static int IntegerRoi(double value)
+    public bool HasUnboundRegion => _pendingRoiBinding && _editedRoi != null && SelectedNode?.TypeId != "ROITransform";
+
+    private bool HasRegionWire(EditorNode node) => Connections.Any(c => c.Target.Node == node &&
+        c.Target.Name is "CropRectangle" or "ROI" or "Pose2D");
+
+    public bool IsReferenceOnly => HasUnboundRegion || SelectedNode switch
     {
-        if (!double.IsFinite(value) || value < int.MinValue || value > int.MaxValue || Math.Abs(value - Math.Round(value)) > 1e-8)
-            throw new ArgumentException("裁切 ROI 的宽高及普通裁切边界必须为整数像素；请先调整 ROI 尺寸。");
-        return checked((int)Math.Round(value));
+        { TypeId: "YoloInference" or "OCR" or "BarcodeReader" or "QRCodeReader" } n =>
+            HasRegionWire(n) || RecognitionParameterRoi(n) is null,
+        { TypeId: "CropImage" or "RotatedCrop" } n => HasRegionWire(n),
+        { TypeId: "TemplateMatching" } n => TemplateSearchRoi(n) is null,
+        { TypeId: "ROITransform" } => false,
+        _ => true
+    };
+
+    private bool KeepDrawnRegion(string type)
+    {
+        if (!_pendingRoiBinding || type is not ("CropImage" or "RotatedCrop" or "OCR" or "BarcodeReader" or "QRCodeReader" or "YoloInference" or "TemplateMatching" or "CircleEdgePoints"))
+            return false;
+        // Preserve only the user's rectangle, never a previous run's teaching pose or image metadata.
+        _bindingPoses.Clear();
+        _bindingImageSpaces.Clear();
+        return true;
+    }
+
+    private static int PixelSize(double value) => checked((int)Math.Max(1, Math.Round(value, MidpointRounding.AwayFromZero)));
+
+    // Round edges outwards so the selected area stays covered. Remove arithmetic noise
+    // close to exact pixel boundaries before rounding, especially at the image border.
+    private static CropImageOptions SnapRectangle(RotatedRectRoi roi)
+    {
+        static double Clean(double v) => Math.Abs(v - Math.Round(v)) <= 1e-8 ? Math.Round(v) : v;
+        var left = checked((int)Math.Floor(Clean(roi.CenterX - roi.Width / 2)));
+        var top = checked((int)Math.Floor(Clean(roi.CenterY - roi.Height / 2)));
+        var right = checked((int)Math.Ceiling(Clean(roi.CenterX + roi.Width / 2)));
+        var bottom = checked((int)Math.Ceiling(Clean(roi.CenterY + roi.Height / 2)));
+        return new() { X = left, Y = top, Width = checked(right - left), Height = checked(bottom - top) };
     }
     private void SetFormalRoi(RotatedRectRoi roi)
     { if (_document.ROI.Count == 0) _document.ROI.Add(roi); else _document.ROI[0] = roi; }
@@ -896,7 +1096,7 @@ public sealed partial class EditorSession : ObservableObject, IEditorSession
     private void SetBusy(bool value, bool blocking)
     { _blocking = blocking; Set(ref _busy, value, nameof(IsBusy)); }
     private void NotifyProjectProperties()
-    { Notify(nameof(ProjectName)); Notify(nameof(ProjectPath)); Notify(nameof(ResourceRoot)); Notify(nameof(RetainedImageBytes)); }
+    { Notify(nameof(ProjectName)); Notify(nameof(ProjectPath)); Notify(nameof(ResourceRoot)); NotifyImageMemory(); }
     private long BeginRequest() { CheckAlive(); Cancel(); InvalidateAcquisition(); return ++_requests; }
     private void InvalidateAcquisition() { _acquisitionRevision++; Notify(nameof(AcquisitionRevision)); }
     private void CheckAlive() => ObjectDisposedException.ThrowIf(_disposed, this);

@@ -1,0 +1,142 @@
+# Stable key	Simplified Chinese	English
+StationGuardFrames	固定预热图规格，拒绝重复或乱序帧	Lock frame size and format, reject duplicate or out-of-order frames
+StationGuardHelp	正式检测帧号须递增。更换分辨率、像素格式或重置帧号后请重新加载并预热。需配套新版 SDK。	Inspection sequence must increase. Reload and warm up after changing size or format, or resetting sequence. Requires matching SDK.
+StationMenu	上位机接入…	Host integration…
+StationTitle	上位机接入	Host integration
+StationSave	接入测试和导出会读取已保存的工程。保存并继续吗？	Save the current project before testing or exporting?
+StationIdle	待测试	Not tested
+StationInput	图像输入	Image input
+StationInputHelp	接收上位机传入的原始像素。请选择左侧未接线的图像输入节点。	The host sends raw pixels here. Select an ImageInput without incoming connections.
+StationDecision	最终判定	Final decision
+StationDecisionHelp	只列出已接入当前图像的判定与结果显示节点。	Only decisions and result displays connected to this input appear here.
+StationOverlay	返回图形	Overlay source
+StationOverlayHelp	选择集合显示节点，向上位机返回原图坐标下的图形。	Choose a collection display to return graphics in source image coordinates.
+StationAdvanced	预热与节拍设置	Warm-up and timing
+StationWarmCount	预热次数	Warm-up cycles
+StationWarmHelp	允许 3 至 20 次。预热使用标准图，不计入测试统计。	Use 3–20 cycles. Warm-up uses the sample frame and is excluded from the benchmark.
+StationTestCount	测试次数	Test cycles
+StationTarget	目标节拍（毫秒，可选）	Target (ms, optional)
+StationTargetHelp	填写后统计单次调用总耗时超过目标的次数。	Counts calls with end-to-end time above this target.
+StationTimeout	超时（毫秒）	Timeout (ms)
+StationTimeoutHelp	每次指令的等待上限。预热指令包含全部预热轮次。	Maximum wait per command. The warm-up command includes all warm-up cycles.
+StationOffline	离线验证	Offline check
+StationOfflineHelp	上位机独立运行，检测进程在后台接收内存帧。这里用标准图模拟一次送帧。	The host and inspection worker run separately. A sample image simulates a memory frame.
+StationBrowse	选择标准图…	Choose sample…
+StationImageFilter	支持的图像|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff	Supported images|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff
+StationSampleEmpty	尚未选择标准图	No sample selected
+StationSampleHelp	选择能覆盖关键检测步骤的样本。传入图像保持原始宽高。	Select a sample that exercises the critical nodes. The original dimensions are preserved.
+StationRepeat	再次试运行	Test again
+StationTrial	预热并试运行	Warm up and test
+StationTrialHelp	自动加载工程并预热，随后送入一帧，查看判定和总耗时。	Load the project, warm up and test one frame to see the decision and end-to-end time.
+StationBenchmark	性能测试	Benchmark
+StationMeasureHelp	预热后连续测试同一张标准图。可在上方设置测试次数和目标节拍。	Repeat the same sample after warm-up. Set the cycle count and target above.
+StationExport	发布运行包…	Publish package…
+DeliverProject	换电脑继续编辑 · 工程包 (.vspkg)…	Continue editing · Project (.vspkg)…
+DeliverStandalone	双击检测 · 独立运行程序…	Double-click to inspect · Standalone app…
+StationPublishMenu	上位机调用 · 发布工位包…	Host integration · Publish station package…
+PortablePackageMenuHelp	在另一台安装 VF 的电脑上导入 .vspkg。迁移前核对随包资源和外部引用。	Import the .vspkg on another PC with VF installed. Check included assets and external files.
+StandaloneMenuHelp	随包交付 Windows x64 运行环境、工程和资源。完整解压后双击「启动检测.exe」，按 F5 自测。	Includes the Windows x64 runtime, project and assets. Extract all files, open “Start inspection.exe” and press F5.
+StationMenuHelp	Windows x64 上位机传入相机帧。工位包包含检测程序、SDK 和示例。另备测试图片，用 StationTest.exe 预热和换图。	A Windows x64 host supplies frames. Includes the worker, SDK and examples. Use your own images in StationTest.exe for warm-up and retesting.
+DeliverExpected	终判来源 · {0}。请用已知结果的样图按 F5 核对 OK、NG 和 UNKNOWN。	Decision source · {0}. Press F5 with known samples to check OK, NG and UNKNOWN.
+DeliverAmbiguous	候选终判 · {0}。同帧结果冲突时为 UNKNOWN。可在「上位机接入」中指定终判。	Possible decisions · {0}. Conflicting results produce UNKNOWN. Select a decision under Host integration.
+DeliverDataOnly	仅返回数据。请用已知样图按 F5 核对数值，工程不输出产品合格判定。	Data only. Press F5 with a known sample to check the values. This project has no product verdict.
+DeliverStale	所选终判 {0} 不可用，结果将为 UNKNOWN。请在「上位机接入」中重新选择。	Decision {0} is unavailable. The result will be UNKNOWN. Select a decision under Host integration.
+DeliverCheckPackage	预检导出的工程包	Check exported package
+DeliverCheckBatch	预检首个工程包	Check first package
+DeliverCheckStation	打开工位自测	Open station test
+DeliverCheckStandalone	打开程序自测	Open for testing
+DeliverExtractStandalone	解压并打开自测	Extract and test
+DeliverTestFolder	选择解压位置。将创建新的自测文件夹，不会自动开始检测。	Choose a parent folder. A new test folder will be created. Inspection starts only when requested.
+DeliverTestReady	已解压到 {0}。打开后按 F5 自测。	Extracted to {0}. Press F5 in the app to test.
+DeliverFileChanged	交付物已移动或更改。请核对文件，必要时重新导出。	The delivery was moved or changed. Check the files and export again if needed.
+StationChooseExpected	请选择标准图预期结果。	Select the expected sample result.
+StationSpecialRecipe	专用配方发布…	Publish dedicated recipe…
+StationUseOutput	作为上位机输出…	Send to host…
+StationChooseOutputs	上位机输出	Host outputs
+StationPickDecision	请选择最终判定，或选择「无判定」。	Choose a final decision or select No decision.
+StationAffects	影响判定	Required
+StationAffectsHelp	勾选后，字段无效时合格结果变为无有效判定。已有 NG 仍保留。未勾选时只返回数据。	If checked, a missing value changes OK to UNKNOWN. NG is preserved. Unchecked fields only return data.
+StationReady	已预热	Ready
+StationReadyHelp	换图时复用当前检测进程。修改工程、配置或标准图后会重新预热。	Test more images with this worker. Project, settings or reference changes trigger a new warm-up.
+StationDiscard	放弃修改并关闭	Discard and close
+StationSaveFailed	配置未保存。请修正后关闭，或选择放弃修改。{0}	Settings were not saved. Correct the issue or discard your changes. {0}
+StationSaveBindings	保存配置	Save settings
+StationSettingsSaved	已保存上位机配置。	Host settings saved.
+StationSource	算子与端口	Operator and port
+StationAddOutput	添加	Add
+StationDropOutput	移除	Remove
+StationName	字段名	Field name
+StationUnit	单位	Unit
+StationUnitHint	仅标注单位，不换算数值。算子声明的单位会自动保留。	Labels only. Values are never converted. Declared units are preserved.
+StationChooseNode	选择算子	Choose operator
+StationChoosePort	选择输出端口	Choose output
+StationBadPort	此端口不属于当前输入，或不支持传出。请检查连线和类型。	Check the connection and type. This output is unavailable for the selected input.
+StationChooseAgain	原配置的输入、判定或图形已失效，请重新选择。	Reselect the missing input, decision or graphics.
+StationTryOther	换图试运行…	Test another image…
+StationTryOtherHelp	保留标准图预热，另选一张图查看实际返回。发布仍用标准图复验。	Warm up with the reference and inspect another frame. Publishing still checks the reference.
+StationTestFrame	试运行图片  {0}	Test image  {0}
+StationGone	失效，请移除或重新接线	Unavailable. Remove or reconnect.
+StationFieldsChanged	与上一次发布相比，以下对外字段或输入已更改。请确认上位机支持新接口后再继续。{0}仍要生成新版本吗？	These host fields or inputs changed since the last publication. Confirm compatibility with your host.{0}Publish a new version?
+StationInvalidSettings	上位机配置文件损坏或与工程不匹配。请检查文件。	The host settings file is damaged or belongs to another project. Check the file.
+StationSavedOnlyPackage	运行包已发布至 {0}，本地配置保存失败。{1}	Package published to {0}. Local settings could not be saved. {1}
+StationPreview	上位机实际返回	Host response
+StationMessagePrefixStopped	检测进程未返回结果，请重新加载并预热。	No worker response. Reload and warm up before resuming.
+StationMessageMissingQr	这张图的检测区域内未读到二维码。	No QR code was decoded in the current image/ROI.
+StationMessageMissingBar	这张图的检测区域内未读到支持的一维码。	No supported one-dimensional barcode was decoded in the current image/ROI.
+StationMissingValue	无有效值	Unavailable
+StationPreviewJson	完整结果 JSON	Full result JSON
+StationNoFields	可选。也可以在画布上右键输出端口添加。	Optional. You can also right-click an output on the canvas.
+StationPreflight	正在用发布包预热并试运行…	Warming up and testing the published worker…
+StationCheckOutput	标准图未产生有效输出，请核对后重新发布。	Check the reference frame. A selected output was unavailable.
+StationRunOnly	已执行，无合格判定	Completed without a verdict
+StationDuplicateOutput	此端口已添加。	This output was already added.
+StationEmptySource	本工程没有可传出的数据端口。	This project has no supported outputs.
+StationReport	保存报告…	Save report…
+StationResults	本次结果	Results
+StationTimes	算子耗时 · 从慢到快	Node timings · slowest first
+StationNeedInput	请添加并启用「图像输入」，将它的左侧端口留空。	Add and enable an ImageInput with no incoming connections.
+StationNoDecision	无判定	No decision
+StationNoGraphics	不返回图形	No graphics
+StationPickHint	请选择标准图。	Select a reference image.
+StationSkippedDecision	本帧判定未执行，请检查所选节点与分支。	The decision did not run for this frame. Check the selected node and branch.
+StationExpected	标准图预期结果	Expected sample result
+StationExpectedHelp	有终判时选择 OK 或 NG。选择无判定后只验证数据。发布前将加载实际运行包并核对标准图。	Choose OK or NG. Select no decision for data only. Publishing checks the sample against the staged worker.
+StationDataOnly	仅返回数据	Data only
+StationExpectationFailed	标准图预期 {0}，实际 {1}。请确认样图、终判节点和公差。	Expected {0}, got {1}. Check the sample, final decision and tolerances.
+StationFormatHint	输入格式为 {0}。标准图与上位机传帧使用相同的图像输入设置。	Input format is {0}. Sample and host frames use the same ImageInput settings.
+StationRawInput	跟随原图	Source format
+StationFormatPair	传入 {0} → 节点输出 {1}。如需灰度测量，请设置 Mono8。	Received {0} → node output {1}. Select Mono8 for grayscale measurement.
+StationVerifiedSave	发布包预热通过 · 终判 {0} · 实测 {1}。已保存到 {2}	Package warm-up passed · Decision {0} · Actual {1}. Saved to {2}
+StationSampleHint	标准图仅供测试，切换图片不会修改工程。	Changing the test image leaves the project unchanged.
+StationInvalidLimits	预热次数应为 3 至 20，超时应为 100 至 600000 毫秒。	Use 3–20 warm-up cycles and a timeout of 100–600000 ms.
+StationInvalidTarget	目标节拍应为正数，留空可跳过。	Enter a positive target time or leave it blank.
+StationInvalidCount	测试次数应为 1 至 10000。	Use 1–10000 test cycles.
+StationNeedRuntime	缺少检测程序。请从完整的 VF 发行目录启动。	Inspection worker missing. Start VF from the complete release folder.
+StationProgress	{0}  {1} / {2}	{0}  {1} / {2}
+StationWarming	预热中	Warming up
+StationStabilizing	确认耗时是否稳定	Checking stability
+StationTesting	测试中	Testing
+StationReading	正在读取标准图…	Reading sample…
+StationLoading	加载中	Loading
+StationRunInfo	{0} × {1} 像素  ·  预热 {2} 次  ·  首次预热 {3:F2} ms	{0} × {1} pixels  ·  {2} warm-up cycles  ·  First warm-up {3:F2} ms
+StationAverage	平均总耗时	Mean total
+StationP95Help	至少 95% 的测试帧在该时间内完成。	At least 95% of the test frames completed within this time.
+StationP99Help	至少 99% 的测试帧在该时间内完成。	At least 99% of the test frames completed within this time.
+StationResultsTime	测试 {0} 次  ·  预热后首帧 {1:F2} ms  ·  最快 {2:F2} ms  ·  最慢 {3:F2} ms	{0} tests  ·  First after warm-up {1:F2} ms  ·  Min {2:F2} ms  ·  Max {3:F2} ms
+StationBreakdown	平均写入 {0:F2} ms  ·  引擎 {1:F2} ms  ·  其他 {2:F2} ms	Mean transfer {0:F2} ms  ·  Engine {1:F2} ms  ·  Other {2:F2} ms
+StationPeak	检测进程峰值内存 {0:F1} MiB	Peak worker memory {0:F1} MiB
+StationOver	目标 {0:G} ms  ·  超出目标 {1} 次	Target {0:G} ms  ·  Over target {1} times
+StationBenchDone	性能测试完成。展开算子耗时可查看每步平均值。	Benchmark complete. Expand node timings for the average time per step.
+StationFailed	执行异常	Execution failed
+StationTrialTime	{0}  ·  总耗时 {1:F2} ms  ·  引擎 {2:F2} ms	{0}  ·  Total {1:F2} ms  ·  Engine {2:F2} ms
+StationDefects	缺陷数 {0}	Defects {0}
+StationAlarmSegments	报警段数 {0}	Alarm segments {0}
+StationLimited	返回图形已达到显示上限。	Graphics were truncated at the display limit.
+StationTrialDone	试运行完成，未计入生产结果。	Test complete. No production result was published.
+StationComplete	已完成	Complete
+StationNoReport	请先执行一次测试。	Run a test before saving a report.
+StationSaved	已保存到 {0}	Saved to {0}
+StationExportFolder	选择运行包保存目录	Choose where to publish the package
+StationExporting	导出中	Exporting
+StationCancelled	已取消	Cancelled
+StationTimeoutState	已超时	Timed out

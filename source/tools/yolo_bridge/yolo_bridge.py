@@ -19,6 +19,51 @@ MAX_REQUEST_BYTES = 65536
 MAX_OUTPUT_BYTES = 8 * 1024 * 1024
 
 
+def prepare_candidates(raw, names, config, output_format, selected, truncated, per_image=None):
+    """Apply the class selection before the decoder spends its per-image max_det."""
+    import numpy as np
+    a = np.asarray(raw)
+    # Do not turn malformed output into a successful empty detection.
+    if a.ndim != 3 or not np.isfinite(a).all():
+        raise ValueError('Invalid or non-finite YOLO output.')
+    end_to_end = output_format == 'xyxy_conf_class'
+    if end_to_end:
+        if a.shape[-1] != 6:
+            raise ValueError('Invalid end-to-end YOLO output.')
+        scores, ids = a[:, :, 4], a[:, :, 5]
+        if np.any((scores < 0) | (scores > 1)):
+            raise ValueError('Invalid YOLO confidence.')
+        valid_ids = ids[scores > config.conf]
+        if np.any((valid_ids != np.rint(valid_ids)) | (valid_ids < 0) | (valid_ids >= len(names))):
+            raise ValueError('Invalid class ID in YOLO output.')
+    elif output_format == 'xywh_class_scores' and names and a.shape[1] == 4 + len(names):
+        # Select the original argmax. Removing channels first would relabel the object.
+        scores, ids = a[:, 4:, :].max(axis=1), a[:, 4:, :].argmax(axis=1)
+    else:
+        raise ValueError('Unsupported YOLO output layout.')
+    active = scores > config.conf
+    if selected:
+        keep = np.isin(ids, list(selected))
+        active &= keep
+        a = a.copy()
+        if end_to_end:
+            a[:, :, 4][~keep] = 0
+        else:
+            a[:, 4:, :] *= keep[:, None, :]
+    for row, mask in zip(ids, active):
+        hits = row[mask]
+        dropped_ids = set()
+        if len(hits) > config.max_det:
+            # Dense heads perform NMS before capping. Conservatively keep the possible
+            # classes so a downstream-only filter cannot silently report zero defects.
+            dropped = hits[config.max_det:] if end_to_end else hits
+            dropped_ids.update(map(int, np.unique(dropped)))
+            truncated.update(dropped_ids)
+        if per_image is not None:
+            per_image.append(dropped_ids)
+    return a
+
+
 def run(request, cache=None):
     started = time.perf_counter()
     timings = {}
@@ -73,12 +118,19 @@ def run(request, cache=None):
     if count > 4096 or count * config.max_det > 1_000_000:
         raise ValueError('Tile count/candidate count exceeds the 4096-tile / 1000000-candidate per-run budget.')
     timings['validate_import_ms'] = (time.perf_counter()-started)*1000
-    # Observe actual existing backend stages; wrappers never alter tensors/results.
+    # This stdio worker executes one request at a time. Filtering is local to the
+    # request even when the backend itself is cached between frames.
+    truncated = set()
     for function, key in [('letterbox_batch','preprocess_ms'),('decode_output','postprocess_ms')]:
         original = getattr(backend_module, function)
         def measured(*args, _f=original, _key=key, **kwargs):
             t = time.perf_counter()
-            try: return _f(*args, **kwargs)
+            try:
+                if _key == 'postprocess_ms':
+                    raw, images, size, labels, cfg, layout = args
+                    raw = prepare_candidates(raw, labels, cfg, layout, selected, truncated)
+                    return _f(raw, images, size, labels, cfg, layout)
+                return _f(*args, **kwargs)
             finally: timings[_key] = timings.get(_key, 0.) + (time.perf_counter()-t)*1000
         setattr(backend_module, function, measured)
     from core.inference import service as service_module
@@ -119,7 +171,8 @@ def run(request, cache=None):
     return dict(schema_version=1, success=True, request_id=request.get('request_id'),
                 image_frame_id=request.get('image_frame_id'), run_id=request.get('run_id'), timings=timings, model_sha256=digest,
                 width=result['width'], height=result['height'], provider=result['provider'],
-                tile_count=result['tile_count'], inference_ms=result['inference_ms'], boxes=boxes)
+                tile_count=result['tile_count'], inference_ms=result['inference_ms'], boxes=boxes,
+                truncated_class_ids=sorted(truncated))
 
 
 def main():

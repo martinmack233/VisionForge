@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using VisionPlatform.Contracts.Acquisition;
+using VisionPlatform.Contracts.Measurement;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Contracts.Recognition;
 using VisionPlatform.Runtime.Graph;
@@ -11,23 +13,26 @@ using static VisionPlatform.Runtime.Projects.ProjectResourcePaths;
 namespace VisionPlatform.Runtime.Projects;
 
 /// <summary>One portable envelope around ProjectStore. Does not execute or initialize plugins/devices.</summary>
-public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictionary<string, string>? algorithms = null)
+public sealed partial class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictionary<string, string>? algorithms = null)
 {
     public const int MaximumEntries = 4096;
     public const long MaximumFileBytes = 512L * 1024 * 1024;
     public const long MaximumExpandedBytes = 2L * 1024 * 1024 * 1024;
+    private const int MaximumManifestBytes = 1_000_000;
     private const string ProjectEntry = "project.json";
+    private const string StationEntry = ProjectEntry + StationProjectSettings.Suffix;
     private const long MaximumCalibrationBytes = 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonDefaults.Options) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 64 };
     private readonly ProjectStore _store = new(registry, algorithms);
-    private sealed record Content(string Name, byte[]? Bytes, string? Source, string Hash, long Length);
-    private static bool IsImage(string path) => new[] { ".png", ".bmp", ".jpg", ".jpeg", ".tif", ".tiff" }.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+    private sealed record Content(string Name, byte[]? Bytes, string? Source, string Hash, long Length, DateTime? Modified = null);
+    private static bool IsImage(string path) => VirtualCameraFiles.IsImage(path);
     private static bool IsDataFile(string path)=>new[]{".txt",".json",".csv",".bin"}.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase)&&!Path.GetFileName(path).StartsWith(".env",StringComparison.OrdinalIgnoreCase);
-    private static bool IsCalibration(string kind) => kind is "ColorCalibration" or "CameraCalibration" or "EyeToHandCalibration";
+    private static bool IsCalibration(string kind) => kind is "ColorCalibration" or "CameraCalibration" or "EyeToHandCalibration" or "PlanarCalibration";
     private static bool IsCalibrationJson(string path) => Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase)
         && !Path.GetFileName(path).StartsWith(".env", StringComparison.OrdinalIgnoreCase);
 
-    private static void ValidateCalibrationEnvelope(string kind, Stream stream)
+    private static void ValidateCalibrationEnvelope(string kind, Stream stream, List<string>? requirements = null,
+        bool requirePoseCoverage = false)
     {
         using var document = JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 24 });
         var root = document.RootElement;
@@ -40,6 +45,33 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
         static bool HasArray(JsonElement item, string key) =>
             item.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.Array;
 
+        void CheckCoverage(JsonElement source, string field)
+        {
+            double? angle = null;
+            if (source.ValueKind == JsonValueKind.Object && source.TryGetProperty(field, out var value) &&
+                value.ValueKind != JsonValueKind.Null)
+            {
+                if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number) ||
+                    !double.IsFinite(number) || number is < 0 or > 180)
+                    throw new InvalidDataException("标定板法线最大夹角必须在 0 到 180 度之间。");
+                angle = number;
+            }
+            if (CalibrationPoseCoverage.Warning(angle) is not { } warning) return;
+            if (requirePoseCoverage) throw new InvalidDataException(warning);
+            if (requirements != null && !requirements.Contains(warning)) requirements.Add(warning);
+        }
+
+        if (kind == "PlanarCalibration")
+        {
+            if (!HasVersion(root, "Version") || !HasString(root, "Type", "visionforge.planar-calibration") ||
+                !HasString(root, "Unit", "mm") ||
+                !root.TryGetProperty("Verified", out var passed) || passed.ValueKind != JsonValueKind.True ||
+                !HasArray(root, "Matrix") || !HasArray(root, "Region"))
+                throw new InvalidDataException("方案包中的四轴平面标定资源格式不受支持或未通过独立验证。");
+            root.TryGetProperty("Camera", out var camera);
+            CheckCoverage(camera, "MaximumViewNormalAngle");
+            return;
+        }
         if (kind == "EyeToHandCalibration")
         {
             var legacy = HasVersion(root, "schema_version") && HasArray(root, "base_T_camera");
@@ -54,6 +86,8 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
                 !root.TryGetProperty("validation_passed", out var passed) || passed.ValueKind != JsonValueKind.True ||
                 !HasArray(root, "camera_matrix") || !HasArray(root, "distortion"))
                 throw new InvalidDataException("相机外参资源须包含已验证的米制 base_T_camera 或 end_T_camera 矩阵及内参。");
+            root.TryGetProperty("evidence", out var details);
+            CheckCoverage(details, "IntrinsicsMaximumViewNormalAngle");
             return;
         }
         if (kind == "CameraCalibration")
@@ -61,6 +95,7 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
             if (!HasVersion(root, "SchemaVersion") || !HasString(root, "Model", "opencv-pinhole-k1-k2-p1-p2-k3")
                 || !HasArray(root, "Distortion"))
                 throw new InvalidDataException("相机标定资源版本或针孔模型不受支持。");
+            CheckCoverage(root, "MaximumViewNormalAngle");
             return;
         }
 
@@ -77,7 +112,8 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
     }
     private static string Hash(byte[] value) => Convert.ToHexString(SHA256.HashData(value)).ToLowerInvariant();
     public static string HashFile(string path) { using var s = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(s)).ToLowerInvariant(); }
-    private static byte[] Bytes(object value) => JsonSerializer.SerializeToUtf8Bytes(value, Json);
+    private static readonly JsonSerializerOptions CompactJson = new(Json) { WriteIndented = false };
+    private static byte[] Bytes(object value) => JsonSerializer.SerializeToUtf8Bytes(value, CompactJson);
     private static async Task<string> TransferAsync(Stream input, Stream? output, long expected, CancellationToken ct)
     {
         if (expected < 0 || expected > MaximumFileBytes) throw new InvalidDataException("文件预算无效。");
@@ -128,9 +164,16 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
     }
     public async Task<PackageManifest> ExportAsync(string projectPath, string packagePath, PackageExportOptions? options = null, CancellationToken ct = default)
     {
+        var target = Path.GetFullPath(packagePath);
+        if (File.Exists(target)) throw new IOException("包文件已存在，请使用新名称，未覆盖。");
+        var plan = await PrepareExportAsync(projectPath, options, ct).ConfigureAwait(false);
+        return await plan.WriteAsync(target, ct).ConfigureAwait(false);
+    }
+
+    public async Task<PackageExportPlan> PrepareExportAsync(string projectPath, PackageExportOptions? options = null, CancellationToken ct = default)
+    {
         options ??= new();
         if (options.IncludeModels && !options.ConfirmAssetRights) throw new ArgumentException("携带模型/语言资源需要明确确认有权携带；默认仅记录外部引用。");
-        var target = Path.GetFullPath(packagePath); if (File.Exists(target)) throw new IOException("包文件已存在，请使用新名称，未覆盖。");
         var source = Path.GetFullPath(projectPath); var root = Path.GetDirectoryName(source)!;
         if (new FileInfo(source).Length > 4_000_000) throw new InvalidDataException("工程JSON超出4MB预算。");
         var project = await _store.LoadAsync(source, ct).ConfigureAwait(false);
@@ -139,14 +182,21 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
         doc["AiProject"] = null;
         var manifest = new PackageManifest { ProjectId = project.ProjectId, ProjectName = project.ProjectName, Algorithms = new(project.AlgorithmVersion), AiProjectId = project.AiProject?.ProjectId, AiWorkspaceId = project.AiProject?.WorkspaceId };
         var contents = new List<Content>(); var resourceCounter = 0;
-        Content FileContent(string name, string path)
+        var virtualFiles = new Dictionary<string, Content>(StringComparer.OrdinalIgnoreCase);
+        Content FileContent(string name, string path, bool virtualFrame = false)
         {
+            ct.ThrowIfCancellationRequested();
             if (!File.Exists(path)) throw new FileNotFoundException("导出依赖缺失：" + path);
             if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("资源不能是符号链接/重解析点。");
             var size = new FileInfo(path).Length; if (size > MaximumFileBytes) throw new InvalidDataException("资源超过512 MiB预算。");
-            return new(SafeName(name), null, path, HashFile(path), size);
+            // Size the manifest before hashing a potentially large image set. No placeholder is written to disk.
+            if (!virtualFrame) return new(SafeName(name), null, path, HashFile(path), size);
+            var item = new Content(SafeName(name), null, path, new string('0', 64), size, File.GetLastWriteTimeUtc(path));
+            if (!virtualFiles.TryAdd(item.Name, item)) throw new InvalidDataException("虚拟相机图片名冲突，请检查大小写。");
+            return item;
         }
-        string AddResource(string kind, string path, string binding, bool include, bool standaloneModel = false)
+        string AddResource(string kind, string path, string binding, bool include, bool standaloneModel = false,
+            bool requirePoseCoverage = false)
         {
             ct.ThrowIfCancellationRequested(); path = ProjectStore.ResolveResourcePath(root, path);
             var id = "r" + (++resourceCounter).ToString("D4"); var prefix = "resources/" + id + "/";
@@ -154,10 +204,16 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
             if (kind is "OcrLanguage" or "VirtualFolder")
             {
                 if (!Directory.Exists(path)) throw new DirectoryNotFoundException("外部资源目录缺失：" + path);
-                var accepted = Directory.EnumerateFiles(path).Where(p => kind == "OcrLanguage" ? Path.GetExtension(p) == ".traineddata" : new[] { ".png", ".bmp", ".jpg", ".jpeg", ".tif", ".tiff" }.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)).ToArray();
-                if (accepted.Length is 0 or > 256) throw new InvalidDataException("目录资源需要1..256个明确的图像/字库文件。");
+                if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+                    throw new InvalidDataException("资源目录不能是符号链接或重解析点。");
+                var accepted = kind == "VirtualFolder" ? VirtualCameraFiles.Read(path, ct)
+                    : Directory.EnumerateFiles(path).Where(p => Path.GetExtension(p) == ".traineddata")
+                        .Take(257).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+                if (kind == "OcrLanguage" && accepted.Length is 0 or > 256) throw new InvalidDataException($"目录资源需要 1 至 256 个字库文件，请选择专用目录：{path}");
+                if (kind == "VirtualFolder" && virtualFiles.Count + accepted.Length > VirtualCameraFiles.MaximumFiles)
+                    throw new InvalidDataException("多路虚拟相机累计超过 10000 张，请按配对关系分目录后另存工程副本。");
                 local = prefix.TrimEnd('/');
-                files.AddRange(accepted.Select(p => FileContent(prefix + Path.GetFileName(p), p)));
+                files.AddRange(accepted.Select(p => FileContent(prefix + Path.GetFileName(p), p, kind == "VirtualFolder")));
             }
             else
             {
@@ -169,7 +225,7 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
                         throw new InvalidDataException("标定资源必须为不超过 1 MiB 的 JSON 文件。");
                     using var stream = File.OpenRead(path);
                     if (stream.Length > MaximumCalibrationBytes) throw new InvalidDataException("标定资源超出 1 MiB 预算。");
-                    ValidateCalibrationEnvelope(kind, stream);
+                    ValidateCalibrationEnvelope(kind, stream, manifest.MachineRequirements, requirePoseCoverage);
                 }
                 files.Add(FileContent(local, path));
                 if (kind == "Model")
@@ -207,9 +263,22 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
             var resource = NodeResource(type);
             if (resource is { } field && p[field.Key]?.GetValue<string>() is { Length: > 0 } value)
             {
-                var include = field.Kind switch { "Model" or "OcrLanguage" => options.IncludeModels, "VirtualFolder" => false, _ => true };
+                var include = field.Kind switch
+                {
+                    "Model" or "OcrLanguage" => options.IncludeModels,
+                    "VirtualFolder" => options.IncludeVirtualImages,
+                    _ => true
+                };
                 var standaloneModel = type == "YoloInference" && IsBuiltInYolo(p);
-                p[field.Key] = AddResource(field.Kind, value, pointer + "/Parameters/" + field.Key, include, standaloneModel);
+                var strict = IsCalibration(field.Kind) && node["IsEnabled"]?.GetValue<bool>() != false &&
+                    p["RequirePoseCoverage"]?.GetValue<bool>() == true;
+                p[field.Key] = AddResource(field.Kind, value, pointer + "/Parameters/" + field.Key, include, standaloneModel, strict);
+                if (field.Kind == "VirtualFolder")
+                {
+                    VirtualCameraFiles.CheckSequence(manifest.Resources[^1].Files.Select(f => f.Path), p["FrameSequenceSha256"]?.GetValue<string>());
+                    // Each imported batch will be pinned to its own verified list, even for a pre-0.7.1 package.
+                    p.Remove("FrameSequenceSha256");
+                }
                 if (IsCalibration(field.Kind))
                 {
                     var actual = manifest.Resources[^1].Files[0].Sha256;
@@ -255,13 +324,20 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
         }
         void AddBytes(string name, byte[] bytes) => contents.Add(new(name, bytes, null, Hash(bytes), bytes.Length));
         AddBytes(ProjectEntry, System.Text.Encoding.UTF8.GetBytes(doc.ToJsonString(Json)));
+        StationProjectSettings.Read(source, project.ProjectId, out var stationSettings);
+        if (stationSettings != null) AddBytes(StationEntry, stationSettings);
         if (File.Exists(source + ".editor.json"))
         {
             var layout = await File.ReadAllBytesAsync(source + ".editor.json", ct); if (layout.Length > 1_000_000) throw new InvalidDataException("布局超出预算。"); AddBytes("project.json.editor.json", layout);
         }
-        if (contents.Count > MaximumEntries - 1 || contents.Sum(c => c.Length) > MaximumExpandedBytes) throw new InvalidDataException("工程包超过资源预算。");
         if (contents.Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != contents.Count) throw new InvalidDataException("工程资源同名冲突。");
         manifest.Files.AddRange(contents.Select(c => new PackageFile(c.Name, c.Hash, c.Length)));
+        return PlanArchives(manifest, contents, virtualFiles, ct);
+    }
+
+    private static async Task<PackageManifest> WriteArchiveAsync(string target, PackageManifest manifest, IEnumerable<Content> contents, CancellationToken ct)
+    {
+        if (File.Exists(target) || Directory.Exists(target)) throw new IOException("包文件已存在，请使用新名称，未覆盖。");
         var parent = Path.GetDirectoryName(target)!; Directory.CreateDirectory(parent); var temporary = Path.Combine(parent, ".package-" + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
@@ -315,11 +391,11 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
                 throw new InvalidDataException("工程包包含同名冲突、链接或超额文件。");
         }
         var metadata = zip.GetEntry("manifest.json") ?? throw new InvalidDataException("缺少manifest.json。");
-        if (metadata.Length > 1_000_000) throw new InvalidDataException("清单超过预算。");
+        if (metadata.Length > MaximumManifestBytes) throw new InvalidDataException("清单超过预算。");
         PackageManifest manifest;
         await using (var stream = metadata.Open()) manifest = await JsonSerializer.DeserializeAsync<PackageManifest>(stream, Json, ct) ?? throw new InvalidDataException("空清单。");
         if (manifest.PackageVersion != 1 || manifest.Files is null || manifest.Resources is null || manifest.Algorithms is null || manifest.MachineRequirements is null) throw new InvalidDataException("不支持的包版本/清单结构。");
-        if (manifest.Files.Count != zip.Entries.Count - 1 || manifest.Files.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != manifest.Files.Count || manifest.Resources.Select(r => r.Id).Distinct().Count() != manifest.Resources.Count) throw new InvalidDataException("文件清单重复或存在未声明内容。");
+        if (manifest.Files.Count != zip.Entries.Count - 1 || manifest.Files.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != manifest.Files.Count || manifest.Resources.Select(r => r.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != manifest.Resources.Count) throw new InvalidDataException("文件清单重复或存在未声明内容。");
         foreach (var file in manifest.Files)
         {
             SafeName(file.Path); var entry = zip.GetEntry(file.Path) ?? throw new InvalidDataException("声明的资源缺失：" + file.Path);
@@ -327,6 +403,7 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
             await using var stream = entry.Open(); var hash = await TransferAsync(stream, null, file.Bytes, ct);
             if (!hash.Equals(file.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("内容哈希不一致：" + file.Path);
         }
+        var declared = manifest.Files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
         foreach (var resource in manifest.Resources)
         {
             SafeName(resource.PortablePath);
@@ -341,12 +418,16 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
                 resource.Kind == "Model" && (resource.Files.Count is < 1 or > 2 || portable is null ||
                     !string.Equals(Path.GetExtension(portable.Path), ".onnx", StringComparison.OrdinalIgnoreCase) ||
                     resource.Files.Count == 2 && !resource.Files.Any(f => f.Path == Path.GetDirectoryName(resource.PortablePath)!.Replace('\\', '/') + "/deployment.json")) ||
-                resource.Kind == "VirtualFolder" && resource.Files.Any(f => !IsImage(f.Path)) ||
+                resource.Kind == "VirtualFolder" && (resource.Files.Count > VirtualCameraFiles.MaximumFiles || resource.PortablePath != "resources/" + resource.Id ||
+                    resource.Files.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != resource.Files.Count ||
+                    resource.Files.Any(f => !IsImage(f.Path) || f.Path != resource.PortablePath + "/" + Path.GetFileName(f.Path))) ||
                 resource.Kind == "OcrLanguage" && resource.Files.Any(f => Path.GetExtension(f.Path).ToLowerInvariant() != ".traineddata")) throw new InvalidDataException("资源文件形态不支持；不接受数据库/环境/可执行文件作为图像资源。");
             foreach (var file in resource.Files)
             {
                 SafeName(file.Path);
-                if (file.Bytes < 0 || file.Bytes > MaximumFileBytes || file.Sha256.Length != 64 || !file.Sha256.All(Uri.IsHexDigit) || resource.Included && !manifest.Files.Contains(file) || !resource.Included && manifest.Files.Any(f => f.Path == file.Path)) throw new InvalidDataException("资源清单与文件内容不符。");
+                if (file.Bytes < 0 || file.Bytes > MaximumFileBytes || file.Sha256.Length != 64 || !file.Sha256.All(Uri.IsHexDigit) ||
+                    declared.TryGetValue(file.Path, out var actual) != resource.Included || resource.Included && actual != file)
+                    throw new InvalidDataException("资源清单与文件内容不符。");
             }
             if (resource.Kind == "Template")
             {
@@ -367,6 +448,15 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
         if (projectEntry.Length > 4_000_000) throw new InvalidDataException("工程JSON超出4MB预算。");
         await using var input = projectEntry.Open(); var project = await JsonSerializer.DeserializeAsync<ProjectDocument>(input, Json, ct) ?? throw new InvalidDataException("空工程。");
         ValidateResourceBindings(manifest, project);
+        if (zip.GetEntry(StationEntry) is { } station)
+        {
+            if (station.Length > StationProjectSettings.MaxBytes)
+                throw new InvalidDataException("上位机配置超过 512 KiB。");
+            await using var stream = station.Open();
+            var data = new byte[(int)station.Length];
+            await stream.ReadExactlyAsync(data, ct);
+            StationProjectSettings.Parse(data, project.ProjectId);
+        }
         return (manifest, project);
     }
     private static bool IsBuiltInYolo(JsonObject parameters) =>
@@ -410,7 +500,7 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
         }
         if (expected.Keys.Any(p => !bound.Contains(p))) throw new InvalidDataException("工程引用了未声明的外部资源。");
         var resourceFiles = manifest.Resources.Where(r => r.Included).SelectMany(r => r.Files).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
-        if (manifest.Files.Any(f => f.Path is not (ProjectEntry or "project.json.editor.json") && !resourceFiles.Contains(f.Path))) throw new InvalidDataException("清单含未声明的额外文件。");
+        if (manifest.Files.Any(f => f.Path is not (ProjectEntry or "project.json.editor.json" or StationEntry) && !resourceFiles.Contains(f.Path))) throw new InvalidDataException("清单含未声明的额外文件。");
     }
     public async Task<string> ImportAsync(string package, PackageImportOptions options, CancellationToken ct = default)
     {
@@ -422,6 +512,13 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
         if (string.IsNullOrWhiteSpace(name) || name.Length > 120) throw new ArgumentException("工程名称需要1..120字符。");
         var doc = JsonSerializer.SerializeToNode(project, Json)!.AsObject();
         if (options.Relocations is not null && options.Relocations.Keys.Any(k => !manifest.Resources.Any(r => !r.Included && r.Id == k))) throw new InvalidDataException("重定位清单包含未知或随包资源ID。");
+        foreach (var camera in manifest.Resources.Where(r => r.Kind == "VirtualFolder"))
+        {
+            // Older packages used case-insensitive sorting. Playback has always used ordinal order.
+            var fingerprint = VirtualCameraFiles.SequenceHash(camera.Files.Select(f => f.Path).Order(StringComparer.Ordinal));
+            foreach (var binding in camera.Bindings)
+                Set(doc, binding[..binding.LastIndexOf('/')] + "/FrameSequenceSha256", fingerprint);
+        }
         foreach (var resource in manifest.Resources.Where(r => !r.Included))
         {
             if (options.Relocations is null || !options.Relocations.TryGetValue(resource.Id, out var replacement) || !Path.IsPathFullyQualified(replacement)) throw new InvalidDataException("外部资源尚未重定位：" + resource.Id + " (" + resource.Kind + ")。");
@@ -429,12 +526,22 @@ public sealed class ProjectPackageStore(NodeRegistry registry, IReadOnlyDictiona
                 throw new InvalidDataException("重定位模型文件名必须与原deployment.json契约保持一致；请选择正确文件，不自动改写模型部署契约。");
             if (resource.Kind == "Model" && !string.Equals(Path.GetExtension(replacement), ".onnx", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("请选择 .onnx 文件进行模型重定位。");
+            if (resource.Kind == "VirtualFolder")
+            {
+                var frames = VirtualCameraFiles.Read(replacement, ct);
+                var expected = resource.Files.Select(f => Path.GetFileName(f.Path)).Order(StringComparer.Ordinal);
+                if (!frames.Select(f => Path.GetFileName(f)).SequenceEqual(expected, StringComparer.Ordinal))
+                    throw new InvalidDataException($"虚拟相机 {resource.Id} 需原图 {resource.Files.Count} 张，所选目录有 {frames.Length} 张。请移出多余图片，恢复缺失图片及原文件名（含大小写）。");
+            }
             foreach (var file in resource.Files)
             {
+                ct.ThrowIfCancellationRequested();
                 var path = resource.Kind is "VirtualFolder" or "OcrLanguage" ? Path.Combine(replacement, Path.GetFileName(file.Path)) :
                     file.Path == resource.PortablePath ? replacement : Path.Combine(Path.GetDirectoryName(replacement)!, Path.GetFileName(file.Path));
                 if (!File.Exists(path)) throw new FileNotFoundException("重定位资源缺失：" + resource.Id);
-                if (new FileInfo(path).Length != file.Bytes || !HashFile(path).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("重定位资源哈希变化：" + resource.Id + "；拒绝沿用旧验证状态，请在源工程重新校验后导出。");
+                await using var stream = File.OpenRead(path);
+                if (stream.Length != file.Bytes || !(await TransferAsync(stream, null, file.Bytes, ct)).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("重定位资源哈希变化：" + resource.Id + "；拒绝沿用旧验证状态，请在源工程重新校验后导出。");
             }
             foreach (var binding in resource.Bindings) Set(doc, binding, Path.GetFullPath(replacement));
         }

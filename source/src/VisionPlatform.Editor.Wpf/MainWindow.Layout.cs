@@ -17,6 +17,7 @@ public partial class MainWindow
     private const double InspectorSplitterWidth = 7;
     private bool _compactInspector;
     private bool _compactInspectorOpen;
+    private bool _shortWorkspace;
 
     private void InitializeResponsiveLayout()
     {
@@ -54,6 +55,13 @@ public partial class MainWindow
         GraphView.SetCompactToolbox(compactToolbox);
         WorkbenchSubtitle.Visibility = shellWidth < 1120 ? Visibility.Collapsed : Visibility.Visible;
         FlowHint.Visibility = usableWidth < 900 ? Visibility.Collapsed : Visibility.Visible;
+        var shortWorkspace = ShellGrid.ActualHeight < 680;
+        if (_shortWorkspace != shortWorkspace)
+        {
+            _shortWorkspace = shortWorkspace;
+            CompactViewButtons.Visibility = shortWorkspace ? Visibility.Visible : Visibility.Collapsed;
+            ApplyViewRows();
+        }
         UpdateInspector(usableWidth);
     }
 
@@ -110,9 +118,16 @@ public partial class MainWindow
         ImageRow.MinHeight = mode == "Flow" ? 0 : 80;
         MaximizeFlowButton.SetBinding(ContentControl.ContentProperty, UiText.LabelBinding(mode == "Flow" ? "RestoreSplitView" : "MaximizeFlow"));
         MaximizeImageButton.SetBinding(ContentControl.ContentProperty, UiText.LabelBinding(mode == "Image" ? "RestoreSplitView" : "MaximizeImage"));
-        FlowRow.Height = mode == "Image" ? new GridLength(0) : new GridLength(_editorLayout.FlowShare, GridUnitType.Star);
-        ImageRow.Height = mode == "Flow" ? new GridLength(0) : new GridLength(_editorLayout.ImageShare, GridUnitType.Star);
+        ApplyViewRows();
         ViewSplitterRow.Height = new GridLength(mode == "Both" ? 7 : 0);
+    }
+
+    private void ApplyViewRows()
+    {
+        var mode = _editorLayout.ViewMode;
+        var compactSplit = _shortWorkspace && mode == "Both";
+        FlowRow.Height = mode == "Image" ? new(0) : new(compactSplit ? 1 : _editorLayout.FlowShare, GridUnitType.Star);
+        ImageRow.Height = mode == "Flow" ? new(0) : new(compactSplit ? 2 : _editorLayout.ImageShare, GridUnitType.Star);
     }
 
     private async void MaximizeFlow_Click(object sender, RoutedEventArgs e)
@@ -124,11 +139,17 @@ public partial class MainWindow
     private async void RestoreViews_Click(object sender, RoutedEventArgs e)
     { ApplyViewMode("Both"); await SaveEditorLayoutAsync(); }
 
+    private async void CompactFlow_Click(object sender, RoutedEventArgs e)
+    { ApplyViewMode("Flow"); await SaveEditorLayoutAsync(); }
+
+    private async void CompactImage_Click(object sender, RoutedEventArgs e)
+    { ApplyViewMode("Image"); await SaveEditorLayoutAsync(); }
+
     private async void LayoutSplitter_DragCompleted(object sender, DragCompletedEventArgs e)
     {
         if (ReferenceEquals(sender, InspectorSplitter) && !_compactInspector)
             _editorLayout = _editorLayout with { InspectorWidth = Math.Clamp(InspectorColumn.ActualWidth, InspectorMinimum, 1000) };
-        else if (ReferenceEquals(sender, ViewSplitter) && _editorLayout.ViewMode == "Both" && FlowRow.ActualHeight > 0 && ImageRow.ActualHeight > 0)
+        else if (ReferenceEquals(sender, ViewSplitter) && !_shortWorkspace && _editorLayout.ViewMode == "Both" && FlowRow.ActualHeight > 0 && ImageRow.ActualHeight > 0)
             _editorLayout = _editorLayout with { FlowShare = FlowRow.ActualHeight / ImageRow.ActualHeight, ImageShare = 1 };
         await SaveEditorLayoutAsync();
     }

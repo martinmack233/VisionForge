@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0-windows7.0": {
+      "visionforge.sdk": {
+        "type": "Project"
+      },
+      "visionforge.viewer": {
+        "type": "Project",
+        "dependencies": {
+          "VisionForge.SDK": "[0.7.2, )"
+        }
+      }
+    },
+    "net10.0-windows7.0/win-x64": {}
+  }
+}

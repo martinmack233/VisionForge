@@ -32,6 +32,7 @@ public sealed class AiAnnotationCanvas : FrameworkElement
     public ObservableCollection<AiClassItem>? Classes { get => (ObservableCollection<AiClassItem>?)GetValue(ClassesProperty); set => SetValue(ClassesProperty, value); }
     public AiClassItem? ActiveClass { get => (AiClassItem?)GetValue(ActiveClassProperty); set => SetValue(ActiveClassProperty, value); }
     public bool IsReadOnly { get => (bool)GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
+    internal bool LocateOnLoad { get; set; }
     public bool DrawMode { get; set; }
     public string CoordinateText { get; private set; } = "原图像素坐标";
     public double Zoom => _scale;
@@ -91,8 +92,30 @@ public sealed class AiAnnotationCanvas : FrameworkElement
             var bitmap = await Task.Run(() => ReadBitmap(path));
             if (generation != _generation) return;
             _preview = bitmap; _fit = true; Fit();
+            if (LocateOnLoad && SelectedBox is { } selected) CenterOn(selected);
         }
         catch (Exception e) { if (generation == _generation) PreviewError?.Invoke(e.GetBaseException().Message); }
+    }
+    internal async Task ShowAnalysisPreviewAsync(JsonElement result)
+    {
+        var generation = ++_generation;
+        var bitmap = await Task.Run(() => ReadBitmap(AiJson.Text(result, "path")));
+        if (generation != _generation) return;
+        _preview = bitmap; _native = null; Fit();
+    }
+    internal void ClearAnalysisPreview()
+    {
+        ++_generation; _tileDebounce.Stop(); _preview = _native = null; InvalidateVisual();
+    }
+    internal void CenterOn(AiBox box)
+    {
+        if (ActualWidth <= 0 || ActualHeight <= 0 || W <= 0 || H <= 0) return;
+        _fit = false;
+        _scale = Math.Clamp(Math.Min(ActualWidth / Math.Max(1, 3 * box.Width),
+            ActualHeight / Math.Max(1, 3 * box.Height)), .002, 8);
+        _offset = new(ActualWidth / 2 - (box.X + box.Width / 2) * _scale,
+            ActualHeight / 2 - (box.Y + box.Height / 2) * _scale);
+        _native = null; InvalidateVisual(); QueueNative();
     }
     private static BitmapSource ReadBitmap(string path)
     {

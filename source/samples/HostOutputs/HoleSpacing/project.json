@@ -1,0 +1,130 @@
+{
+  "SchemaVersion": 3,
+  "ProjectId": "0e1ab9ff-691d-4917-a0ee-2b6adf379a65",
+  "ProjectName": "孔距测量",
+  "Nodes": [
+    {
+      "NodeId": "camera",
+      "NodeTypeId": "ImageInput",
+      "Name": "输入工件图",
+      "Parameters": {
+        "Path": "good.png"
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "leftEdge",
+      "NodeTypeId": "CircleEdgePoints",
+      "Name": "提取左孔边缘",
+      "Parameters": {
+        "CenterX": 120,
+        "CenterY": 120,
+        "Radius": 35,
+        "SearchLength": 32
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "left",
+      "NodeTypeId": "CircleFit",
+      "Name": "拟合左孔中心",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "rightEdge",
+      "NodeTypeId": "CircleEdgePoints",
+      "Name": "提取右孔边缘",
+      "Parameters": {
+        "CenterX": 280,
+        "CenterY": 120,
+        "Radius": 35,
+        "SearchLength": 32
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "right",
+      "NodeTypeId": "CircleFit",
+      "Name": "拟合右孔中心",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "pitch",
+      "NodeTypeId": "DistanceMeasure",
+      "Name": "两孔中心距",
+      "Parameters": {},
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    },
+    {
+      "NodeId": "judge",
+      "NodeTypeId": "MultiConditionDecision",
+      "Name": "孔距公差",
+      "Parameters": {
+        "MeasurementA": {
+          "Key": "Distance",
+          "Minimum": 158,
+          "Maximum": 162,
+          "Unit": "px"
+        }
+      },
+      "PluginVersion": "1.0.0",
+      "IsEnabled": true
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "camera",
+      "SourcePort": "Image",
+      "TargetNodeId": "leftEdge",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "leftEdge",
+      "SourcePort": "Points",
+      "TargetNodeId": "left",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "left",
+      "SourcePort": "Fit",
+      "TargetNodeId": "pitch",
+      "TargetPort": "CircleFitA"
+    },
+    {
+      "SourceNodeId": "camera",
+      "SourcePort": "Image",
+      "TargetNodeId": "rightEdge",
+      "TargetPort": "Image"
+    },
+    {
+      "SourceNodeId": "rightEdge",
+      "SourcePort": "Points",
+      "TargetNodeId": "right",
+      "TargetPort": "Points"
+    },
+    {
+      "SourceNodeId": "right",
+      "SourcePort": "Fit",
+      "TargetNodeId": "pitch",
+      "TargetPort": "CircleFitB"
+    },
+    {
+      "SourceNodeId": "pitch",
+      "SourcePort": "Result",
+      "TargetNodeId": "judge",
+      "TargetPort": "MeasurementA"
+    }
+  ],
+  "ROI": [],
+  "TemplateResources": [],
+  "AlgorithmVersion": {},
+  "AiProject": null
+}

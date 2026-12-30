@@ -6,7 +6,10 @@ using System.Text.Json;
 using VisionPlatform.Communication.Framing;
 using VisionPlatform.Contracts.Hosting;
 using VisionPlatform.Contracts.Images;
+using VisionPlatform.Contracts.Collections;
+using VisionPlatform.Contracts.Measurement;
 using VisionPlatform.Contracts.Nodes;
+using VisionPlatform.Contracts.Recognition;
 using VisionPlatform.Contracts.Results;
 using VisionPlatform.Hosting;
 using VisionPlatform.Hosting.Fixture;
@@ -234,6 +237,37 @@ public sealed class HostTests : IDisposable
         var longText = HostResultProjector.ProjectValue(new string('x', 1000000)); Assert.True(longText.Truncated); Assert.Equal(16384, longText.Value.GetString()!.Length);
         Assert.False(HostResultProjector.ProjectValue(double.NaN).Value.GetProperty("Supported").GetBoolean());
     }
+
+    [Theory]
+    [InlineData(16383, false)]
+    [InlineData(16384, false)]
+    [InlineData(17000, true)]
+    public async Task ResultJsonReportsActualTruncationForTextAndNestedFields(int length, bool truncated)
+    {
+        var registry = new NodeRegistry();
+        registry.Register("projection-fixture", () => new ProjectionNode(length));
+        Directory.CreateDirectory(_folder);
+        var path = Path.Combine(_folder, "projection.json");
+        await new ProjectStore(registry).SaveAsync(path, new() { Nodes = [Spec("test", "projection-fixture", new { })] });
+        await using var server = new RuntimeHostServer(registry);
+        await server.StartAsync();
+        await using var client = await Connect(server);
+        Assert.True((await client.SendAsync(Request("load", new LoadProjectCommand(path)))).Success);
+        var run = Data<HostRunAccepted>(await client.SendAsync(Request("run")));
+        await WaitDone(client, run.RunId);
+        var response = Data<HostResultSnapshot>(await client.SendAsync(Request("result", new RunReference(run.RunId))));
+        var outputs = Assert.Single(response.Nodes).Outputs;
+        Assert.All(outputs.Values, output => Assert.Equal(truncated, output.Truncated));
+        var limit = Math.Min(16384, length);
+        foreach (var key in new[] { "Measure", "Summary" })
+            Assert.Equal(limit, outputs[key].Value.GetProperty("ErrorReason").GetString()!.Length);
+        Assert.Equal(limit, outputs["Report"].Value.GetProperty("Measurement").GetProperty("ErrorReason").GetString()!.Length);
+        Assert.Equal(limit, outputs["Overlay"].Value.GetProperty("Overlays")[0].GetProperty("Label").GetString()!.Length);
+        foreach (var key in new[] { "Ocr", "Code", "Yolo" })
+            Assert.Equal(limit, outputs[key].Value.GetProperty("FailureReason").GetString()!.Length);
+        Assert.Equal(limit, outputs["Collection"].Value.GetProperty("Items")[0].GetProperty("Fields")
+            .GetProperty("Text").GetProperty("Text").GetString()!.Length);
+    }
     [Theory]
     [InlineData("0.0.0.0")]
     [InlineData("192.168.1.2")]
@@ -252,6 +286,32 @@ public sealed class HostTests : IDisposable
     {
         public NodeDescriptor Descriptor => new("text", "1.0.0", [], [new("Text", typeof(string))]); public IReadOnlyList<string> ValidateParameters(JsonElement p) => [];
         public ValueTask<NodeOutput> ExecuteAsync(NodeExecutionContext c, CancellationToken ct) => ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["Text"] = new string('x', 16000) }));
+    }
+    private sealed class ProjectionNode(int length) : IExecutableNode
+    {
+        public NodeDescriptor Descriptor => new("projection-fixture", "1.0.0", [],
+            [new("Measure", typeof(MeasurementResult)), new("Summary", typeof(MeasurementSummary)),
+             new("Report", typeof(InspectionReport)), new("Overlay", typeof(MeasurementResult)),
+             new("Ocr", typeof(OcrResult)), new("Code", typeof(CodeReadResult)), new("Yolo", typeof(YoloInferenceResult)),
+             new("Collection", typeof(VisionCollection))]);
+        public IReadOnlyList<string> ValidateParameters(JsonElement p) => [];
+        public ValueTask<NodeOutput> ExecuteAsync(NodeExecutionContext c, CancellationToken ct)
+        {
+            var text = new string('x', length);
+            var measurement = new MeasurementResult(false, "fit", "image", "px", new Dictionary<string, double>(), [], text);
+            return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object>
+            {
+                ["Measure"] = measurement,
+                ["Summary"] = measurement.Summary,
+                ["Report"] = new InspectionReport { Measurement = measurement.Summary },
+                ["Overlay"] = measurement with { ErrorReason = null, Overlays = [new(MeasurementOverlayKind.Label, text, [new(3, 4)])] },
+                ["Ocr"] = new OcrResult(false, "", 0, [], "image", TimeSpan.Zero, [], text),
+                ["Code"] = new CodeReadResult(false, [], "image", TimeSpan.Zero, [], text),
+                ["Yolo"] = new YoloInferenceResult(false, [], "image", TimeSpan.Zero, [], FailureReason: text),
+                ["Collection"] = new VisionCollection(VisionItemKind.Text,
+                    [new TextItem(new(c.RunId, "test", 0, null, "image", "text"), new(text, 1, new(0, 0, 1, 1)))])
+            }));
+        }
     }
     private sealed class Dangerous { public string Throws => throw new Exception("Unknown plugin getter must never run."); public override string ToString() => throw new Exception("Unknown plugin ToString must never run."); }
     private sealed class DangerousRuns : IReadOnlyList<BlobPixelRun>

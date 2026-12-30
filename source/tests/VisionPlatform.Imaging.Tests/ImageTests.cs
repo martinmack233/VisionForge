@@ -11,6 +11,33 @@ namespace VisionPlatform.Imaging.Tests;
 public class ImageTests
 {
     [Theory]
+    [InlineData(259, PixelFormat.Mono8)]
+    [InlineData(260, PixelFormat.RGB8)]
+    [InlineData(310, PixelFormat.BayerRG8)]
+    public void PngRoundTripAcrossWindowsPathLimitPreservesPixelBytes(int length, PixelFormat format)
+    {
+        var root = Directory.CreateTempSubdirectory("长路径-");
+        try
+        {
+            var directory = root.FullName;
+            while (length - directory.Length > 110)
+                directory = Path.Combine(directory, new string('d', 64));
+            var path = Path.Combine(directory, new string('p', Math.Max(1, length - directory.Length - 5)) + ".png");
+            Assert.True(path.Length >= length);
+            var bytes = Enumerable.Range(0, 8 * 4 * format.BytesPerPixel()).Select(n => (byte)(n * 3)).ToArray();
+            using var frame = FrameFactory.CopyFrom(bytes, 8, 4, format);
+            ImageFile.Save(frame, path);
+            using var roundTrip = ImageFile.Load(path, format);
+            Assert.Equal(format, roundTrip.PixelFormat);
+            using var before = frame.Lease();
+            using var after = roundTrip.Lease();
+            for (int y = 0; y < frame.Height; y++)
+                Assert.Equal(before.GetRowSpan(y).ToArray(), after.GetRowSpan(y).ToArray());
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Theory]
     [InlineData(PixelFormat.Mono8)]
     [InlineData(PixelFormat.RGB8)]
     [InlineData(PixelFormat.BGR8)]

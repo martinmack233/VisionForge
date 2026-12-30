@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="FilmWorker" />
+    <InternalsVisibleTo Include="AlgorithmWorker" />
+    <InternalsVisibleTo Include="VisionPlatform.Algorithms.Tests" />
     <ProjectReference Include="../VisionPlatform.Acquisition.Boq/VisionPlatform.Acquisition.Boq.csproj" />
     <ProjectReference Include="../VisionPlatform.Acquisition/VisionPlatform.Acquisition.csproj" />
     <ProjectReference Include="../VisionPlatform.Algorithms/VisionPlatform.Algorithms.csproj" />

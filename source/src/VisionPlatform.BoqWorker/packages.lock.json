@@ -5,7 +5,7 @@
       "visionplatform.acquisition.boq": {
         "type": "Project",
         "dependencies": {
-          "VisionPlatform.Contracts": "[0.6.0-preview.1, )"
+          "VisionPlatform.Contracts": "[0.6.7, )"
         }
       },
       "visionplatform.contracts": {

@@ -15,6 +15,22 @@ public sealed record MachineConfiguration
     public string TrainingPython { get; init; } = "";
     public string TrainingRoot { get; init; } = "";
     public string BoqWorkerPath { get; init; } = "";
+    // Keep custom executables and existing legacy installations. The portable worker shares the desktop runtime.
+    public static string ResolveBoqWorker(string? configured, string? baseDirectory = null)
+    {
+        const string file = "VisionPlatform.BoqWorker.exe";
+        var root = baseDirectory ?? AppContext.BaseDirectory;
+        var shared = Path.Combine(root, file);
+        var relative = Path.Combine("CameraAdapters", "Boq", file);
+        var legacy = Path.Combine(root, relative);
+        if (string.IsNullOrWhiteSpace(configured))
+            return File.Exists(shared) || !File.Exists(legacy) ? shared : legacy;
+        if (!File.Exists(configured) && File.Exists(shared) &&
+            configured.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
+                .EndsWith(Path.DirectorySeparatorChar + relative, StringComparison.OrdinalIgnoreCase))
+            return shared;
+        return configured;
+    }
     public string BoqSdkPath { get; init; } = "";
     public string VendorDriverDirectory { get; init; } = "";
     public string DataDirectory { get; init; } = Local("Data");

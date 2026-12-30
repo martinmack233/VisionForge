@@ -32,6 +32,9 @@ public partial class CalibrationTaskPage
     {
         DestinationText.Text = _projectSession is { ProjectPath: not null } session
             ? T("CalImportProjectTarget", session.ProjectName) : T("CalImportNoProject");
+        PlaneDestination.Text = DestinationText.Text;
+        PlaneImportProject.IsEnabled = CanImportResult;
+        RefreshPlaneProduct();
         ImportHint.Text = Busy || _projectSession?.IsBusy == true ? T("CalImportBusy") :
             _externalFit is { DiagnosticOnly: true } ? T("CalDiagnosticPoseSource") :
             _externalFit is { Passed: false } ? T("CalImportValidationNeeded") :
@@ -46,8 +49,8 @@ public partial class CalibrationTaskPage
         var root = session.ResourceRoot;
         var folder = Path.Combine(root, "resources", "calibration");
         var temporary = Path.Combine(folder, ".calibration-" + Guid.NewGuid().ToString("N") + ".tmp");
-        var type = _external ? "LoadEyeToHandCalibration" : "LoadCameraCalibration";
-        var stem = _external ? Mount == CameraMount.EyeInHand ? "eye-in-hand" : "eye-to-hand" : "intrinsics";
+        var type = IsPlane ? "LoadPlanarCalibration" : _external ? "LoadEyeToHandCalibration" : "LoadCameraCalibration";
+        var stem = IsPlane ? "planar" : _external ? Mount == CameraMount.EyeInHand ? "eye-in-hand" : "eye-to-hand" : "intrinsics";
         var write = CaptureResultWriter();
         try
         {

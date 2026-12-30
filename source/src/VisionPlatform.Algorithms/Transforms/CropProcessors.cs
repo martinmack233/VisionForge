@@ -133,6 +133,8 @@ public static class RotatedCropProcessor
             requestedWidth *= pose.Scale; requestedHeight *= pose.Scale;
         }
         var width = Dimension(requestedWidth); var height = Dimension(requestedHeight);
+        if (image.Width > 32766 || image.Height > 32766 || width > 32766 || height > 32766)
+            throw new ArgumentException($"旋转裁切输入 {image.Width}×{image.Height}、输出 {width}×{height}，重采样每边最多 32766 像素。请先用图像裁切提取较小的 ROI，再旋转裁切。");
         // Reduce finite angles before conversion, avoiding radians overflow for otherwise valid inputs.
         var radians = (angle % 360) * Math.PI / 180;
         var c = Math.Cos(radians); var s = Math.Sin(radians);

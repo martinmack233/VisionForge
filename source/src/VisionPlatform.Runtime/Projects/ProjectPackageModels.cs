@@ -19,7 +19,10 @@ public sealed record PackageManifest
     public string? AiProjectId { get; init; }
     public string? AiWorkspaceId { get; init; }
 }
-public sealed record PackageExportOptions(bool IncludeModels = false, bool ConfirmAssetRights = false);
+public sealed record PackageExportOptions(bool IncludeModels = false, bool ConfirmAssetRights = false)
+{
+    public bool IncludeVirtualImages { get; init; } = true;
+}
 public sealed record PackageInspection(PackageManifest Manifest, IReadOnlyList<string> Problems, IReadOnlyList<PackageResource> ExternalResources)
 {
     public bool CanImport => Problems.Count == 0;

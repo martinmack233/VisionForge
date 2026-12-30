@@ -185,6 +185,11 @@ public sealed class PythonYoloInference : IYoloInference
             overlays.Add(new(RecognitionOverlayKind.Polygon, $"{label} {confidence:F3}",
                 [new(bounds.X, bounds.Y), new(bounds.X + width, bounds.Y), new(bounds.X + width, bounds.Y + height), new(bounds.X, bounds.Y + height)], region.CoordinateSpace.Id));
         }
-        return new(true, detections.AsReadOnly(), region.CoordinateSpace.Id, elapsed, overlays.AsReadOnly(), sha, provider!, tiles, forward);
+        var truncated = r.TryGetProperty("truncated_class_ids", out var ids)
+            ? ids.EnumerateArray().Select(id => id.GetInt32()).ToArray() : Array.Empty<int>();
+        if (truncated.Length > names.Count || truncated.Any(id => !names.ContainsKey(id)))
+            throw new InvalidDataException("Invalid truncated class IDs from YOLO bridge.");
+        return new(true, detections.AsReadOnly(), region.CoordinateSpace.Id, elapsed, overlays.AsReadOnly(), sha, provider!, tiles, forward)
+            { ClassNames = names.AsReadOnly(), RetainedClassIds = Array.AsReadOnly(selected), TruncatedClassIds = Array.AsReadOnly(truncated) };
     }
 }

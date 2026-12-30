@@ -98,7 +98,7 @@ public sealed partial class DevicesViewModel
                         "FolderPath must name an image directory (at most 4096 characters)." => UiText.Current["CameraFolderLength"],
                         "FrameRate must be finite in [0.1,1000]." => UiText.Current["CameraFrameRateRange"],
                         "Unsupported camera PixelFormat." => UiText.Current["CameraInvalidPixelFormat"],
-                        _ => error
+                        _ => UiText.Message(error)
                     }));
                 }
                 return SelectedDevice is null || SelectedDevice.ProviderId != SelectedProviderId ? UiText.Current["CameraSelectDiscoveredDevice"] : "";
@@ -140,7 +140,7 @@ public sealed partial class DevicesViewModel
             var summary = _session.StatusMessage;
             var frameFooter = $" · 冻结帧 #{info.Sequence} · frameId={info.FrameId}";
             if (summary.EndsWith(frameFooter, StringComparison.Ordinal)) summary = summary[..^frameFooter.Length];
-            SetStatus("CameraFrozenDetected", info.Sequence, info.FrameId, new DeviceDiagnostic(summary));
+            SetStatus("CalLocFrozenDetected", info.Sequence, info.FrameId, new DeviceDiagnostic(summary));
         }
     });
 

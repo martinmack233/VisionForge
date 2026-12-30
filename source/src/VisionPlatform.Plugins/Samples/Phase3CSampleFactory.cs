@@ -28,7 +28,7 @@ public static class Phase3CSampleFactory
             var even = Enumerable.Range(0, 8192).Select(x => x % 2 == 0 ? (byte)23 : (byte)231).ToArray();
             var odd = even.Select(v => v == 23 ? (byte)231 : (byte)23).ToArray();
             for (var y = 0; y < 10000; y++) (y % 2 == 0 ? even : odd).AsSpan().CopyTo(builder.GetRowSpan(y));
-            using var image = builder.Build(); ImageFile.Save(image, Path.Combine(directory, "large-8192x10000.bmp"));
+            using var image = builder.Build(); ImageFile.Save(image, Path.Combine(directory, "large-8192x10000.png"));
         }
     }
 
@@ -70,7 +70,7 @@ public static class Phase3CSampleFactory
             },
             ["flow5-large.json"] = new()
             {
-                ProjectName = "C5-82MP原始像素查看", Nodes = [N("input", "ImageInput", new { Path = "large-8192x10000.bmp" }), N("display", "ImageDisplay", new { })],
+                ProjectName = "C5-82MP原始像素查看", Nodes = [N("input", "ImageInput", new { Path = "large-8192x10000.png" }), N("display", "ImageDisplay", new { })],
                 Connections = [E("input", "Image", "display", "Image")]
             },
             ["flow6-enhance-transform.json"] = new()

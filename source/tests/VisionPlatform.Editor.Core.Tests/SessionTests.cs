@@ -25,6 +25,58 @@ public sealed class SessionTests : IDisposable
         var matcher = new CvInspectTemplateMatcher();
         return new(BuiltinRegistration.CreateRegistry(), new Dictionary<string, string> { [matcher.AlgorithmId] = matcher.Version });
     }
+    [Fact]
+    public async Task ImportKeepsExplicitFormatAndDecodeLimitUntilTheUserChangesThem()
+    {
+        using var session = new EditorSession();
+        var sample = Path.Combine(_directory, "sample.png");
+        await session.ImportImageAsync(sample, PixelFormat.Mono8);
+        var node = session.Nodes.Single();
+        var configured = node.Parameters.Deserialize<ImageInputParameters>(JsonDefaults.Options)! with { MaximumPixels = 8000000 };
+        session.CommitParameters(node, JsonDefaults.Element(configured));
+        await session.ImportImageAsync(Path.Combine(_directory, "absent.png"));
+        await session.ImportImageAsync(sample);
+        var replaced = session.Nodes.Single().Parameters.Deserialize<ImageInputParameters>(JsonDefaults.Options)!;
+        Assert.Equal(PixelFormat.Mono8, replaced.PixelFormat);
+        Assert.Equal(8000000, replaced.MaximumPixels);
+        await session.SelectImageFileAsync(session.Nodes.Single(), JsonDefaults.Element(replaced with { PixelFormat = null }));
+        Assert.Null(session.Nodes.Single().Parameters.Deserialize<ImageInputParameters>(JsonDefaults.Options)!.PixelFormat);
+    }
+
+    [Fact]
+    public async Task MeasurementGuideSupportsEditingSavingAndReopeningWithoutCustomNodes()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "VisionPlatform.sln"))) root = root.Parent;
+        var source = Path.Combine(root!.FullName, "docs", "VF-AI", "measurement");
+        var path = Path.Combine(_directory, "project.json");
+        foreach (var file in new[] { "project.json", "rectangle.png", "blank.png" })
+            File.Copy(Path.Combine(source, file), Path.Combine(_directory, file));
+        using (var editor = new EditorSession())
+        {
+            await editor.OpenAsync(path);
+            await editor.RunAsync();
+            Assert.True((bool)editor.CurrentOutputs["decision"]["IsOk"]);
+            var judge = editor.Nodes.Single(n => n.NodeId == "decision");
+            var p = judge.Parameters.Deserialize<MultiConditionDecisionOptions>(JsonDefaults.Options)!;
+            editor.CommitParameters(judge, JsonDefaults.Element(p with { MeasurementA = p.MeasurementA! with { Maximum = 219 } }));
+            Assert.Empty(editor.CurrentOutputs);
+            await editor.SaveAsync();
+        }
+        using var reopened = new EditorSession();
+        await reopened.OpenAsync(path);
+        Assert.Equal(31, reopened.Connections.Count);
+        await reopened.RunAsync();
+        reopened.SelectedNode = reopened.Nodes.Single(n => n.NodeId == "report");
+        Assert.Equal("NG", reopened.CurrentInspectionReport!.Verdict);
+        var image = reopened.Nodes.Single(n => n.NodeId == "input");
+        reopened.CommitParameters(image, JsonDefaults.Element(new { Path = "blank.png" }));
+        await reopened.RunAsync();
+        Assert.All(reopened.Results, r => Assert.Equal("Success", r.Status));
+        reopened.SelectedNode = reopened.Nodes.Single(n => n.NodeId == "report");
+        Assert.Equal("UNKNOWN", reopened.CurrentInspectionReport!.Verdict);
+    }
+
     private async Task<string> SaveFixture(bool preprocessing)
     {
         var path = Path.Combine(_directory, preprocessing ? "flow-b.json" : "flow-a.json");
@@ -127,6 +179,40 @@ public sealed class SessionTests : IDisposable
             await session.CloseAsync(); Assert.Null(session.DisplayImage);
         }
         Assert.Equal(before, FrameHandle.ActiveBytes);
+    }
+
+    [Theory]
+    [InlineData(700_000, false)]
+    [InlineData(1_843_200, true)]
+    public async Task SobelCacheCountsFloatPlaneAndCountsSharedViewsOnce(long budget, bool retained)
+    {
+        var before = FrameHandle.ActiveBytes;
+        using var session = new EditorSession(BuiltinRegistration.CreateRegistry(), budget);
+        await session.NewAsync();
+        session.AddNode("GenerateImage");
+        var input = session.SelectedNode!;
+        session.AddNode("Sobel");
+        var sobel = session.SelectedNode!;
+        session.AddNode("ImageDisplay");
+        var display = session.SelectedNode!;
+        session.AddNode("BlobDetection");
+        var blob = session.SelectedNode!;
+        Connect(input, "Image", sobel);
+        Connect(sobel, "Preview", display);
+        Connect(display, "Image", blob);
+        await session.RunAsync(EditorRunMode.Single);
+        Assert.Equal(retained ? 1_843_200 : 0, session.RetainedResultImageBytes);
+        Assert.Equal(session.RetainedResultImageBytes, FrameHandle.ActiveBytes - before);
+        Assert.IsType<int>(session.CurrentOutputs[blob.NodeId]["BlobCount"]);
+        await session.RunAsync();
+        Assert.Equal(retained, session.CurrentOutputs[sobel.NodeId].ContainsKey("Derivative"));
+        Assert.Equal(retained ? 1_843_200 : 0, session.RetainedResultImageBytes);
+        Assert.Equal(session.RetainedResultImageBytes, FrameHandle.ActiveBytes - before);
+        await session.NewAsync();
+        Assert.Equal(before, FrameHandle.ActiveBytes);
+
+        void Connect(VisionPlatform.Editor.Core.Models.EditorNode from, string port, VisionPlatform.Editor.Core.Models.EditorNode to) =>
+            Assert.True(session.TryConnect(from.Outputs.Single(p => p.Name == port), to.Inputs.Single(p => p.Name == "Image"), out var error), error);
     }
 
     [Fact]
@@ -268,6 +354,36 @@ public sealed class SessionTests : IDisposable
         var blur = session.Nodes.Single(n => n.TypeId == "GaussianBlur"); session.CommitParameters(blur, blur.Parameters);
         Assert.NotNull(session.DisplayImage); Assert.Equal(PixelFormat.Mono8, session.DisplayImage.PixelFormat);
         Assert.Equal(384L * 320, session.RetainedImageBytes);
+    }
+
+    [Fact]
+    public async Task MissingPreviewCanBeRepairedWithoutReusingThePreviousFrameOrChangingTheOriginal()
+    {
+        var path = await SaveFixture(false);
+        var before = await File.ReadAllBytesAsync(path);
+        using var session = new EditorSession();
+        await session.OpenAsync(path);
+        Assert.NotNull(session.DisplayImage);
+        var input = session.Nodes.First(n => n.TypeId == "ImageInput");
+        var stored = input.Parameters.GetProperty("Path").GetString()!;
+        var image = ProjectStore.ResolveResourcePath(_directory, stored);
+        var moved = Path.Combine(_directory, "relocated.png");
+        File.Move(image, moved);
+        await session.OpenAsync(path);
+        Assert.Null(session.DisplayImage);
+        Assert.Empty(session.CurrentOutputs);
+        Assert.False(session.HasChanges);
+        Assert.Equal(stored, session.SelectedNode!.Parameters.GetProperty("Path").GetString());
+        Assert.Contains(".vspkg", session.StatusMessage);
+        Assert.Contains(image, session.EnglishStatusMessage);
+        await Assert.ThrowsAsync<FileNotFoundException>(() => session.SaveAsync());
+        await session.ImportImageAsync(moved);
+        Assert.NotNull(session.DisplayImage);
+        await session.SaveAsync(Path.Combine(_directory, "repaired.json"));
+        Assert.Equal(before, await File.ReadAllBytesAsync(path));
+        await session.RunAsync();
+        Assert.NotEmpty(session.Results);
+        Assert.All(session.Results, row => Assert.True(row.Status == "Success", row.Error));
     }
 
     [Fact]

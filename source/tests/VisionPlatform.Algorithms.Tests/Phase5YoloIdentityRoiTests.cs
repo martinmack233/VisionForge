@@ -17,8 +17,44 @@ public sealed class Phase5YoloIdentityRoiTests
     private static NodeSpecification RoiSpec(YoloDetectionRoiOptions? p = null) => new("roi", "YoloDetectionRoi", "target", JsonDefaults.Element(p ?? new()));
     private static YoloInferenceResult Result(bool empty = false) => new(true,
         empty ? [] : [new(1, "scratch", .9, new(2, 4, 8, 6)), new(2, "bubble", .4, new(1, 1, 2, 2))], "crop", TimeSpan.Zero, [])
-        { FrameId = Guid.NewGuid(), TaskId = "current-task" };
+        { FrameId = Guid.NewGuid(), TaskId = "current-task",
+          ClassNames = new Dictionary<int, string> { [0] = "dent", [1] = "scratch", [2] = "bubble" } };
     private static RuntimeExecutor Executor() { var registry = new NodeRegistry(); registry.Register(() => new YoloDetectionRoiNode()); return new(registry); }
+
+    [Theory]
+    [InlineData("998", false)]
+    [InlineData("1,998", true)]
+    [InlineData("2", true)]
+    public async Task InvalidOrDisjointFiltersCannotProducePassingZeroCounts(string ids, bool empty)
+    {
+        var detection = Result(empty) with { RetainedClassIds = [1] };
+        using var run = await Executor().ExecuteSingleAsync(RoiSpec(new() { ClassIds = ids }),
+            new Dictionary<string, object> { ["Result"] = detection });
+        Assert.False(run.Success);
+        Assert.Contains("类别", run.Nodes["roi"].ErrorMessage);
+        Assert.Empty(run.Nodes["roi"].Outputs);
+    }
+
+    [Fact]
+    public async Task DownstreamClassLostToUpstreamLimitCannotBecomeZeroDefects()
+    {
+        var detection = Result() with { TruncatedClassIds = [0] };
+        using var run = await Executor().ExecuteSingleAsync(RoiSpec(new() { ClassIds = "0" }),
+            new Dictionary<string, object> { ["Result"] = detection });
+        Assert.False(run.Success);
+        Assert.Contains("最大检测数", run.Nodes["roi"].ErrorMessage);
+        Assert.Empty(run.Nodes["roi"].Outputs);
+    }
+
+    [Fact]
+    public async Task AbsentButValidClassIsZeroEvenWhenNoBoxesWereReturned()
+    {
+        using var run = await Executor().ExecuteSingleAsync(RoiSpec(new() { ClassIds = "1" }),
+            new Dictionary<string, object> { ["Result"] = Result(true) });
+        Assert.True(run.Success);
+        Assert.Equal(0, run.Nodes["roi"].Output<int>("Count"));
+        Assert.False(run.Nodes["roi"].Output<bool>("Found"));
+    }
 
     [Fact]
     public async Task ExplicitCropTransformMapsCurrentTargetToExistingOriginalRoi()

@@ -67,18 +67,34 @@ public sealed record BoardObservation(Guid FrameId, int Width, int Height, Board
     public string Diagnostic { get; init; } = "";
     public IReadOnlyList<int> PointIds => Found ? Enumerable.Range(0, Corners.Points.Count).ToArray() : [];
     public IReadOnlyList<Point3f> BoardPointsMillimetres => Found ? Board.ObjectPoints() : [];
-    public IReadOnlyList<Point2D> OrderedPoints(BoardOrientation orientation) =>
-        PointIds.Select(id => Corners.Points[Board.DetectionIndex(id, orientation)]).ToArray();
+    public IReadOnlyList<Point2D> OrderedPoints(BoardOrientation orientation) => OrderedPoints(orientation, Corners.Points);
+
+    /// <summary>Both original and corrected detections are in detector order before applying the chosen board axes.</summary>
+    public IReadOnlyList<Point2D> OrderedPoints(BoardOrientation orientation, IReadOnlyList<Point2D> detections)
+    {
+        if (detections.Count != Corners.Points.Count) throw new ArgumentException("标定预览点数与原始角点不一致。");
+        return PointIds.Select(id => detections[Board.DetectionIndex(id, orientation)]).ToArray();
+    }
 }
 
 public sealed record CalibrationCapture(string Sample, BoardObservation Observation);
-public sealed record CalibrationCoverage(int SampleCount, int OccupiedCells, double HorizontalFraction, double VerticalFraction);
+public sealed record CalibrationCoverage(int SampleCount, int OccupiedCells, double HorizontalFraction, double VerticalFraction)
+{
+    /// <summary>Occupied thirds of the original image, row-major from top left. This measures position, not tilt.</summary>
+    public int OccupiedCellMask { get; init; }
+}
+
+/// <summary>Ranges of fitted board normals projected onto each optical plane. Acquisition advice only.</summary>
+public sealed record CalibrationTiltSpan(double LeftRightDegrees, double ForwardBackDegrees);
 public sealed record CalibrationPixelError(int Id, Point2D Observed, Point2D Projected)
 {
     public double Magnitude => Math.Sqrt(Math.Pow(Observed.X - Projected.X, 2) + Math.Pow(Observed.Y - Projected.Y, 2));
 }
 public sealed record CameraCalibrationResult(CameraCalibrationResource Calibration, CalibrationCoverage Coverage, double MaximumViewNormalAngle)
 {
+    public bool HasInsufficientPoseCoverage => MaximumViewNormalAngle < CameraCalibrationResource.MinimumViewNormalAngle;
+    public CalibrationTiltSpan? TiltSpan { get; init; }
+
     public IReadOnlyDictionary<string, IReadOnlyList<CalibrationPixelError>> PixelErrors { get; init; } =
         new Dictionary<string, IReadOnlyList<CalibrationPixelError>>();
 }
@@ -138,7 +154,7 @@ public static class CameraCalibrationSolver
         var ordered = found ? NormalizePointOrder(points, options) : null;
         var corners = ordered?.Select(point => new Point2D(point.X, point.Y)).ToArray() ?? [];
         ct.ThrowIfCancellationRequested();
-        return new(image.FrameId, image.Width, image.Height, options, new(Array.AsReadOnly(corners), image.CoordinateSpace.Id))
+        return new(image.FrameId, image.Width, image.Height, options, new(Array.AsReadOnly(corners), image.CoordinateSpace.Id) { SourceFrameId = image.FrameId })
             { Diagnostic = ordered is not null ? recovered ? "通过缩小图定位，在原图精修角点。" : "" :
                 found ? "检出了点，但排列与所选板的物理几何不一致。" : "未检出完整点阵。请检查行列数、板型、极性和图像边缘。" };
     }
@@ -228,7 +244,47 @@ public static class CameraCalibrationSolver
             maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y);
             occupied.Add((Math.Clamp((int)(3 * x), 0, 2), Math.Clamp((int)(3 * y), 0, 2)));
         }
-        return new(samples.Length, occupied.Count, Math.Max(0, maxX - minX), Math.Max(0, maxY - minY));
+        return new(samples.Length, occupied.Count, Math.Max(0, maxX - minX), Math.Max(0, maxY - minY))
+            { OccupiedCellMask = occupied.Sum(cell => 1 << (3 * cell.Y + cell.X)) };
+    }
+
+    /// <summary>
+    /// Samples with identical feature layouts are not independent views, even after renaming or re-decoding.
+    /// The half-pixel RMS test tolerates subpixel detection jitter and alternative valid board orientations.
+    /// </summary>
+    public static IReadOnlyList<int> RepeatedViews(IReadOnlyList<BoardObservation> views)
+    {
+        if (views.Count == 0) return [];
+        var board = views[0].Board;
+        board.Validate();
+        var count = board.Columns * board.Rows;
+        var orders = board.Orientations().Select(o => Enumerable.Range(0, count)
+            .Select(i => board.DetectionIndex(i, o)).ToArray()).ToArray();
+        var unique = new List<BoardObservation>();
+        var repeated = new List<int>();
+        for (var i = 0; i < views.Count; i++)
+        {
+            var sample = views[i];
+            if (!sample.Found || sample.Board != board) continue;
+            if (unique.Any(other => other.FrameId == sample.FrameId ||
+                orders.Any(order => SameLayout(other.Corners.Points, sample.Corners.Points, order))))
+                repeated.Add(i);
+            else unique.Add(sample);
+        }
+        return repeated;
+
+        static bool SameLayout(IReadOnlyList<Point2D> a, IReadOnlyList<Point2D> b, int[] order)
+        {
+            double sum = 0;
+            for (var i = 0; i < order.Length; i++)
+            {
+                var dx = a[i].X - b[order[i]].X;
+                var dy = a[i].Y - b[order[i]].Y;
+                sum += dx * dx + dy * dy;
+                if (sum > .25 * order.Length) return false;
+            }
+            return true;
+        }
     }
 
     public static CameraCalibrationResult Solve(IReadOnlyList<CalibrationCapture> included, CameraCaptureConditions conditions,
@@ -245,9 +301,9 @@ public static class CameraCalibrationSolver
             view.Corners.Points.Any(p => !double.IsFinite(p.X) || !double.IsFinite(p.Y) ||
                 p.X < 0 || p.Y < 0 || p.X >= view.Width || p.Y >= view.Height)))
             throw new ArgumentException("所有参与求解的样本须为同分辨率、同标定板参数，且检测到完整有效点阵。");
-        if (views.Select(view => view.FrameId).Distinct().Count() != views.Length ||
-            views.Skip(1).All(view => view.Corners.Points.SequenceEqual(first.Corners.Points)))
-            throw new ArgumentException("相同视角样本不能代替多个不同姿态。");
+        var repeated = RepeatedViews(views);
+        if (repeated.Count != 0)
+            throw new ArgumentException($"共 {views.Length} 张照片，只有 {views.Length - repeated.Count} 个不同视角。请排除重复画面（如 {included[repeated[0]].Sample}），保留至少 5 个不同视角。");
 
         var objectPoints = first.Board.ObjectPoints();
         var imagePoints = views.Select(view => view.Corners.Points.Select(p => new Point2f((float)p.X, (float)p.Y)).ToArray()).ToArray();
@@ -258,12 +314,13 @@ public static class CameraCalibrationSolver
             new TermCriteria(CriteriaTypes.Count | CriteriaTypes.Eps, 75, 1e-9));
         ct.ThrowIfCancellationRequested();
         var dimension = Math.Max(first.Width, first.Height);
+        const string unstableFit = "内参解不稳定，请增加有倾角和边缘覆盖的样本。";
         if (!double.IsFinite(rms) || cameraMatrix[0, 0] > 100 * dimension || cameraMatrix[1, 1] > 100 * dimension ||
             translations.Any(translation => !double.IsFinite(translation[2]) || translation[2] <= 0))
-            throw new InvalidOperationException("内参解不稳定，请增加有倾角和边缘覆盖的样本。");
-        var normalAngle = MaximumNormalAngle(rotations);
-        if (!double.IsFinite(normalAngle) || normalAngle < 5)
-            throw new InvalidOperationException("标定板姿态覆盖不足（法线最大夹角小于 5°），请增加倾斜视角。");
+            throw new InvalidOperationException(unstableFit);
+        var (normalAngle, tiltSpan) = NormalCoverage(rotations);
+        if (!double.IsFinite(normalAngle))
+            throw new InvalidOperationException(unstableFit);
         var validation = new List<CalibrationReview>();
         var pixelErrors = new Dictionary<string, IReadOnlyList<CalibrationPixelError>>(StringComparer.OrdinalIgnoreCase);
         for (var index = 0; index < views.Length; index++)
@@ -277,8 +334,9 @@ public static class CameraCalibrationSolver
         }
         validation.AddRange(excluded ?? []);
         var resource = new CameraCalibrationResource(1, CameraCalibrationResource.PinholeModel, first.Width, first.Height,
-            cameraMatrix[0, 0], cameraMatrix[1, 1], cameraMatrix[0, 2], cameraMatrix[1, 2], distortion, conditions, rms, validation, first.Board);
-        return new(resource, Coverage(views), normalAngle) { PixelErrors = pixelErrors };
+            cameraMatrix[0, 0], cameraMatrix[1, 1], cameraMatrix[0, 2], cameraMatrix[1, 2], distortion, conditions, rms, validation, first.Board)
+            { MaximumViewNormalAngle = normalAngle };
+        return new(resource, Coverage(views), normalAngle) { PixelErrors = pixelErrors, TiltSpan = tiltSpan };
     }
 
     internal static CalibrationPixelError[] Errors(IReadOnlyList<Point2D> observed, Point2f[] projected) =>
@@ -294,7 +352,7 @@ public static class CameraCalibrationSolver
     }
 
     private static double[] Components(Vec3d value) => [value[0], value[1], value[2]];
-    private static double MaximumNormalAngle(IEnumerable<Vec3d> rotations)
+    private static (double MaximumAngle, CalibrationTiltSpan Tilt) NormalCoverage(IEnumerable<Vec3d> rotations)
     {
         var normals = rotations.Select(vector =>
         {
@@ -307,6 +365,12 @@ public static class CameraCalibrationSolver
         foreach (var a in normals)
         foreach (var b in normals)
             minimumDot = Math.Min(minimumDot, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
-        return Math.Acos(Math.Clamp(minimumDot, -1, 1)) * 180 / Math.PI;
+        double Span(int axis)
+        {
+            // Canonicalize opposite normal directions before the projection to avoid a 180° discontinuity.
+            var angles = normals.Select(n => Math.Atan2(n[2] < 0 ? -n[axis] : n[axis], Math.Abs(n[2]))).ToArray();
+            return (angles.Max() - angles.Min()) * 180 / Math.PI;
+        }
+        return (Math.Acos(Math.Clamp(minimumDot, -1, 1)) * 180 / Math.PI, new(Span(0), Span(1)));
     }
 }

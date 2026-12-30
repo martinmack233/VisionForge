@@ -1,0 +1,297 @@
+DeployLocResourceImage	输入图像	Input image
+DeployLocResourceModel	检测模型	Detection model
+DeployLocResourceTemplate	匹配模板	Matching template
+DeployLocResourceVirtualFolder	虚拟相机图片	Virtual camera images
+DeployLocResourceOcrLanguage	文字识别字库	OCR language files
+DeployLocResourceDataFile	数据文件	Data file
+DeployLocResourceColorCalibration	颜色校准	Color calibration
+DeployLocResourceCameraCalibration	相机内参	Camera intrinsics
+DeployLocResourceEyeToHandCalibration	手眼标定	Hand–eye calibration
+DeployLocResourcePlanarCalibration	平面标定	Planar calibration
+DeployLocFilterResource	资源文件	Resource files
+DeployLocFilterExport	脱敏诊断 (*.json)|*.json	Redacted diagnostics (*.json)|*.json
+DeployLocFilterWorker	相机工作进程 (*.exe)|*.exe	Camera worker (*.exe)|*.exe
+DeployLocMessageChanged	配置已更改，请重新检查。尚未检测、训练或连接设备。	Settings changed. Run the checks again. No inspection, training or device connection has started.
+DeployLocMessageChecking	正在检查本机配置。不会执行检测、训练或连接相机。	Checking local settings. No inspection, training or camera connection will start.
+DeployLocMessageStale	检查期间配置已更改，已丢弃结果。请重新检查。	Settings changed during the checks. Results were discarded. Run the checks again.
+DeployLocMessageChecked	检查完成。可选组件未配置时仍可使用基础检测。未验证的项目需要另行核对。	Checks complete. Core inspection works without optional components. Review any unverified items separately.
+DeployLocMessageCancelled	检查已取消。环境、模型和设备均未改变。	Checks cancelled. The environment, models and devices are unchanged.
+DeployLocMessageSaved	本机配置已保存。下次运行检测或重新打开设备页时读取新配置。原配置保留在 .previous 备份中。	Settings saved. The new settings apply on the next inspection or when you reopen Devices. The previous settings remain in the .previous backup.
+DeployLocMessageExported	已导出脱敏诊断，不含本机路径或业务数据。	Redacted diagnostics exported without local paths or business data.
+DeployLocMessageBuilt	本机检测组件已生成。请重新检查并保存。未安装依赖、打包环境或确认商业授权。	Local detection component built. Run checks and save. Dependencies, environment packaging and commercial licensing are separate steps.
+DeployLocMessageBuildCancelled	已取消生成检测组件。	Detection component build cancelled.
+DeployLocMessageApplied	已应用本机配置。相机适配器路径将在重启后生效。当前任务未变，未启动服务或设备。	Machine settings applied. Camera adapter paths take effect after restart. Active tasks are unchanged. No service or device was started.
+DeployLocMessagePrefixSettings	机器配置已保存，当前工作区设置未完全同步：	Machine settings saved. Workspace settings could not be fully synchronized. 
+DeployLocMessagePrefixReview	机器配置需要检查：	Please review the machine settings. 
+DeployLocMessageStop	请先停止检测，再进行工程包操作。	Stop inspection before working with project packages.
+DeployLocMessageSetupAvailable	可用	Available
+DeployLocMessageSetupMissing	缺失	Missing
+DeployLocMessageSetupIncompatible	不兼容	Incompatible
+DeployLocMessageSetupUnconfigured	未配置	Not configured
+DeployLocMessageSetupUnverified	未验证	Unverified
+DeployLocMessageCore	核心检测平台 / 运行时	Core inspection and runtime
+DeployLocMessageNative	OpenCV / Tesseract原生组件	OpenCV and Tesseract native components
+DeployLocMessageAiRuntime	AI检测运行组件	AI inference runtime
+DeployLocMessageDevice	CPU / CUDA能力	CPU and CUDA support
+DeployLocMessageModel	模型 / 部署契约 / 哈希	Model, deployment contract and hash
+DeployLocMessageTraining	可选AI训练工作区	Optional AI training workspace
+DeployLocMessageCamera	博峤适配器 / SDK	Boq camera adapter and SDK
+DeployLocMessageDriver	厂商驱动	Vendor driver
+DeployLocMessageData	数据目录	Data folder
+DeployLocMessageCache	缓存目录	Cache folder
+DeployLocMessageLogs	日志目录	Log folder
+DeployLocMessageCoreRemedy	使用随包x64自包含程序；核心功能不需要AI或训练组件。	Use the bundled self-contained x64 app. Core features work without AI or training components.
+DeployLocMessageNativeRemedy	使用配套x64原生文件；如缺VC++依赖，安装厂商/微软明确要求的x64运行库。	Use the matching x64 native files. For missing VC++ components, install the x64 runtime required by the vendor or Microsoft.
+DeployLocMessageNativeFix	保留配套native文件与eng字库；按诊断安装所需x64 VC++运行库，不混用其他版本DLL。	Keep the matching native files and eng language data. Use the required x64 VC++ runtime and matching DLL versions.
+DeployLocMessageAiAbsent	未配置；传统视觉和虚拟相机可继续使用。	Not configured. Standard vision tools and the virtual camera remain available.
+DeployLocMessageAiSelect	选择现有Python和已制作的检测组件目录；不需要YOLOStudio训练仓库路径。	Select an existing Python interpreter and a prepared detection component folder. The YOLOStudio training source is optional.
+DeployLocMessageAiMissing	Python或component.json不存在。	Python or component.json was not found.
+DeployLocMessageAiCreate	选择现有环境，或在新目录制作本机检测组件；不会运行pip。	Select an existing environment or build a local component in a new folder. This does not run pip.
+DeployLocMessageAiSeparate	按契约维护独立环境；不支持任意复制Python环境。	Maintain a dedicated environment that matches the contract. Copying arbitrary Python environments is unsupported.
+DeployLocMessageCpuOnly	不会静默更换设备或后端。运行组件仅支持ONNX CPU。	The runtime supports ONNX CPU only. Device and backend settings never switch automatically.
+DeployLocMessageAiRecipe	按组件recipe核对Python小版本和逐项依赖版本；不覆盖已有.venv。	Check the Python minor version and dependency versions against the component recipe. Existing .venv folders are kept.
+DeployLocMessageAiPending	AI环境尚未通过检查；不能报告CUDA可用。	AI environment checks are incomplete. CUDA availability is unknown.
+DeployLocMessageCheckCpu	先检查AI运行组件。核心算法CPU执行不受影响。	Check the AI runtime first. Core algorithms can still run on the CPU.
+DeployLocMessageNoModel	未选择本轮检查的ONNX模型；不替换工程模型。	No ONNX model was selected for this check. The project model is unchanged.
+DeployLocMessageSelectModel	选择模型及同目录deployment.json。仅检查，不执行推理。	Select a model with deployment.json in the same folder. The check does not run inference.
+DeployLocMessageStaticContract	静态契约通过；实际ONNX输入尚未检查。	The static contract passed. The actual ONNX input remains unverified.
+DeployLocMessageVerifyFiles	文件改变须重新检查，不能沿用旧验证状态。	Run checks again after changing a file. Previous verification no longer applies.
+DeployLocMessageFixModel	重新选择存在的ONNX及匹配的deployment.json；不下载或重新导出替代模型。	Select an existing ONNX model and matching deployment.json. No replacement will be downloaded or exported.
+DeployLocMessageTrainingDisabled	未启用；不会启动业务服务、访问数据库或占用GPU。	Disabled. No service, database access or GPU use.
+DeployLocMessageTrainingSelect	需要数据/标注/训练时，显式启用并选择已有工作区和Python。	To work with data, annotations or training, enable this option and select an existing workspace and Python interpreter.
+DeployLocMessageTrainingCheck	只检查代码入口与Python存在；训练依赖/GPU及业务锁由原AI工作区诊断，不在向导启动服务。	Only the entry files and Python path are checked here. Use AI Workspace for training dependencies, GPU checks and locks. Setup does not start the service.
+DeployLocMessageTrainingRemedy	在AI工作区连接并执行原环境诊断；不自动训练。	Connect in AI Workspace and run environment diagnostics. Training does not start automatically.
+DeployLocMessageCameraCheck	厂商SDK不随默认包分发。仅有文件不能证明驱动或真实采集可用；不初始化、枚举或连接设备。	The vendor SDK is supplied separately. File presence cannot verify drivers or capture. No device is initialized, enumerated or connected.
+DeployLocMessageCameraRemedy	在机器本地配置合法SDK和Worker，先显式运行--inspect-sdk；安装匹配厂商驱动后再验收硬件。	Configure the licensed SDK and local worker. Run --inspect-sdk explicitly, then verify hardware after installing the matching vendor driver.
+DeployLocMessageDriverAbsent	未配置驱动目录；虚拟相机可用。	No driver folder configured. The virtual camera remains available.
+DeployLocMessageDriverFound	目录存在；驱动安装状态/版本及硬件兼容未实测。	Folder found. Driver installation, version and hardware compatibility remain unverified.
+DeployLocMessageDriverMissing	配置的驱动目录不存在。	The configured driver folder was not found.
+DeployLocMessageDriverRemedy	按厂商文档安装驱动；向导不安装、不修改永久配置。	Follow the vendor instructions to install the driver. Setup will neither install it nor change persistent settings.
+DeployLocMessageAbsolute	使用程序目录外的绝对路径。	Use an absolute path outside the application folder.
+DeployLocMessageWritable	创建/写入/释放测试文件成功；未读取现有用户内容。	A temporary file was created, written and removed. Existing user files were not read.
+DeployLocMessageKeepData	升级保留目录；业务数据不写入程序安装目录。	Keep these folders during upgrades. Store business data outside the installation folder.
+DeployLocMessageDirectoryFix	选择有写权限且在程序目录外的目录。	Choose a writable folder outside the application folder.
+DeployLocNativeDetail	OpenCV {0}，Tesseract 英文引擎和 eng 字库已成功加载并释放。未读取业务图片。	OpenCV {0}. The Tesseract English engine and eng data loaded and closed successfully. No business images were processed.
+DeployLocComponentDetail	组件 {0} / 协议 {1} / Python {2}。依赖版本与源码校验值匹配。	Component {0} / protocol {1} / Python {2}. Dependency versions and source hashes match.
+DeployLocProviderDetail	ONNX CPU。可用执行提供程序为 {0}。未初始化 GPU，训练能力请在 AI 工作区检查。	ONNX CPU. Available execution providers include {0}. The GPU was not initialized. Check training capabilities in AI Workspace.
+DeployLocModelDetail	部署格式 1，输入 {0}，类别 {1}，SHA256 {2}。{3}	Deployment schema 1, input {0}, classes {1}, SHA256 {2}. {3}
+DeployLocModelInput	实际 ONNX 输入 {0} / {1}。未执行推理。	Actual ONNX input {0} / {1}. No inference was run.
+DeployLocPackageMismatch	虚拟相机 {0} 需要 {1} 张原图，所选目录有 {2} 张。请移出多余图片，恢复缺失图片和原文件名（含大小写）。	Virtual camera {0} needs {1} original images. The selected folder contains {2}. Remove extra images, restore missing files and match the original names and case.
+DeployLocPackageBinding	尚未定位外部资源 {0}（{1}）。	Locate external resource {0} ({1}).
+DeployLocMessagePrefixHashChange	重定位资源哈希变化：	Relocated resource hash changed. 
+DeployLocMessagePrefixMissingResource	重定位资源缺失：	Missing relocated resource. 
+DeployLocMessagePrefixMissingDependency	导出依赖缺失：	Missing export dependency. 
+DeployLocMessagePrefixMissingFolder	外部资源目录缺失：	Missing external resource folder. 
+DeployLocMessageExisting	目标同名冲突：请选择不存在的新目录，不覆盖原工程。	Choose a new destination folder. Existing projects cannot be overwritten.
+DeployLocMessageExistingFile	包文件已存在，请使用新名称，未覆盖。	Choose a new file name. Existing packages cannot be overwritten.
+DeployLocMessageExistingTarget	目标已存在，请使用新名称，未覆盖。	The destination already exists. Use a new name.
+DeployLocMessageRights	携带模型/语言资源需要明确确认有权携带；默认仅记录外部引用。	Confirm permission to include models or OCR files. They are external references by default.
+DeployLocMessageInvalidName	工程名称需要1..120字符。	The project name must contain 1 to 120 characters.
+DeployLocMessageInvalidArchive	不支持的包版本/清单结构。	Unsupported package version or manifest structure.
+DeployLocMessageMissingManifest	缺少manifest.json。	manifest.json is missing.
+DeployLocMessageManifestBudget	清单超过预算。	The manifest exceeds the size limit.
+DeployLocMessageArchiveLimit	工程包条数/展开大小超出预算。	The package exceeds the entry or expanded-size limit.
+DeployLocMessageMissingProject	缺少project.json。	project.json is missing.
+DeployLocMessagePrefixFolder	虚拟相机目录不存在：	Virtual-camera folder does not exist:
+DeployLocMessageTooMany	虚拟相机目录超过 10,000 张图片上限。	Virtual-camera directory exceeds the 10000-image budget.
+DeployLocMessageNoImages	虚拟相机目录中没有支持的图片。	Virtual-camera folder contains no supported images.
+DeployLocMessageNoLinks	虚拟相机目录不能是符号链接。	Virtual-camera folders must not be symbolic links.
+DeployLocPackageHashChanged	重定位资源 {0} 校验值已变化。请在源工程重新校验后导出。	Relocated resource {0} has changed. Verify the original project again before exporting.
+DeployLocConnectionDisabled	已禁用	Disabled
+DeployLocConnectionConnected	已连接	Connected
+DeployLocConnectionListening	正在监听	Listening
+DeployLocConnectionSent	已发送	Sent
+DeployLocConnectionReceived	已接收	Received
+DeployLocConnectionClosed	已关闭	Closed
+DeployLocConnectionDuplicateSuppressed	已阻止重复发送	Duplicate send prevented
+DeployLocConnectionFailed	通信失败	Communication failed
+DeployLocMessageTcpConnected	已建立或复用 TCP 连接。	TCP connection established or reused.
+DeployLocMessageTcpFrame	已收到一条完整消息。	A complete framed message was received.
+DeployLocMessageTcpClosed	TCP 连接已关闭。	TCP connection closed.
+DeployLocMessageDisconnectDisabled	断开连接功能未启用。	Disconnect is disabled.
+DeployLocMessageListen	已启动或复用 TCP 监听。	TCP listener started or reused.
+DeployLocMessageTcpAccept	已接受 TCP 客户端连接。	TCP client accepted.
+DeployLocMessageTcpStop	TCP 监听和已接入的客户端连接已关闭。	TCP listener and accepted clients closed.
+DeployLocMessageTcpStopDisabled	停止功能未启用。	Stop is disabled.
+DeployLocMessageTcpSendDisabled	发送功能未启用。需要发送时请先明确启用。	Sending is disabled; explicitly enable it to transmit.
+DeployLocMessageTcpAttempt	该发送标识已尝试过，未发送任何字节。	This delivery key was already attempted; no bytes were sent.
+DeployLocMessageTcpSent	消息已发送。	Message sent.
+DeployLocMessageBinaryDisabled	发送未启用；没有发送数据。	Sending is disabled. No data was sent.
+DeployLocMessageBinaryAttempt	同会话发送标识已尝试，未再次发送。	This session has already attempted the delivery. No resend occurred.
+DeployLocMessageBinarySent	二进制帧已写入；不代表业务确认。	Binary frame written. Application acknowledgment is pending.
+DeployLocMessageRequestDisabled	请求发送未启用，没有发送或接收。	Request transmission is disabled. Nothing was sent or received.
+DeployLocMessageRequestDuplicate	请求已尝试，不重发也不消费旧响应。	Request already attempted. No repeat or previous response was used.
+DeployLocMessageRequestReceived	收到完整协议帧；业务有效性需由下游判断。	A complete protocol frame was received. Downstream steps must verify its contents.
+DeployLocMessageSerialOpen	串口已打开。	Serial port opened.
+DeployLocMessageSerialFail	串口打开失败。	Serial open failed.
+DeployLocMessageSerialDuplicate	串口发送请求已登记，未重复发送数据。	Serial send attempt already registered; no bytes sent.
+DeployLocMessageSerialDisabled	串口发送未启用，未发送数据。	Serial sending is disabled; no bytes sent.
+DeployLocMessageSerialSent	传输层已接收串口帧，远端尚未确认接收。	Serial frame accepted by the transport; remote delivery is not acknowledged.
+DeployLocMessageSerialFailed	串口发送失败。已保留发送记录，以免自动重发。	Serial send failed; attempt retained to prevent automatic resend.
+DeployLocMessageSerialReceived	已收到串口帧。	Serial frame received.
+DeployLocMessageSerialPartial	串口接收失败。已关闭串口，避免复用不完整的帧。	Serial receive failed; port closed to avoid reusing a partial frame.
+DeployLocMessageSerialClosed	串口已关闭。	Serial port closed.
+DeployLocMessageModbusOpen	Modbus连接已建立/复用；尚未读写设备。	Modbus connection established or reused. No device read or write has taken place.
+DeployLocMessageModbusClose	已关闭此会话的显式连接。	The explicit connection for this session was closed.
+DeployLocMessageModbusDuplicate	相同写标识已尝试，未重发也未消费旧响应。	Write already attempted. No repeat or previous response was used.
+DeployLocMessageModbusResponse	已验证协议响应；业务合格性由下游判定。	Protocol response verified. Downstream steps determine acceptance.
+DeployLocMessageNoExample	请先选择示例。	Select an example first.
+DeployLocMessageRtuResult	实际Runtime执行8种功能码及写后读回；CRC/逐字节分帧通过；未打开COM口。	The runtime exercised eight function codes and read back written data. CRC and byte-wise framing passed. No COM port was opened.
+DeployLocMessageRtuFinished	RTU协议模拟完成（非实体硬件验收）。	RTU simulation complete. Physical hardware remains unverified.
+DeployLocMessageRtuExplicit	通信示例需要显式点击“启动本地通信测试”。	Select Start local communication test to run a communication example.
+DeployLocMessageRtuMismatch	本地TCP接收的结构化结果与预期不一致。	The structured result received over local TCP differs from the expected value.
+DeployLocMessageNoChecks	示例没有定义可验证的预期结果。	The example defines no verifiable expected results.
+DeployLocMessagePassed	通过 · 本次实际运行与预期一致	Passed · The run matched the expected results
+DeployLocMessageNoProperty	属性为空	The property is empty.
+DeployLocMessagePrefixUnknownProperty	属性不存在：	Property not found. 
+DeployLocMessageImageCheck	像素检查需要Pixel[x,y]或Pixel[x,y,channel]。	Use Pixel[x,y] or Pixel[x,y,channel] to check a pixel.
+DeployLocMessageImageOutside	像素检查坐标越界。	The pixel coordinates are out of bounds.
+DeployLocMessageNoManifest	空示例元数据。	The example metadata is empty.
+DeployLocMessageLargeManifest	示例manifest超过1MB。	The example manifest exceeds 1 MB.
+DeployLocMessageBadManifest	示例元数据版本或必填字段无效。	The example metadata version or required fields are invalid.
+DeployLocMessagePrefixDuplicateId	重复示例ID：	Duplicate example ID. 
+DeployLocMessageFolder	示例不属于当前示例目录。	The example is outside the active example folder.
+DeployLocMessageLargeIndex	示例资源清单为空或过大。	The example resource list is empty or too large.
+DeployLocMessagePrefixMissing	缺少资源：	Missing resource. 
+DeployLocMessagePrefixChecksum	资源校验失败：	Resource verification failed. 
+DeployLocMessagePrefixUnlisted	资源清单未包含：	Missing manifest entry. 
+DeployLocMessagePrefixCameraFolder	相机文件夹不存在：	Camera folder not found. 
+DeployLocMessagePrefixUndeclared	未列入清单的引用：	Undeclared reference. 
+DeployLocMessagePrefixMissingFile	引用资源不存在：	Referenced resource not found. 
+DeployLocMessageExampleCopy	不能将用户工程保存到内置示例目录。	Save the project outside the built-in example folder.
+DeployLocMessageExamplePath	示例资源必须使用相对路径。	Use relative paths for example resources.
+DeployLocMessageExampleOutside	示例资源路径越界。	The resource is outside the example folder.
+DeployLocMessageExampleRoot	示例根目录不允许链接。	The example root cannot be a link.
+DeployLocMessageExampleNoFolderLinks	示例资源不允许链接目录。	Linked folders are not supported for example resources.
+DeployLocMessageExampleNoFileLinks	示例资源不允许文件链接。	File links are not supported for example resources.
+DeployLocMessageUnknownExample	该文件不是已注册的内置示例，请从示例中心选择完整示例。	Select a registered example in Example projects.
+DeployLocMessageLocalDrop	本地接收端在完整消息前断开。	The local receiver disconnected before the message was complete.
+DeployLocMessageLocalOverflow	本地示例消息超过16KiB。	The local example message exceeds 16 KiB.
+DeployLocExampleMismatch	{0}，实际值 {1}，预期值 {2}	{0} · Actual {1} · Expected {2}
+DeployLocExampleFailed	未通过 · {0}	Failed · {0}
+DeployLocExampleResultStatus	运行状态	Execution status
+DeployLocExamplePixel	像素	Pixel
+DeployLocExampleState	流程执行状态不符合预期，当前状态为 {0}。	The execution status was unexpected ({0}).
+DeployLocMessageSelectProject	请选择工程。	Select a project.
+DeployLocMessageWorkspaceAbsent	工作区设置为空。	Workspace settings are empty.
+DeployLocMessageWorkspaceUnknown	工作区设置版本或参数不受支持，未覆盖原文件。	Unsupported workspace settings version or parameters. The original file is unchanged.
+DeployLocMessagePrefixUnloaded	设置未加载，使用当前默认值；原文件未覆盖：	Settings could not be loaded. Using defaults and keeping the original file. 
+DeployLocMessagePrefixRecent	工程已打开，最近工程记录未保存：	Project opened. The recent projects list was not saved. 
+DeployLocMessageWorkspaceSaved	工作区设置已保存；结果图像预算下次启动生效。	Workspace settings saved. The result image budget applies after restart.
+DeployLocMessageWorkspaceCopied	已创建独立工程副本。资源保持原有效位置；源工程未修改。	Independent project copy created. Resource locations and the source project are unchanged.
+DeployLocMessageRenamed	工程名称已更新；文件位置和资源引用保持有效。	Project renamed. File locations and resource references remain valid.
+DeployLocMessageEmptyBudget	结果图像预算必须是64..4096之间的整数。	Enter a whole number from 64 to 4096 for the result image budget.
+DeployLocMessageBudget	结果图像预算必须为64..4096 MiB。	Set a result image budget from 64 to 4096 MiB.
+DeployLocMessageInvalidNameChars	副本名称不能包含路径字符。	Remove path characters from the copy name.
+DeployLocMessageMoveCopy	工程副本不能写入只读示例目录，请更改默认工程目录。	Choose a default project folder outside the read-only examples folder.
+DeployLocMessageReadOnly	内置示例是只读模板，请先复制为新工程。	Copy the read-only example into a new project first.
+DeployLocMessageNameLength	工程名长度必须为1..120。	The project name must contain 1 to 120 characters.
+DeployLocMessageDefaultPath	默认工程目录必须是绝对路径。	Use an absolute path for the default project folder.
+DeployLocMessageLogPath	日志目录必须是绝对路径。	Use an absolute path for the log folder.
+DeployLocMessageExampleFolderPath	示例目录必须是绝对路径。	Use an absolute path for the example folder.
+DeployLocMessageDefaultPathInvalid	默认工程目录无效。	The default project folder is invalid.
+DeployLocMessageLogPathInvalid	日志目录无效。	The log folder is invalid.
+DeployLocMessageExamplePathInvalid	示例目录无效。	The example folder is invalid.
+DeployLocAboutSource	源码清单校验值（SHA256）	Source manifest SHA256
+DeployLocAboutDirectory	程序目录	Application folder
+DeployLocAboutUnbundled	未随本宿主提供	Not included with this host
+DeployLocAboutUnknown	未知	Unknown
+DeployLocAboutClean	干净工作区	Clean working tree
+DeployLocAboutDirty	有本地修改	Local changes
+DeployLocMessageNestedFlows	不支持嵌套子流程。	Nested subflows are unsupported.
+DeployLocMessagePrefixHash	内容哈希不一致：	Content hash mismatch. 
+DeployLocMessageMachinePath	包中含机器环境路径；须重新导出。	The package contains machine-specific paths. Export it again.
+DeployLocMessageZipSize	压缩包超过2 GiB预算。	The compressed package exceeds 2 GiB.
+DeployLocMessageOnlyImages	只允许明确的图像/模板文件，不打包数据库、日志或其他任意文件。	Select an image or template file. Databases, logs and arbitrary files cannot be packaged.
+DeployLocMessagePrefixMissingDeclared	声明的资源缺失：	A declared resource is missing. 
+DeployLocMessageCameraLimit	多路虚拟相机累计超过 10000 张，请按配对关系分目录后另存工程副本。	More than 10,000 virtual camera images in total. Keep paired images together, split the folders and save project copies.
+DeployLocMessageLength	实际内容长度与清单不一致。	The content length differs from the manifest.
+DeployLocMessageExpanded	实际解压内容超过声明大小；已拒绝。	The expanded content exceeds its declared size. Import refused.
+DeployLocMessageStaleImport	导入期间包内容改变；未提交导入目录。	The package changed during import. No destination was created.
+DeployLocMessageStaleExport	导出期间资源变化，请重新检查。	Resources changed during export. Check them again.
+DeployLocMessageProjectSize	工程JSON超出4MB预算。	The project JSON exceeds 4 MB.
+DeployLocMessageProjectSchema	工程Schema不兼容。	Incompatible project schema.
+DeployLocMessageMachinePython	工程包不能携带机器Python/代码路径。	Remove machine-specific Python and source paths from the package.
+DeployLocMessagePrefixZipPath	工程包包含不安全路径：	Unsafe package path. 
+DeployLocMessageEntry	工程包包含同名冲突、链接或超额文件。	The package contains conflicting names, links or oversized files.
+DeployLocMessagePrefixSensitive	工程含敏感参数，请先移除或使用机器端安全配置：	Remove the sensitive parameter or configure it securely on the machine. 
+DeployLocMessageUndeclaredResource	工程引用了未声明的外部资源。	The project references an undeclared external resource.
+DeployLocMessageAlgorithms	工程算法依赖与清单不一致。	Algorithm dependencies differ from the manifest.
+DeployLocMessageConflict	工程资源同名冲突。	Project resource names conflict.
+DeployLocMessageIdMismatch	工程身份与清单不一致。	The project identity differs from the manifest.
+DeployLocMessageProjectCollections	工程集合为空。	Missing project collections.
+DeployLocMessageLayoutSize	布局超出预算。	The layout exceeds its size limit.
+DeployLocMessageFileMetadata	文件大小/哈希声明错误。	Invalid file size or hash in the manifest.
+DeployLocMessageDuplicate	文件清单重复或存在未声明内容。	Duplicate manifest entries or undeclared content.
+DeployLocMessageReadFile	文件读取资源仅允许不超过16MiB的.txt/.json/.csv/.bin，不打包环境、密钥或数据库。	Select a .txt, .json, .csv or .bin file up to 16 MiB. Environments, keys and databases cannot be packaged.
+DeployLocMessageSizeLimit	文件预算无效。	Invalid file size limit.
+DeployLocMessageScara	方案包中的四轴平面标定资源格式不受支持或未通过独立验证。	The four-axis planar calibration format is unsupported or has not passed independent verification.
+DeployLocMessageCalibrationHash	标定资源 SHA256 与节点绑定不一致。	The calibration SHA256 differs from the node binding.
+DeployLocMessageCalibrationFormat	标定资源必须为不超过 1 MiB 的 JSON 文件。	Select a calibration JSON file up to 1 MiB.
+DeployLocMessageCalibrationObject	标定资源必须包含 JSON 对象。	The calibration resource must contain a JSON object.
+DeployLocMessageCalibrationSize	标定资源超出 1 MiB 预算。	The calibration exceeds 1 MiB.
+DeployLocMessageModelFormat	检测模型仅支持 ONNX。	Only ONNX detection models are supported.
+DeployLocMessageModelMismatch	模型与部署契约哈希/文件名不一致，须重新校验。	The model hash or file name differs from the deployment contract. Verify again.
+DeployLocMessageModelBackend	模型文件与节点推理后端不匹配。	The model file does not match the node's inference backend.
+DeployLocMessageTemplateSize	模板manifest超过预算。	The template manifest exceeds the size limit.
+DeployLocMessageTemplateRef	模板内部图像引用/哈希与包清单不一致。	The template image reference or hash differs from the package manifest.
+DeployLocMessageTemplateHash	模板图像哈希错误。	Template image hash mismatch.
+DeployLocMessageTemplatePng	模板图像必须是原模板存储契约的PNG资源。	Choose the original PNG image referenced by the template.
+DeployLocMessageTemplateBudget	模板清单超出预算。	The template manifest is too large.
+DeployLocMessageTemplateVersion	模板资源版本不兼容。	Incompatible template resource version.
+DeployLocMessageExtras	清单含未声明的额外文件。	The manifest contains undeclared files.
+DeployLocMessagePrefixLanguageFiles	目录资源需要 1 至 256 个字库文件，请选择专用目录：	Choose a dedicated folder with 1 to 256 OCR language files. 
+DeployLocMessageExtrinsic	相机外参资源须包含已验证的米制 base_T_camera 或 end_T_camera 矩阵及内参。	Camera extrinsics require a verified base_T_camera or end_T_camera matrix in meters and camera intrinsics.
+DeployLocMessageIntrinsic	相机标定资源版本或针孔模型不受支持。	Unsupported camera calibration version or pinhole model.
+DeployLocMessageNoProject	空工程。	Empty project.
+DeployLocMessageNoIndex	空清单。	Empty manifest.
+DeployLocMessageNoNode	空节点。	Empty node.
+DeployLocMessageModelStale	节点已验证模型发生变化，不能导出旧验证状态。	The node model has changed. Verify it again before exporting.
+DeployLocMessageDeploymentStale	节点部署契约已变化，须重新验证。	The deployment contract changed. Verify the node again.
+DeployLocMessageFrameNames	虚拟相机图片名冲突，请检查大小写。	Virtual camera image names conflict. Check letter case.
+DeployLocMessageSelectOnnx	请选择 .onnx 文件进行模型重定位。	Select an .onnx file to relocate the model.
+DeployLocMessageFileLinks	资源不能是符号链接/重解析点。	Resources cannot be symbolic links or reparse points.
+DeployLocMessageInvalidResource	资源文件形态不支持；不接受数据库/环境/可执行文件作为图像资源。	Unsupported resource file. Databases, environments and executables cannot be used as image resources.
+DeployLocMessageResourceId	资源未处于自己的资源ID目录。	The resource is outside its own resource ID folder.
+DeployLocMessageResourceFiles	资源清单与文件内容不符。	The resource manifest differs from the files.
+DeployLocMessageDirectoryLinks	资源目录不能是符号链接或重解析点。	Resource folders cannot be symbolic links or reparse points.
+DeployLocMessageUnsupportedBinding	资源类型/绑定不支持。	Unsupported resource type or binding.
+DeployLocMessageInvalidBinding	资源绑定无效或工程引用未重定位。	Invalid resource binding or unresolved project reference.
+DeployLocMessageResourceSize	资源超过512 MiB预算。	Resource exceeds 512 MiB.
+DeployLocMessageOutOfBounds	资源越界。	Resource is outside the allowed folder.
+DeployLocMessageContractFile	重定位模型文件名必须与原deployment.json契约保持一致；请选择正确文件，不自动改写模型部署契约。	Choose the model file named in the original deployment.json. The deployment contract remains unchanged.
+DeployLocMessageUnknownBinding	重定位清单包含未知或随包资源ID。	The relocation list contains an unknown or bundled resource ID.
+DeployLocMessageColorVersion	颜色校准资源版本或矩阵约定不受支持。	Unsupported color calibration version or matrix convention.
+DeployLocMessageColorMatrix	颜色校准资源缺少明确矩阵约定。	Missing color calibration matrix convention.
+DeployLocMessageCommonSize	公共资源与单张图片已超过工程包限制。请将可选模型或字库改为外部引用。	Common resources and one image exceed the package limit. Use external references for optional models or OCR files.
+DeployLocMessageExternalBudget	外部引用清单超过预算。请勾选随包携带并分批导出，或将图片分目录另存工程副本。	The external reference list is too large. Include images for batch export or split the folders and save separate project copies.
+DeployLocMessageMultiple	多路虚拟相机超出单包限制。请保留各路配对关系，按批次另存工程副本后导出。	The virtual cameras exceed the single-package limit. Preserve paired images and save one project copy per batch.
+DeployLocMessagePackageLimits	工程包超过文件数、清单或容量限制。	Package file count, manifest or size limit exceeded.
+DeployLocMessageNewBatch	请选择新的批次目录。	Select a new batch folder.
+DeployLocMessageUnsupportedMachine	不支持的机器配置版本；原配置未覆盖。	Unsupported machine settings version. The original settings are unchanged.
+DeployLocMessageNoMachine	机器配置为空。	Machine settings are empty.
+DeployLocMessageSafePaths	数据、缓存和日志应在程序目录以外，升级不覆盖用户数据。	Keep data, cache and logs outside the application folder to preserve them during upgrades.
+DeployLocMessageBackend	检测组件当前只支持显式 ONNX CPU，不会切换 PT/CUDA。	The detection component supports ONNX CPU only. It cannot switch to PT or CUDA.
+DeployLocMessageInferencePath	检测 Python	Detection Python
+DeployLocMessageTrainingPath	训练 Python	Training Python
+DeployLocMessageComponentPath	检测组件	Detection component
+DeployLocMessageTrainingHome	训练工作区	Training workspace
+DeployLocMessageBoqSdk	博峤 SDK	Boq SDK
+DeployLocMessageBoqWorker	博峤 Worker	Boq worker
+DeployLocMessageDriverFolder	厂商驱动目录	Vendor driver folder
+DeployLocMissingConfig	尚未配置{0}。	Configure {0}.
+DeployLocFullPath	请为{0}选择绝对路径。	Use an absolute path for {0}.
+DeployLocUnsupportedField	未定义可携带资源规则，请清空或改用支持的节点字段 {0}。	No packaging rule exists for {0}. Clear this field or use a supported node.
+DeployLocCalibrationChanged	标定资源 {0} 的校验值已变化。请重新核对资源。	Calibration resource {0} has changed. Verify and select it again.
+DeployLocAlgorithmVersion	算法 {0} 不兼容，需要版本 {1}。	Algorithm {0} requires version {1}.
+DeployLocImageBudget	虚拟相机共 {0} 张，{1} MiB。{2}	{0} virtual camera images, {1} MiB. {2}
+DeployLocAboutNotGenerated	尚未生成	Not generated
+DeployLocTagBarcode	一维条码识别	Barcode reader
+DeployLocTagDisplay	新手 · 离线 · 显示	Getting started · Offline · Display
+DeployLocTagCrop	新手 · 离线 · 裁切	Getting started · Offline · Crop
+DeployLocTagLoop	新手 · 离线 · 逐项循环	Getting started · Offline · Loop
+DeployLocTagBlob	只读集合 · 逐项 · 连通区域 · 合成样本	Read-only collections · Iterations · Blobs · Synthetic images
+DeployLocTagHost	独立运行程序 · TCP	RuntimeHost · TCP
+DeployLocTagQr	二维码识别	QR code reader
+DeployLocTagCamera	虚拟相机 · 模板匹配 · 感兴趣区域	Virtual camera · Template matching · ROI
+DeployLocTagYolo	YOLO 模型推理	YOLO inference

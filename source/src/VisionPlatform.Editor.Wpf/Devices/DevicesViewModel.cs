@@ -72,10 +72,10 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
         _previousPreviewInfo?.FrameId == id ? _previousPreviewInfo : null;
     internal string CaptureDeviceId => _camera?.Info is { } info ? $"{info.ProviderId}/{info.DeviceId}" : CameraId;
     public string FrameDescription => _frameInfo is { } f
-        ? new DeviceMessage("CameraFrameDescription", f.Width, f.Height, f.PixelFormat, f.Stride, f.Sequence, f.SourceName, f.FrameId, f.Timestamp).ToString()
+        ? new DeviceMessage("CalLocFrameDescription", f.Width, f.Height, UiText.Term(f.PixelFormat.ToString()), f.Stride, f.Sequence, f.SourceName, f.FrameId, f.Timestamp).ToString()
         : UiText.Current["CameraNoFrame"];
     public long FramesReceived => _framesReceived;
-    public string Status => _status?.ToString() ?? UiText.Get(_runStatus);
+    public string Status => _status?.ToString() ?? UiText.Message(_runStatus);
     public string Error => _error?.ToString() ?? "";
     public string DeviceState => _camera?.State.ToString() ?? "Closed";
     public bool IsBusy { get => _busy; private set { if (Set(ref _busy, value)) RefreshState(); } }
@@ -193,7 +193,7 @@ public sealed partial class DevicesViewModel : ObservableObject, IDisposable
             }
             finally { _writingNode = false; }
             Notify(nameof(ConfigurationState));
-            SetStatus("CameraNodeWritten");
+            SetStatus("CalLocNodeWritten");
             return Task.CompletedTask;
         });
     }
@@ -455,7 +455,7 @@ public sealed class CameraParameterEditor : ObservableObject
     public string UnitStepDescription => Capability.Step is { } step
         ? string.Join(" · ", new[] { Capability.Unit, new DeviceMessage("CameraParameterStep", step).ToString() }.Where(s => !string.IsNullOrEmpty(s)))
         : Capability.Unit ?? "";
-    public string RangeDescription => Capability.AllowedValues is { Count: > 0 } values ? string.Join(" / ", values) :
+    public string RangeDescription => Capability.AllowedValues is { Count: > 0 } values ? string.Join(" / ", values.Select(UiText.Term)) :
         Capability.Minimum is { } min || Capability.Maximum is { } ? $"{Capability.Minimum?.ToString(CultureInfo.InvariantCulture) ?? "—"} … {Capability.Maximum?.ToString(CultureInfo.InvariantCulture) ?? "—"}" : "";
     public IReadOnlyList<string> AllowedValues => Capability.AllowedValues ?? [];
     public Visibility TextVisibility => Capability.Kind is CameraParameterKind.Boolean or CameraParameterKind.Enumeration ? Visibility.Collapsed : Visibility.Visible;
@@ -470,10 +470,11 @@ public sealed class CameraParameterEditor : ObservableObject
     internal void RefreshLanguage()
     {
         Notify(nameof(DisplayName)); Notify(nameof(AccessDescription)); Notify(nameof(ApplyLabel)); Notify(nameof(UnitStepDescription));
+        Notify(nameof(RangeDescription));
     }
     public JsonElement ToJson() => Capability.Kind switch
     {
-        CameraParameterKind.Boolean => bool.TryParse(ValueText, out var b) ? JsonDefaults.Element(b) : throw DeviceMessage.InvalidInput("CameraParameterBoolean", new DeviceDiagnostic(Capability.DisplayName)),
+        CameraParameterKind.Boolean => bool.TryParse(ValueText, out var b) ? JsonDefaults.Element(b) : throw DeviceMessage.InvalidInput("CalLocParameterBoolean", new DeviceDiagnostic(Capability.DisplayName)),
         CameraParameterKind.Integer => long.TryParse(ValueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? JsonDefaults.Element(i) : throw DeviceMessage.InvalidInput("CameraParameterInteger", new DeviceDiagnostic(Capability.DisplayName)),
         CameraParameterKind.Number => double.TryParse(ValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? JsonDefaults.Element(n) : throw DeviceMessage.InvalidInput("CameraParameterNumber", new DeviceDiagnostic(Capability.DisplayName)),
         CameraParameterKind.Enumeration when !AllowedValues.Contains(ValueText) => throw DeviceMessage.InvalidInput("CameraParameterEnum", new DeviceDiagnostic(Capability.DisplayName)),

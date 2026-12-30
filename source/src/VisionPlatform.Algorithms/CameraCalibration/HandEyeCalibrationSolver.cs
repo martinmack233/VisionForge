@@ -9,7 +9,7 @@ public enum RobotMatrixDirection { BaseFromEnd, EndFromBase }
 public enum CalibrationLengthUnit { Metres, Millimetres }
 public enum RobotEndKind { Flange, FixedTcp }
 public enum CalibrationGroup { Fit, Validation }
-public enum CameraMount { EyeToHand, EyeInHand }
+public enum CameraMount { EyeToHand, EyeInHand, FourAxisPlane }
 public enum RobotPoseProvenance { Unknown, ActualFeedback, Target, Synthetic, Unverified }
 
 public sealed record RobotPoseConvention(RobotMatrixDirection Direction, CalibrationLengthUnit Unit, string BaseFrame, RobotEndKind EndKind, string EndFrame)
@@ -298,7 +298,8 @@ public static class HandEyeCalibrationSolver
         CameraMount mount, CancellationToken ct = default)
     {
         limits.Validate();
-        if (!Enum.IsDefined(mount)) throw new ArgumentException("请选择相机安装位置。");
+        if (mount is not (CameraMount.EyeToHand or CameraMount.EyeInHand))
+            throw new ArgumentException("三维手眼求解器只接受眼在手外或眼在手上。四轴平面定位使用对应点求解。");
         var fit = samples.Where(s => s.Group == CalibrationGroup.Fit).ToArray();
         var held = samples.Where(s => s.Group == CalibrationGroup.Validation).ToArray();
         if (samples.Count > 120 || fit.Length < 5 || held.Length is < 3 or > 5 || fit.Length + held.Length != samples.Count)

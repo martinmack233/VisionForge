@@ -9,10 +9,28 @@ using VisionPlatform.Runtime.Projects;
 
 namespace VisionPlatform.Plugins.Builtin;
 
+internal static class CalibrationOutput
+{
+    internal const string StrictLabel = "要求内参姿态覆盖达标";
+    internal const string StrictHint = "勾选后，姿态记录缺失或法线最大夹角小于 5° 时停止加载。仍需用独立实测点复验精度。";
+
+    internal static ValueTask<NodeOutput> Create(Dictionary<string, object> values, double? angle, bool strict = false)
+    {
+        if (CalibrationPoseCoverage.Warning(angle) is { } warning)
+        {
+            if (strict) throw new InvalidDataException(warning);
+            values["CalibrationWarning"] = warning;
+        }
+        return ValueTask.FromResult(new NodeOutput(values));
+    }
+}
+
 public sealed record CameraCalibrationResourceOptions
 {
     [DisplayName("相机标定资源 JSON 路径")] public string Path { get; init; } = "";
     [DisplayName("资源 SHA-256（可留空）")] public string ExpectedSha256 { get; init; } = "";
+    [DisplayName(CalibrationOutput.StrictLabel), Description(CalibrationOutput.StrictHint)]
+    public bool RequirePoseCoverage { get; init; }
 }
 
 public sealed record CameraPointUndistortionOptions
@@ -42,7 +60,8 @@ public sealed class DetectCalibrationBoardNode : NodeBase<BoardDetectionOptions>
 [SubflowSafe]
 public sealed class LoadCameraCalibrationNode : NodeBase<CameraCalibrationResourceOptions>
 {
-    public override NodeDescriptor Descriptor => Describe("LoadCameraCalibration", [], [new("Calibration", typeof(CameraCalibrationResource))]);
+    public override NodeDescriptor Descriptor => Describe("LoadCameraCalibration", [],
+        [new("Calibration", typeof(CameraCalibrationResource)), new("CalibrationWarning", typeof(string), false)]);
     protected override IReadOnlyList<string> Validate(CameraCalibrationResourceOptions options)
     {
         if (string.IsNullOrWhiteSpace(options.Path)) return ["请选择相机标定资源路径。"];
@@ -56,7 +75,8 @@ public sealed class LoadCameraCalibrationNode : NodeBase<CameraCalibrationResour
         var options = context.Parameters<CameraCalibrationResourceOptions>();
         var calibration = CameraCalibrationStore.Load(ProjectStore.ResolveResourcePath(context.ResourceRoot, options.Path),
             cancellationToken, options.ExpectedSha256);
-        return ValueTask.FromResult(new NodeOutput(new Dictionary<string, object> { ["Calibration"] = calibration }));
+        return CalibrationOutput.Create(new() { ["Calibration"] = calibration },
+            calibration.MaximumViewNormalAngle, options.RequirePoseCoverage);
     }
 }
 

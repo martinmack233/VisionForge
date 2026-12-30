@@ -11,6 +11,7 @@ using VisionPlatform.Contracts.Recognition;
 using VisionPlatform.Editor.Core.Models;
 using VisionPlatform.Editor.Wpf.ROI;
 using VisionPlatform.Editor.Wpf.Themes;
+using VisionPlatform.Imaging;
 
 namespace VisionPlatform.Editor.Wpf.Imaging;
 
@@ -44,6 +45,12 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
     public ImageFrame? SourceImage { get => (ImageFrame?)GetValue(SourceImageProperty); set => SetValue(SourceImageProperty, value); }
     public IReadOnlyList<OverlayItem>? Overlays { get => (IReadOnlyList<OverlayItem>?)GetValue(OverlaysProperty); set => SetValue(OverlaysProperty, value); }
     public RotatedRectRoi? EditableRoi { get => (RotatedRectRoi?)GetValue(EditableRoiProperty); set => SetValue(EditableRoiProperty, value); }
+    private bool _referenceOnly;
+    public bool IsReferenceOnly
+    {
+        get => _referenceOnly;
+        set { if (_referenceOnly != value) { _referenceOnly = value; _canvas?.InvalidateVisual(); } }
+    }
     public IReadOnlyList<MeasurementOverlay>? MeasurementOverlays { get => (IReadOnlyList<MeasurementOverlay>?)GetValue(MeasurementOverlaysProperty); set => SetValue(MeasurementOverlaysProperty, value); }
     public event Action<RotatedRectRoi>? RoiChanged;
     public event Action<string>? PreviewError;
@@ -117,7 +124,6 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
 
     public ImageViewportControl()
     {
-        MinHeight = 160;
         SetResourceReference(BackgroundProperty, "StudioPanel");
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -235,7 +241,7 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         catch (Exception ex)
         {
             if (_disposed || generation != _generation) return;
-            IsPreviewLoading = false; _description.Text = Localization.UiText.Get("预览失败：" + ex.Message); PreviewError?.Invoke(ex.Message);
+            IsPreviewLoading = false; _description.Text = Localization.UiText.Get("预览失败：") + Localization.UiText.Message(ex.Message); PreviewError?.Invoke(ex.Message);
         }
     }
     private void SetPresentedFrame(ImageFrame? next)
@@ -270,8 +276,12 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         try
         {
             var dpi = VisualTreeHelper.GetDpi(this);
-            ViewTransform.OneToOne(_canvas.ActualWidth, _canvas.ActualHeight);
-            ViewTransform.ZoomAt(new(_canvas.ActualWidth / 2, _canvas.ActualHeight / 2), 1 / dpi.DpiScaleX);
+            var center = new Point(_canvas.ActualWidth / 2, _canvas.ActualHeight / 2);
+            var imageCenter = ViewTransform.ToImage(center);
+            if (_frame is { } frame && (imageCenter.X < frame.CoordinateSpace.OriginX || imageCenter.Y < frame.CoordinateSpace.OriginY ||
+                imageCenter.X >= frame.CoordinateSpace.OriginX + frame.Width || imageCenter.Y >= frame.CoordinateSpace.OriginY + frame.Height))
+                ViewTransform.OneToOne(_canvas.ActualWidth, _canvas.ActualHeight);
+            ViewTransform.ZoomAt(center, 1 / (dpi.DpiScaleX * ViewTransform.Zoom));
             ViewTransform.Pan(Math.Round(ViewTransform.PanX * dpi.DpiScaleX) / dpi.DpiScaleX - ViewTransform.PanX,
                 Math.Round(ViewTransform.PanY * dpi.DpiScaleY) / dpi.DpiScaleY - ViewTransform.PanY);
         }
@@ -309,6 +319,15 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         VisibleImageRegion = new(_frame.CoordinateSpace.OriginX + left, _frame.CoordinateSpace.OriginY + top, right - left, bottom - top);
         var deviceZoom = ViewTransform.Zoom * VisualTreeHelper.GetDpi(this).DpiScaleX;
         var level = Math.Clamp((int)Math.Floor(Math.Log2(1 / deviceZoom)), 0, 24);
+        // At overview scales the bounded grayscale thumbnail already supplies the visible samples.
+        // Avoid a second scan of hundreds of megabytes from coarse pyramid tiles.
+        if (ImageFile.IsLargeGrayFrame(_frame) && level >= 5)
+        {
+            CurrentPyramidLevel = -1;
+            IsTileLoading = false;
+            _tileTask = Task.CompletedTask;
+            return;
+        }
         long span;
         // A bounded number of visible tiles avoids pinning arbitrary bitmap payload outside the LRU.
         // For exceptionally large virtual viewports, use a coarser layer and do not claim native readiness.
@@ -349,7 +368,7 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         catch (Exception ex)
         {
             if (_disposed || generation != _tileGeneration) return;
-            IsTileLoading = false; _description.Text = Localization.UiText.Get("瓦片失败：" + ex.Message); PreviewError?.Invoke(ex.Message);
+            IsTileLoading = false; _description.Text = Localization.UiText.Get("瓦片失败：") + Localization.UiText.Message(ex.Message); PreviewError?.Invoke(ex.Message);
         }
     }
 
@@ -360,7 +379,7 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         if (_frame is null) { _description.Text = text["NoImage"]; return; }
         var sampling = IsTileLoading ? text["SourceViewportTileLoading"] : IsNativeResolutionReady ? text["SourceViewportNative"]
             : _visibleRequests.Length > 0 ? string.Format(text["SourceViewportPyramid"], CurrentPyramidLevel) : text["SourceViewportOverview"];
-        _description.Text = $"{_frame.Width}×{_frame.Height} {_frame.PixelFormat} · {ViewTransform.Zoom:P1}" +
+        _description.Text = $"{_frame.Width}×{_frame.Height} {Localization.UiText.Term(_frame.PixelFormat.ToString())} · {ViewTransform.Zoom:P1}" +
             (IsPreviewLoading ? text["SourceViewportPreparing"] : sampling);
     }
     private Point2D ClampPoint(Point2D point)
@@ -427,12 +446,29 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
         if (_dragAction == DragAction.None) return;
         var action = _dragAction; var proposal = _workingRoi;
         _dragAction = DragAction.None; _workingRoi = null; _canvas.ReleaseMouseCapture();
+        var mouse = e.GetPosition(_canvas);
+        if (action == DragAction.Pan && e.ChangedButton == MouseButton.Left && (mouse - _mouseStart).Length < 4)
+            TryPickDisplayedPoint(mouse);
         if (action is DragAction.Create or DragAction.Move or DragAction.Resize or DragAction.Rotate && proposal is not null)
         {
             try { RoiChanged?.Invoke(proposal); InteractionMode = ImageInteractionMode.Select; }
-            catch (Exception ex) { _description.Text = Localization.UiText.Get("ROI 未应用：" + ex.Message); PreviewError?.Invoke(ex.Message); }
+            catch (Exception ex) { _description.Text = Localization.UiText.Get("ROI 未应用：") + Localization.UiText.Message(ex.Message); PreviewError?.Invoke(ex.Message); }
         }
         _canvas.InvalidateVisual(); e.Handled = true;
+    }
+
+    internal event Action<Guid, Point2D>? PointPicked;
+
+    internal bool TryPickDisplayedPoint(Point mouse)
+    {
+        if (IsRoiEditingEnabled || PointPicked is not { } picker || _frame is not { } source || _bitmap is null ||
+            StableCameraPreview && _presentedFrame?.FrameId != source.FrameId) return false;
+        var point = ViewTransform.ToImage(mouse);
+        var space = source.CoordinateSpace;
+        if (point.X < space.OriginX || point.Y < space.OriginY || point.X >= space.OriginX + source.Width ||
+            point.Y >= space.OriginY + source.Height) return false;
+        picker(source.FrameId, point);
+        return true;
     }
     private void WheelOnCanvas(object sender, MouseWheelEventArgs e)
     {
@@ -495,12 +531,17 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
                     OverlayKind.Match => Palette("StudioPrimary"),
                     _ => Palette("StudioFailure")
                 };
-                DrawRoi(drawing, overlay.Region, brush, !overlay.IsValid, overlay.Label);
+                var reference = overlay.Kind == OverlayKind.ReferenceRoi;
+                if (reference && overlay.Region == EditableRoi && overlay.IsValid) continue;
+                DrawRoi(drawing, overlay.Region, brush, !overlay.IsValid,
+                    Localization.EditorResultText.Overlay(overlay.Kind, overlay.Label), reference);
             }
         }
         if ((_workingRoi ?? EditableRoi) is { } editable && editable.CoordinateSpaceId == _frame.CoordinateSpace.Id)
         {
-            DrawRoi(drawing, editable, Palette("StudioWarning"), false, "编辑 ROI");
+            var reference = IsReferenceOnly || _workingRoi != null;
+            DrawRoi(drawing, editable, Palette("StudioWarning"), false,
+                Localization.UiText.Current[reference ? "RoiReferenceDraft" : "EditorOverlayEdit"], reference);
             foreach (var corner in editable.Corners()) drawing.DrawEllipse(Palette("StudioWarning"), new Pen(Palette("StudioForeground"), 1), ViewTransform.ToScreen(corner), 4, 4);
             var angle = editable.AngleDegrees * Math.PI / 180;
             var top = ViewTransform.ToScreen(new(editable.CenterX + Math.Sin(angle) * editable.Height / 2, editable.CenterY - Math.Cos(angle) * editable.Height / 2));
@@ -565,15 +606,15 @@ public sealed partial class ImageViewportControl : UserControl, IDisposable
             if (label.Length > 0) DrawText(drawing, label, new(anchor.X + 5, anchor.Y - 18), brush);
         }
     }
-    private void DrawRoi(DrawingContext drawing, RotatedRectRoi roi, Brush color, bool invalid, string label)
+    private void DrawRoi(DrawingContext drawing, RotatedRectRoi roi, Brush color, bool invalid, string label, bool reference = false)
     {
         var points = roi.Corners().Select(ViewTransform.ToScreen).ToArray();
         var geometry = new StreamGeometry();
         using (var builder = geometry.Open()) { builder.BeginFigure(points[0], false, true); builder.PolyLineTo(points.Skip(1).ToArray(), true, true); }
-        geometry.Freeze(); var pen = new Pen(color, 1.5); if (invalid) pen.DashStyle = DashStyles.Dash;
+        geometry.Freeze(); var pen = new Pen(color, 1.5); if (invalid || reference) pen.DashStyle = DashStyles.Dash;
         drawing.DrawGeometry(null, pen, geometry);
         DrawText(drawing, invalid ? string.Format(Localization.UiText.Current["InvalidOverlay"], label) : label,
-            new(points[0].X + 4, points[0].Y - 17), color);
+            new(points[0].X + 4, Math.Max(0, points[0].Y - 17)), color);
     }
     private void DrawText(DrawingContext drawing, string text, Point point, Brush brush)
     {

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using VisionPlatform.Contracts.Nodes;
+using VisionPlatform.Runtime.Projects;
 
 namespace VisionPlatform.Editor.Core.Persistence;
 
@@ -40,6 +41,32 @@ public static class EditorLayoutStore
             if (File.Exists(path)) File.Replace(temporary, path, null); else File.Move(temporary, path);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    // Stage the optional host settings first so layout and project failures also roll them back.
+    internal static async Task<string?> SaveAsAsync(string? source, string target, EditorLayout layout, Func<Task> saveProject)
+    {
+        if (source == null || string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+            return await SaveWithProjectAsync(target, layout, saveProject).ConfigureAwait(false);
+        var station = StationProjectSettings.Read(source, layout.ProjectId);
+        var path = target + StationProjectSettings.Suffix;
+        if (Path.Exists(path))
+        {
+            var existing = StationProjectSettings.Read(target, layout.ProjectId);
+            if (station == null || existing == null ||
+                !JsonSerializer.SerializeToUtf8Bytes(existing).AsSpan().SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(station)))
+                throw new IOException("目标已有不同的上位机配置，请选择新的工程文件名。");
+            return await SaveWithProjectAsync(target, layout, saveProject).ConfigureAwait(false);
+        }
+        if (station == null) return await SaveWithProjectAsync(target, layout, saveProject).ConfigureAwait(false);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var written = station.Save(target, null);
+        try { return await SaveWithProjectAsync(target, layout, saveProject).ConfigureAwait(false); }
+        catch
+        {
+            if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(written)) File.Delete(path);
+            throw;
+        }
     }
 
     // Install the layout with a rollback copy before committing the atomic ProjectStore write.

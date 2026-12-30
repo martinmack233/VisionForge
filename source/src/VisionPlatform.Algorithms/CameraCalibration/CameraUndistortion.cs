@@ -85,25 +85,35 @@ public static class CameraUndistortion
     {
         if (!string.Equals(points.CoordinateSpaceId, geometry.SourceCoordinateSpaceId, StringComparison.Ordinal))
             throw new ArgumentException("输入点集不属于去畸变图像使用的源坐标空间。");
-        if (points.Points.Count > MaximumPointCount)
+        return new(CorrectPixels(geometry.Calibration, points.Points, geometry.Matrix(), ct), geometry.OutputCoordinateSpaceId)
+            { SourceFrameId = points.SourceFrameId ?? geometry.FrameId };
+    }
+
+    internal static IReadOnlyList<Point2D> NormalizeOriginalPixels(CameraCalibrationResource camera, IReadOnlyList<Point2D> pixels,
+        CancellationToken ct = default) => CorrectPixels(camera, pixels, null, ct);
+
+    private static IReadOnlyList<Point2D> CorrectPixels(CameraCalibrationResource camera, IReadOnlyList<Point2D> pixels,
+        double[,]? outputMatrix, CancellationToken ct)
+    {
+        if (pixels.Count > MaximumPointCount)
             throw new ArgumentException("单次点集校正预算为 100 万点。");
         ct.ThrowIfCancellationRequested();
-        if (points.Points.Count == 0) return new([], geometry.OutputCoordinateSpaceId);
-        var source = new Vec2d[points.Points.Count];
+        if (pixels.Count == 0) return [];
+        var source = new Vec2d[pixels.Count];
         for (var i = 0; i < source.Length; i++)
         {
             if ((i & 4095) == 0) ct.ThrowIfCancellationRequested();
-            var point = points.Points[i];
+            var point = pixels[i];
             if (!double.IsFinite(point.X) || !double.IsFinite(point.Y) || point.X < 0 || point.Y < 0 ||
-                point.X >= geometry.Calibration.Width || point.Y >= geometry.Calibration.Height)
+                point.X >= camera.Width || point.Y >= camera.Height)
                 throw new ArgumentException("点集需包含标定尺寸内的有限源像素坐标。");
             source[i] = new Vec2d(point.X, point.Y);
         }
         using var input = Mat.FromArray(source);
         using var output = new Mat();
-        using var original = Mat.FromArray(geometry.Calibration.Matrix());
-        using var coefficients = Mat.FromArray(geometry.Calibration.Distortion.ToArray());
-        using var destination = Mat.FromArray(geometry.Matrix());
+        using var original = Mat.FromArray(camera.Matrix());
+        using var coefficients = Mat.FromArray(camera.Distortion.ToArray());
+        using var destination = outputMatrix is null ? new Mat() : Mat.FromArray(outputMatrix);
         using var identity = Mat.FromArray(new double[,] { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } });
         Cv2.UndistortPointsIter(input, output, original, coefficients, identity, destination,
             new TermCriteria(CriteriaTypes.Count | CriteriaTypes.Eps, 40, 1e-12));
@@ -111,8 +121,7 @@ public static class CameraUndistortion
         if (!output.GetArray(out Vec2d[] mapped) || mapped.Length != source.Length ||
             mapped.Any(point => !double.IsFinite(point.Item0) || !double.IsFinite(point.Item1)))
             throw new InvalidOperationException("点集去畸变未能返回有限像素坐标。");
-        return new(Array.AsReadOnly(mapped.Select(point => new Point2D(point.Item0, point.Item1)).ToArray()),
-            geometry.OutputCoordinateSpaceId);
+        return Array.AsReadOnly(mapped.Select(point => new Point2D(point.Item0, point.Item1)).ToArray());
     }
 }
 

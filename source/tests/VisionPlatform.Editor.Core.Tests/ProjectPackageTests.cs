@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VisionPlatform.Algorithms.AI;
+using VisionPlatform.Contracts.Acquisition;
 using VisionPlatform.Contracts.Deployment;
 using VisionPlatform.Contracts.Nodes;
 using VisionPlatform.Contracts.Recognition;
@@ -22,6 +23,118 @@ public sealed class ProjectPackageTests : IDisposable
     private string At(string name) => Path.Combine(_root, name);
     private ProjectPackageStore Packages => new(_registry, _versions);
     private async Task<string> Sample(string name = "collection-multi-ocr") { await CollectionExampleFactory.SaveAllAsync(At("samples")); return At("samples/" + name + "/project.json"); }
+    private async Task<(string Source, string Folder)> CameraProject(int count, string prefix = "frame-")
+    {
+        var source = await Sample("collection-blob-measure");
+        var store = new ProjectStore(_registry, _versions);
+        var project = await store.LoadAsync(source);
+        var folder = Directory.CreateDirectory(At("frames")).FullName;
+        for (var i = 0; i < count; i++)
+            File.WriteAllBytes(Path.Combine(folder, $"{prefix}{i:D4}.pgm"), "P5\n2 2\n255\nABCD"u8.ToArray());
+        var camera = DemoProjectFactory.Node("capture", "VirtualCamera", new VirtualCameraParameters { FolderPath = folder });
+        await store.SaveAsync(source, project with { Nodes = [camera], Connections = [] });
+        return (source, folder);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MoreThan256FramesCanTravelOrRelocateWithoutChangingPlayback(bool include)
+    {
+        var (source, folder) = await CameraProject(257);
+        File.WriteAllText(Path.Combine(folder, "ignored.txt"), "not a photo");
+        var path = At("camera.vspkg");
+        var plan = await Packages.PrepareExportAsync(source, new() { IncludeVirtualImages = include });
+        Assert.Equal(257, plan.ImageCount);
+        Assert.Equal(Directory.GetFiles(folder, "*.pgm").Sum(f => new FileInfo(f).Length), plan.ImageBytes);
+        Assert.Equal(1, plan.PackageCount);
+        var manifest = await plan.WriteAsync(path);
+        var resource = Assert.Single(manifest.Resources);
+        Assert.Equal(include, resource.Included);
+        Assert.Equal(257, resource.Files.Count);
+        Assert.All(resource.Files, file => Assert.Equal(ProjectPackageStore.HashFile(Path.Combine(folder, Path.GetFileName(file.Path))), file.Sha256));
+        Assert.True((await Packages.InspectAsync(path)).CanImport);
+        var moved = At("new-source");
+        Directory.Move(folder, moved);
+        var target = At("import");
+        var options = new PackageImportOptions(target, Relocations: include ? null : new Dictionary<string,string> { [resource.Id] = moved });
+        var extra = Path.Combine(moved, "000-extra.PNG");
+        if (!include)
+        {
+            File.Copy(Path.Combine(moved, "frame-0000.pgm"), extra);
+            await Assert.ThrowsAsync<InvalidDataException>(() => Packages.ImportAsync(path, options));
+            Assert.False(Directory.Exists(target));
+            File.Delete(extra);
+        }
+        var imported = await Packages.ImportAsync(path, options);
+        var importedFolder = include ? Path.Combine(target, resource.PortablePath) : moved;
+        using (var session = new EditorSession(_registry))
+        {
+            await session.OpenAsync(imported);
+            await session.RunAsync();
+            Assert.Equal("frame-0000.pgm", Assert.IsType<CameraFrameInfo>(session.CurrentOutputs["capture"]["FrameInfo"]).SourceName);
+            await session.RunAsync();
+            Assert.Equal("frame-0001.pgm", Assert.IsType<CameraFrameInfo>(session.CurrentOutputs["capture"]["FrameInfo"]).SourceName);
+        }
+        File.Copy(Path.Combine(importedFolder, "frame-0000.pgm"), Path.Combine(importedFolder, "000-extra.pgm"));
+        await Assert.ThrowsAsync<InvalidDataException>(() => Packages.ExportAsync(imported, At("unverified.vspkg")));
+        using var reopened = new EditorSession(_registry);
+        await reopened.OpenAsync(imported);
+        var camera = Assert.Single(reopened.Nodes);
+        var settings = camera.Parameters.Deserialize<VirtualCameraParameters>(JsonDefaults.Options)!;
+        reopened.CommitParameters(camera, JsonDefaults.Element(settings with { FrameRate = 2, FolderPath = importedFolder, FrameSequenceSha256 = null }));
+        await reopened.RunAsync();
+        Assert.Contains("图片名单", Assert.Single(reopened.Results).Error);
+        var replacement = Directory.CreateDirectory(At("other-photos")).FullName;
+        File.Copy(Path.Combine(importedFolder, "frame-0000.pgm"), Path.Combine(replacement, "replacement.pgm"));
+        reopened.CommitParameters(camera, JsonDefaults.Element(settings with { FolderPath = replacement }));
+        await reopened.RunAsync();
+        Assert.Equal("replacement.pgm", Assert.IsType<CameraFrameInfo>(reopened.CurrentOutputs["capture"]["FrameInfo"]).SourceName);
+    }
+
+    [Fact]
+    public async Task OversizedManifestRequiresExplicitIndependentBatchesInOrdinalOrder()
+    {
+        var (source, folder) = await CameraProject(800, new string('相', 100));
+        var plan = await Packages.PrepareExportAsync(source);
+        Assert.True(plan.PackageCount > 1);
+        await Assert.ThrowsAsync<InvalidDataException>(() => plan.WriteAsync(At("single.vspkg")));
+        Assert.False(File.Exists(At("single.vspkg")));
+        var target = At("batches");
+        await plan.WriteBatchesAsync(target);
+        var packages = Directory.GetFiles(target, "*.vspkg").Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(plan.PackageCount, packages.Length);
+        var actual = new List<string>();
+        foreach (var package in packages)
+        {
+            var inspect = await Packages.InspectAsync(package);
+            Assert.True(inspect.CanImport, string.Join(" ", inspect.Problems));
+            var part = Assert.Single(inspect.Manifest.Resources);
+            actual.AddRange(part.Files.Select(f => Path.GetFileName(f.Path)));
+            var project = await Packages.ImportAsync(package, new(At("copy-" + Path.GetFileNameWithoutExtension(package))));
+            using var session = new EditorSession(_registry);
+            await session.OpenAsync(project);
+            await session.RunAsync();
+            Assert.Equal(Path.GetFileName(part.Files[0].Path), Assert.IsType<CameraFrameInfo>(session.CurrentOutputs["capture"]["FrameInfo"]).SourceName);
+        }
+        Assert.Equal(Directory.GetFiles(folder).Order(StringComparer.Ordinal).Select(Path.GetFileName), actual);
+        await Assert.ThrowsAsync<IOException>(() => plan.WriteBatchesAsync(target));
+        File.AppendAllText(Directory.GetFiles(folder).Max(StringComparer.Ordinal)!, "changed");
+        await Assert.ThrowsAsync<InvalidDataException>(() => plan.WriteBatchesAsync(At("changed")));
+        Assert.False(Directory.Exists(At("changed")));
+        Assert.Empty(Directory.GetDirectories(_root, ".vision-batch-*"));
+    }
+
+    [Fact]
+    public async Task PreflightRejectsStaleImageSetsWithoutPublishingPartialOutput()
+    {
+        var (source, folder) = await CameraProject(1);
+        var plan = await Packages.PrepareExportAsync(source);
+        File.WriteAllText(Path.Combine(folder, "new.bmp"), "added after preflight");
+        var target = At("wrong.vspkg");
+        await Assert.ThrowsAsync<InvalidDataException>(() => plan.WriteAsync(target));
+        Assert.False(File.Exists(target));
+    }
     [Theory] [InlineData("collection-multi-ocr")] [InlineData("collection-blob-measure")]
     public async Task ImportedProjectMovesAndRunsThroughExistingEditorRuntime(string sample)
     {
@@ -34,6 +147,50 @@ public sealed class ProjectPackageTests : IDisposable
         Assert.Contains("Body", File.ReadAllText(imported)); Assert.DoesNotContain(_root.Replace("\\", "\\\\") + "\\\\samples", File.ReadAllText(imported));
         await Assert.ThrowsAsync<IOException>(() => Packages.ImportAsync(file, new(At("different/location")))); Assert.True(File.Exists(imported));
     }
+    [Fact]
+    public async Task VirtualCameraTravelsWithoutTheOriginalFolderAndOldExternalPackagesStillRelocate()
+    {
+        var source = await Sample("collection-blob-measure");
+        var store = new ProjectStore(_registry, _versions);
+        var project = await store.LoadAsync(source);
+        var folder = Directory.CreateDirectory(At("采集 原图")).FullName;
+        var picture = Path.Combine(folder, "01.PNG");
+        File.Copy(Path.Combine(Path.GetDirectoryName(source)!, "input.png"), picture);
+        File.WriteAllBytes(Path.Combine(folder, "02.pgm"), "P5\n2 2\n255\nABCD"u8.ToArray());
+        File.WriteAllText(Path.Combine(folder, "private.txt"), "not a frame");
+        File.Copy(picture, Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "child")).FullName, "ignored.png"));
+        var camera = DemoProjectFactory.Node("virtual", "VirtualCamera", new VirtualCameraParameters { FolderPath = folder });
+        await store.SaveAsync(source, project with { Nodes = [camera, project.Nodes[0]], Connections = [] });
+        var package = At("带图.vspkg");
+        var external = At("external.vspkg");
+        var manifest = await Packages.ExportAsync(source, package);
+        var resource = Assert.Single(manifest.Resources, r => r.Kind == "VirtualFolder");
+        Assert.True(resource.Included);
+        Assert.Equal(new[] { "01.PNG", "02.pgm" }, resource.Files.Select(f => Path.GetFileName(f.Path)));
+        var old = await Packages.ExportAsync(source, external, new() { IncludeVirtualImages = false });
+        var missing = Assert.Single(old.Resources, r => !r.Included);
+        var relocated = At("different camera");
+        Directory.Move(folder, relocated);
+        Directory.Move(At("samples"), At("offline"));
+
+        var imported = await Packages.ImportAsync(package, new(At("电脑 B")));
+        var json = await File.ReadAllTextAsync(imported);
+        Assert.DoesNotContain("采集 原图", json);
+        var restored = await store.LoadAsync(imported);
+        Assert.Equal(resource.PortablePath, restored.Nodes[0].Parameters.GetProperty("FolderPath").GetString());
+        using var session = new EditorSession(_registry);
+        await session.OpenAsync(imported);
+        await session.RunAsync();
+        Assert.Equal(2, session.Results.Count);
+        Assert.All(session.Results, row => Assert.True(row.Status == "Success", row.Error));
+        await Assert.ThrowsAsync<InvalidDataException>(() => Packages.ImportAsync(external, new(At("unresolved"))));
+        Assert.False(Directory.Exists(At("unresolved")));
+        var options = new PackageImportOptions(At("legacy"), Relocations: new Dictionary<string,string> { [missing.Id] = relocated });
+        Assert.True(File.Exists(await Packages.ImportAsync(external, options)));
+        File.AppendAllText(Path.Combine(relocated, "02.pgm"), "changed");
+        await Assert.ThrowsAsync<InvalidDataException>(() => Packages.ImportAsync(external, options with { Destination = At("changed") }));
+    }
+
     [Fact] public async Task TemplatesAndTheirImageAssetsArePortable()
     {
         var folder = At("template-source"); Directory.CreateDirectory(folder); DemoProjectFactory.CreateResources(folder);
@@ -135,6 +292,7 @@ public sealed class ProjectPackageTests : IDisposable
     {
         var config = new MachineConfiguration { DataDirectory = At("private-data"), CacheDirectory = At("private-cache"), LogDirectory = At("private-log") };
         var report = await SetupDiagnostics.CheckAsync(config, At("secret-business-model.onnx"));
+        Assert.Equal(SetupState.Available, report.Checks.Single(c => c.Id == "ai-native").State);
         Assert.Equal(SetupState.Available, report.Checks.Single(c => c.Id == "core").State); Assert.Equal(SetupState.Unconfigured, report.Checks.Single(c => c.Id == "ai-runtime").State); Assert.Equal(SetupState.Missing, report.Checks.Single(c => c.Id == "model").State);
         var export = At("diagnostic.json"); await SetupDiagnostics.ExportRedactedAsync(export, report); var text = await File.ReadAllTextAsync(export); Assert.DoesNotContain("private-data", text); Assert.DoesNotContain("secret-business", text); Assert.DoesNotContain(_root, text);
         var store = new MachineConfigurationStore(At("machine.json")); await store.SaveAsync(config); await store.SaveAsync(config with { SetupCompleted = true }); Assert.True(store.Load().SetupCompleted); Assert.True(File.Exists(store.FilePath + ".previous"));

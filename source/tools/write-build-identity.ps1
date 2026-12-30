@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $excluded = @('bin','obj','.git','.vs','.venv','venv','__pycache__','.pytest_cache','artifacts','test-results','TestResults')
 $files = [System.Collections.Generic.List[object]]::new()
-foreach ($directory in @('src','tests','third_party','tools','build','resources','Examples','AIExamples','licenses','integrations','components')) {
+foreach ($directory in @('src','tests','third_party','tools','build','resources','samples','Examples','AIExamples','licenses','integrations','components')) {
     $path = Join-Path $root $directory
     if (-not (Test-Path -LiteralPath $path)) { continue }
     Get-ChildItem -LiteralPath $path -Recurse -File | ForEach-Object {
@@ -17,6 +17,15 @@ foreach ($directory in @('src','tests','third_party','tools','build','resources'
     }
 }
 Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Name -in @('Directory.Build.props','Directory.Build.targets','global.json','VisionPlatform.sln','build.ps1','README.md') } | ForEach-Object { $files.Add([ordered]@{path=$_.Name;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}) }
+# The local assistant prompt and synthetic fixtures are embedded in Editor.Core.
+$editorProject = [xml](Get-Content -LiteralPath (Join-Path $root 'src/VisionPlatform.Editor.Core/VisionPlatform.Editor.Core.csproj') -Raw)
+foreach ($resource in $editorProject.SelectNodes('//EmbeddedResource[starts-with(@LogicalName,"VisionForge.")]')) {
+    foreach ($entry in $resource.Include.Split(';')) {
+        $relative = $entry -replace '^\.\./\.\./',''
+        if ($relative -notlike 'docs/VF-AI/*') { throw "Unexpected guide resource: $relative" }
+        $files.Add([ordered]@{path=$relative;sha256=(Get-FileHash -LiteralPath (Join-Path $root $relative) -Algorithm SHA256).Hash.ToLowerInvariant()})
+    }
+}
 $ordered = @($files | Sort-Object { $_.path })
 $lines = ($ordered | ForEach-Object { $_.sha256 + '  ' + $_.path }) -join "`n"
 $sha = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($lines))).ToLowerInvariant()

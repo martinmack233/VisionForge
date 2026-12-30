@@ -6,9 +6,11 @@ namespace VisionPlatform.Editor.Core.Session;
 public sealed partial class EditorSession
 {
     public event EventHandler<EditorRunCompletion>? RunCompleted;
+    public bool IsPartialRun { get; private set; }
 
     private async Task ExecuteTrackedRunAsync(string projectName, string runningMessage,
-        Func<CancellationToken, Task<SessionExecution>> execute, string? completedSuffix = null)
+        Func<CancellationToken, Task<SessionExecution>> execute, string? completedSuffix = null,
+        EditorRunMode mode = EditorRunMode.All)
     {
         var revision = Revision;
         var elapsed = Stopwatch.StartNew();
@@ -38,6 +40,7 @@ public sealed partial class EditorSession
             }
 
             var result = execution.Result;
+            IsPartialRun = mode != EditorRunMode.All;
             Publish(execution);
             execution = null; // The result was adopted or disposed by Publish.
             status = result.Status;

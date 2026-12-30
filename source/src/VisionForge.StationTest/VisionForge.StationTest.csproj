@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>WinExe</OutputType>
+    <Version>$(VisionProductVersion)</Version>
+    <Description>VisionForge station client test</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../samples/StationKit/Examples/Wpf/Program.cs;../../samples/StationKit/Examples/Wpf/SampleStation.cs" />
+    <ProjectReference Include="../VisionForge.Viewer/VisionForge.Viewer.csproj" />
+  </ItemGroup>
+  <Target Name="CreateStationTestLauncher" AfterTargets="Publish" DependsOnTargets="_GetAppHostPaths"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SelfContained)' == 'true'">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$([System.IO.Path]::Combine('$(PublishDir)', 'station-test-host.bin'))"
+                   AppBinaryName="Runtime\$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="true"
+                   DotNetSearchLocations="AppLocal" />
+  </Target>
+</Project>

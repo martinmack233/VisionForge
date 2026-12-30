@@ -133,25 +133,25 @@ collection-multi-ocr.Dependency	随包已审核Tesseract x64与eng语言模型�
 host-tcp.Dependency	TCP演示需用户显式启动本包RuntimeHost和测试客户端；默认仅Loopback，一键运行不创建服务器。	Start the bundled RuntimeHost and a test client explicitly to try TCP. Quick run does not start a server. The default address is loopback.
 yolo-external.Dependency	必需外部依赖：YOLOStudio 原工程、其 Python 环境、授权 ONNX 模型及 deployment.json。请在参数面板配置；本发行包不附带这些资源。	Requires an existing YOLOStudio Python environment, an authorized local ONNX model, and its deployment.json. Configure these in the node parameter panel.
 barcode.Tags	BarcodeReader · 第四阶段B	Barcode reader
-basic.Tags	图像处理 · 离线 · 合成图	Image processing 路 Offline 路 Synthetic images
-beginner-01-display.Tags	新手 · 离线 · 显示 Display	Getting started 路 Offline 路 Display
-beginner-02-crop.Tags	新手 · 离线 · 裁切 Crop	Getting started 路 Offline 路 Crop
-beginner-05-loop.Tags	新手 · 离线 · 循环 ForEach	Getting started 路 Offline 路 ForEach
-blob-filter.Tags	目标检测 · 离线 · 合成图	Object detection 路 Offline 路 Synthetic images
-caliper.Tags	几何测量 · 离线 · 合成图	Geometry measurement 路 Offline 路 Synthetic images
-collection-blob-measure.Tags	只读集合 · 逐项 · Blob · 合成样本	Read-only collections 路 Iterations 路 Blob 路 Synthetic images
-collection-multi-ocr.Tags	只读集合 · 逐项 · OCR · 合成样本	Read-only collections 路 Iterations 路 OCR 路 Synthetic images
-host-tcp.Tags	RuntimeHost · TCP · 第四阶段C	RuntimeHost 路 TCP
-inspection-aligned-difference.Tags	自制合成 · 集合 · 已对齐差分	Synthetic data 路 Collections 路 Aligned differences
-inspection-color-shapes.Tags	自制合成 · 集合 · HSV/Lab	Synthetic data 路 Collections 路 HSV/Lab
-inspection-hough-measure.Tags	自制合成 · 集合 · 霍夫几何	Synthetic data 路 Collections 路 Hough geometry
-logic.Tags	逻辑控制 · 离线 · 合成图	Logic 路 Offline 路 Synthetic images
+basic.Tags	图像处理 · 离线 · 合成图	Image processing · Offline · Synthetic images
+beginner-01-display.Tags	新手 · 离线 · 显示 Display	Getting started · Offline · Display
+beginner-02-crop.Tags	新手 · 离线 · 裁切 Crop	Getting started · Offline · Crop
+beginner-05-loop.Tags	新手 · 离线 · 循环 ForEach	Getting started · Offline · ForEach
+blob-filter.Tags	目标检测 · 离线 · 合成图	Object detection · Offline · Synthetic images
+caliper.Tags	几何测量 · 离线 · 合成图	Geometry measurement · Offline · Synthetic images
+collection-blob-measure.Tags	只读集合 · 逐项 · Blob · 合成样本	Read-only collections · Iterations · Blob · Synthetic images
+collection-multi-ocr.Tags	只读集合 · 逐项 · OCR · 合成样本	Read-only collections · Iterations · OCR · Synthetic images
+host-tcp.Tags	RuntimeHost · TCP · 第四阶段C	RuntimeHost · TCP
+inspection-aligned-difference.Tags	自制合成 · 集合 · 已对齐差分	Synthetic data · Collections · Aligned differences
+inspection-color-shapes.Tags	自制合成 · 集合 · HSV/Lab	Synthetic data · Collections · HSV/Lab
+inspection-hough-measure.Tags	自制合成 · 集合 · 霍夫几何	Synthetic data · Collections · Hough geometry
+logic.Tags	逻辑控制 · 离线 · 合成图	Logic · Offline · Synthetic images
 ocr.Tags	OCR · 第四阶段B	OCR
-operators-contrast-edges.Tags	自制资源 · 离线 · 图像与矩阵	Synthetic data 路 Offline 路 Images and matrices
-operators-file-read.Tags	自制资源 · 离线 · 数据与逻辑	Synthetic data 路 Offline 路 Data and logic
+operators-contrast-edges.Tags	自制资源 · 离线 · 图像与矩阵	Synthetic data · Offline · Images and matrices
+operators-file-read.Tags	自制资源 · 离线 · 数据与逻辑	Synthetic data · Offline · Data and logic
 qr-code.Tags	QRCodeReader · 第四阶段B	QR code reader
-rotated-crop.Tags	图像变换 · 离线 · 合成图	Image transforms 路 Offline 路 Synthetic images
-tcp-loopback.Tags	通信 · 离线 · 合成图	Communication 路 Offline 路 Synthetic images
-template-follow.Tags	模板匹配 · 离线 · 合成图	Template matching 路 Offline 路 Synthetic images
-virtual-camera.Tags	VirtualCamera · 模板匹配 · ROI · 第四阶段C	VirtualCamera 路 Template matching 路 ROI
+rotated-crop.Tags	图像变换 · 离线 · 合成图	Image transforms · Offline · Synthetic images
+tcp-loopback.Tags	通信 · 离线 · 合成图	Communication · Offline · Synthetic images
+template-follow.Tags	模板匹配 · 离线 · 合成图	Template matching · Offline · Synthetic images
+virtual-camera.Tags	VirtualCamera · 模板匹配 · ROI · 第四阶段C	VirtualCamera · Template matching · ROI
 yolo-external.Tags	YoloInference · 第四阶段B	YOLO inference

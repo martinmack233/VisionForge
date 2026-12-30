@@ -1,3 +1,4 @@
+using VisionPlatform.Algorithms.Measurement;
 using VisionPlatform.Contracts.Acquisition;
 using VisionPlatform.Contracts.Collections;
 using VisionPlatform.Contracts.Geometry;
@@ -77,6 +78,8 @@ public sealed partial class EditorSession
 
     private static string EnglishOutputSummary(object value) => value switch
     {
+        LineFitOutput fit => EnglishOutputSummary(fit.Result),
+        CircleFitOutput fit => EnglishOutputSummary(fit.Result),
         VisionCollection c => CollectionSize(c) + " (read-only collection)",
         CollectionDisplayResult display => EnglishCollectionSummary(display),
         IterationBatch batch => $"Completed {batch.CompletedCount}/{batch.Results.Count} · Complete={batch.Complete} · Cancelled={batch.Cancelled}" + Reason(batch.Error),

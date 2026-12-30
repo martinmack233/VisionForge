@@ -37,7 +37,8 @@ public sealed class SubflowEditorWindow : Window
         AddButton(toolbar, "OCR 子流程模板", async () => await LoadBodyAsync(CollectionSubflows.Ocr()));
         AddButton(toolbar, "测量/判定模板", async () => await LoadBodyAsync(CollectionSubflows.Measure()));
         AddButton(toolbar, "应用子节点参数", () => { _parameters.ApplyChanges(); return Task.CompletedTask; });
-        AddButton(toolbar, "保存子流程", () => { SaveBody(); return Task.CompletedTask; });
+        AddButton(toolbar, "保存子流程", () => { if (TrySaveBody()) DialogResult = true; return Task.CompletedTask; });
+        toolbar.Children.Add(new Button { Content = UiText.Current["Cancel"], IsCancel = true, Margin = new(3), Padding = new(10, 6, 10, 6) });
         DockPanel.SetDock(toolbar, Dock.Top); root.Children.Add(toolbar);
         var help = new TextBlock { Margin = new(12, 2, 12, 6), TextWrapping = TextWrapping.Wrap,
             Text = UiText.Current["SubflowGuide"] };
@@ -49,24 +50,31 @@ public sealed class SubflowEditorWindow : Window
         Grid.SetColumn(_parameters, 2); grid.Children.Add(_parameters); root.Children.Add(grid); Content = root;
         _session.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(_session.StatusMessage)) _status.Text = _session.StatusMessage; };
         _graph.RunRequested += (_, _) => _session.SetStatus("当前项由父流程提供；请保存后运行父流程，不使用上次迭代缓存作输入。");
-        Closed += (_, _) => { _graph.Dispose(); _session.Dispose(); };
+        Closed += (_, _) => { _parameters.Session = null; _graph.Dispose(); _session.Dispose(); };
     }
     public async Task LoadBodyAsync(SubflowDefinition body)
     {
         await _session.LoadSubflowForEditingAsync(body, _resourceRoot); _graph.FitToContent();
     }
-    private void SaveBody()
+    internal bool TrySaveBody()
     {
-        if (_parameters.HasUnappliedDraft && !_parameters.ApplyChanges()) return;
+        if (!_parameters.TryCollectDraftParameters(out var drafts))
+        {
+            if (_session.SelectedNode is { } invalid) _graph.FocusNode(invalid);
+            _status.Text = UiText.Current["SubflowFixSelected"];
+            return false;
+        }
         var project = _session.SnapshotProject();
-        var body = new SubflowDefinition { Nodes = project.Nodes, Connections = project.Connections,
+        var nodes = project.Nodes.Select(node => drafts.TryGetValue(node.NodeId, out var value) ? node with { Parameters = value } : node).ToList();
+        var body = new SubflowDefinition { Nodes = nodes, Connections = project.Connections,
             InputNodeId = project.Nodes.FirstOrDefault(n => n.NodeTypeId == "IterationInput")?.NodeId ?? "current",
             OutputNodeId = project.Nodes.FirstOrDefault(n => n.NodeTypeId == "IterationOutput")?.NodeId ?? "collect",
             NodeLocations = _session.Nodes.ToDictionary(n => n.NodeId, n => new Point2D(n.X, n.Y)) };
         var errors = VisionPlatform.Editor.Core.Parameters.SubflowProblems.Find(_session.Registry, body);
         _problems.ItemsSource = errors; _problems.Visibility = errors.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (errors.Count > 0) { _status.Text = UiText.Get("子流程未保存：单击问题定位节点和端口。"); _problems.SelectedIndex = 0; return; }
-        Result = body; DialogResult = true;
+        if (errors.Count > 0) { _status.Text = UiText.Get("子流程未保存：单击问题定位节点和端口。"); _problems.SelectedIndex = 0; return false; }
+        Result = body;
+        return true;
     }
     private void AddButton(Panel panel, string text, Func<Task> action)
     {

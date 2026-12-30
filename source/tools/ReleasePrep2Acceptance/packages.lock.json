@@ -89,6 +89,9 @@
       "nodify": {
         "type": "Project"
       },
+      "visionforge.sdk": {
+        "type": "Project"
+      },
       "visionplatform.acquisition": {
         "type": "Project",
         "dependencies": {
@@ -158,6 +161,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[8.0.3, )",
+          "VisionForge.SDK": "[0.7.8, )",
           "VisionPlatform.Contracts": "[0.6.1-preview.1, )"
         }
       },

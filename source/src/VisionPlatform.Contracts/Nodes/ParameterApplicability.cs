@@ -7,3 +7,9 @@ public sealed class AppliesWhenAttribute(string path,params string[] values):Att
 /// <summary>Additive conditional input validation; descriptors retain optional ports for old graph consumers.</summary>
 public interface IParameterDependentInputs
 {IReadOnlyList<string> RequiredInputs(JsonElement parameters);}
+
+/// <summary>Rules that depend on a combination of actual connections, e.g. a choice of two ports.</summary>
+public interface IInputBindingValidator
+{
+    IReadOnlyList<string> ValidateBindings(JsonElement parameters, IReadOnlySet<string> connectedPorts);
+}

@@ -165,6 +165,7 @@ public sealed class Phase4BYoloTests : IDisposable
         var engine = Engine(runner); Assert.Single((await engine.InferAsync(image, Options)).Detections);
         var empty = await engine.InferAsync(image, Options);
         Assert.True(empty.Success); Assert.Empty(empty.Detections); Assert.Empty(empty.Overlays); Assert.Equal(2, runner.Calls);
+        Assert.Equal("fixture", empty.ClassNames[0]);
     }
 
     [Theory]

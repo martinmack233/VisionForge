@@ -98,6 +98,24 @@ public sealed class BoqCameraTests
     }
 
     [Fact]
+    public async Task DisconnectAfterValidCaptureInvalidatesMetadataAndDropsLateFrames()
+    {
+        for (var cycle = 0; cycle < 50; cycle++)
+        {
+            var factory = new FakeFactory();
+            await using var camera = new BoqCameraProvider(factory).Create("fake");
+            await camera.OpenAsync(new());
+            using var first = await camera.CaptureSingleAsync();
+            Assert.Equal(first.FrameId, camera.LastFrame!.FrameId);
+            factory.Camera.Disconnect();
+            factory.Camera.Emit(9);
+            Assert.Equal(CameraState.Faulted, camera.State);
+            Assert.Null(camera.LastFrame);
+            Assert.False(first.IsDisposed);
+        }
+    }
+
+    [Fact]
     public async Task DisconnectFailsWaitingCaptureAndPreventsLateFrames()
     {
         var factory = new FakeFactory(); factory.Camera.EmitOnGrab = false;

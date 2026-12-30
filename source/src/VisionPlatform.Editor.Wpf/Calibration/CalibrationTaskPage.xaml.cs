@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using Microsoft.Win32;
@@ -58,10 +59,12 @@ public partial class CalibrationTaskPage : UserControl
         _external = external;
         InitializeComponent();
         Viewport.RecognitionOverlayLimit = 432;
+        PlaneViewport.RecognitionOverlayLimit = 432;
         SelectOutputPath = ChooseOutput;
         _view = CollectionViewSource.GetDefaultView(_samples);
         _view.Filter = Filter;
         SampleList.ItemsSource = _view;
+        InitializePlane();
         UseInProjectButton.Command = ImportCurrentProject;
         UseInProjectButton.CommandTarget = this;
         CommandBindings.Add(new(ImportCurrentProject, async (_, _) => await ImportCurrentProjectAsync(),
@@ -87,7 +90,7 @@ public partial class CalibrationTaskPage : UserControl
         BoardKind.SelectionChanged += (_, _) => BoardChanged();
         Watch(UseNominal, BoardChanged);
         foreach (var field in new[] { CameraName, LensName, CaptureNotes, MaxPixels, MaxMm, MaxDegrees, GeometryNotes })
-            field.TextChanged += (_, _) => { if (CanChange) { _edited = true; Invalidate(); } };
+            field.TextChanged += (_, _) => { if (CanChange) { _exampleFields.Remove(field); _edited = true; Invalidate(); } };
         foreach (var field in new[] { BaseFrame, EndFrame }) field.TextChanged += (_, _) => ConventionChanged();
         foreach (var combo in new[] { Direction, LengthUnit }) combo.SelectionChanged += (_, _) => ConventionChanged();
         EndKind.SelectionChanged += (_, _) => FeedbackEndChanged();
@@ -109,6 +112,7 @@ public partial class CalibrationTaskPage : UserControl
         {
             if (!CanChange) return;
             Invalidate();
+            ShowCalibrationMode();
         };
         foreach (var check in new[] { ShowIds, ShowOrigin, ShowAxes, ShowResiduals }) Watch(check, DrawOverlay);
         Watch(CorrectedToggle, QueuePreview);
@@ -146,12 +150,12 @@ public partial class CalibrationTaskPage : UserControl
         string.Format(CultureInfo.CurrentCulture, UiText.Current[key], args);
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
     private sealed record Choice<TV>(TV Value, string Label);
-    private static void Choices<TV>(ComboBox combo, TV[] values, Func<TV, string> label, TV selected)
+    private static void Choices<TV>(Selector selector, TV[] values, Func<TV, string> label, TV selected)
     {
-        combo.DisplayMemberPath = nameof(Choice<TV>.Label);
-        combo.SelectedValuePath = nameof(Choice<TV>.Value);
-        combo.ItemsSource = values.Select(v => new Choice<TV>(v, label(v))).ToArray();
-        combo.SelectedValue = selected;
+        selector.DisplayMemberPath = nameof(Choice<TV>.Label);
+        selector.SelectedValuePath = nameof(Choice<TV>.Value);
+        selector.ItemsSource = values.Select(v => new Choice<TV>(v, label(v))).ToArray();
+        selector.SelectedValue = selected;
     }
     private static TEnum Value<TEnum>(ComboBox combo) where TEnum : struct, Enum =>
         combo.SelectedValue is TEnum value ? value : default;
@@ -166,18 +170,30 @@ public partial class CalibrationTaskPage : UserControl
             Choices(LengthUnit, Enum.GetValues<CalibrationLengthUnit>(), v => T("CalUnit" + v), Value<CalibrationLengthUnit>(LengthUnit));
             Choices(EndKind, [RobotEndKind.FixedTcp, RobotEndKind.Flange],
                 v => T(v == RobotEndKind.FixedTcp ? "CalFeedbackTcp" : "CalFeedbackFlange"), Value<RobotEndKind>(EndKind));
-            Choices(MountSelection, Enum.GetValues<CameraMount>(), v => T("CalMount" + v), Mount);
+            Choices(MountSelection, [CameraMount.FourAxisPlane, CameraMount.EyeToHand, CameraMount.EyeInHand], v => T("CalMount" + v), Mount);
+            Choices(PlaneBoardKind, Enum.GetValues<CalibrationBoardKind>(), v => T("CalBoard" + v), Value<CalibrationBoardKind>(PlaneBoardKind));
+            Choices(PlaneGroup, Enum.GetValues<CalibrationGroup>(), v => T("CalGroup" + v), Value<CalibrationGroup>(PlaneGroup));
             Choices(Group, Enum.GetValues<CalibrationGroup>(), v => T("CalGroup" + v), Value<CalibrationGroup>(Group));
             Choices(SampleFilter, _external ? [0,1,2,3,4,5,6] : [0,1,3], v => T("CalFilter" + v), SampleFilter.SelectedValue is int n ? n : 0);
             TaskTitle.Text = T(_external ? "CalExtrinsics" : "CameraIntrinsicCalibration");
             _drawnMount = null;
+            _drawnBoard = null;
+            _offsetEditor?.RefreshLanguage();
+            foreach (var pair in _exampleFields)
+                pair.Key.Text = T(pair.Value.Key);
         }
         finally { _changing = false; }
     }
 
     private void LanguageChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (!Dispatcher.CheckAccess())
+        {
+            if (!Dispatcher.HasShutdownStarted) _ = Dispatcher.InvokeAsync(() => LanguageChanged(sender, e));
+            return;
+        }
         UpdateLanguage();
+        RefreshPlaneRows(SelectedPlaneInput);
         RefreshResolution();
         foreach (var sample in _samples) sample.LanguageChanged();
         Status(_status, _statusArgs);
@@ -187,6 +203,10 @@ public partial class CalibrationTaskPage : UserControl
 
     private void ApplyResponsiveLayout()
     {
+        Grid.SetRow(PlanePointArea, _compact ? 1 : 0);
+        Grid.SetColumn(PlanePointArea, _compact ? 0 : 1);
+        PlanePointColumn.Width = new GridLength(_compact ? 0 : 478);
+        PlaneViewport.Height = _compact ? 250 : 340;
         PageScroll.VerticalScrollBarVisibility = _compact ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         PreviewRow.Height = _compact ? new GridLength(270) : new GridLength(1, GridUnitType.Star);
         SettingsColumn.Width = new GridLength(_compact ? 0 : 320);
@@ -205,16 +225,41 @@ public partial class CalibrationTaskPage : UserControl
     }
     private void Next_Click(object sender, RoutedEventArgs e)
     {
-        if (_external && _intrinsics is null) Step(SetupTab, true);
+        if (_external && _intrinsics is null) RevealSetupField(ChangeIntrinsics);
         else if (_samples.Count == 0) { if (_external) Directory_Click(sender, e); else Import_Click(sender, e); }
-        else if ((!_external && !CaptureFieldsReady) || !BoardIsValid()) Step(SetupTab, true);
+        else if (!BoardIsValid())
+        {
+            if (!int.TryParse(BoardColumns.Text, out var cols) || cols is < 3 or > 30) RevealSetupField(BoardColumns);
+            else if (!int.TryParse(BoardRows.Text, out var rows) || rows is < 3 or > 30 || rows * cols > 400) RevealSetupField(BoardRows);
+            else RevealSetupField(UseNominal.IsChecked == true ? NominalPitch : MeasuredPitch);
+        }
+        else if (!_external && !CaptureFieldsReady)
+            RevealSetupField(new[] { CameraName, LensName, CaptureNotes }.First(t => CaptureError(t) is not null));
         else if (MustChooseResolution) Resolution.Focus();
         else if (!HasDetection) Detect_Click(sender, e);
         else if (_intrinsicFit is not null || _externalFit is not null) Step(ResultTab, true);
         else if (_external && !GeometryIsConfirmed) Step(PairTab, true);
         else if (_external && !PairingReady) FocusSamples(2);
+        else if (!_external && _repeatedViews.FirstOrDefault() is { } repeated)
+        {
+            Step(ReviewTab, true);
+            SampleFilter.SelectedValue = 0;
+            SampleList.SelectedItem = repeated;
+            SampleList.ScrollIntoView(repeated);
+        }
         else if (SolveButton.IsEnabled) Solve_Click(sender, e);
         else Step(ReviewTab, true);
+    }
+
+    private void RevealSetupField(Control field)
+    {
+        Step(SetupTab, true);
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            if (_closing || !SetupTab.IsSelected || !field.IsVisible) return;
+            if (Window.GetWindow(field)?.IsActive == true) field.Focus();
+            field.BringIntoView(new Rect(0, -26, Math.Max(1, field.ActualWidth), field.ActualHeight + 62));
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private bool Filter(object item) => item is Sample s && (SampleFilter.SelectedValue switch
@@ -253,6 +298,26 @@ public partial class CalibrationTaskPage : UserControl
         Status("CalImagesSelected", _samples.Count);
     }
 
+    // Only built-in defaults follow the language switch. A user's edits are always retained.
+    private readonly Dictionary<TextBox, (string Key, string Original)> _exampleFields = [];
+    private string RecordedValue(TextBox field) =>
+        _exampleFields.TryGetValue(field, out var example) ? example.Original : field.Text.Trim();
+
+    private CameraCaptureConditions CaptureConditions() =>
+        new(RecordedValue(CameraName), RecordedValue(LensName), RecordedValue(CaptureNotes));
+
+    private void ExampleValue(TextBox field, string key, string original)
+    {
+        if (original != UiText.GetEnglish(T(key)))
+        {
+            field.Text = original;
+            _exampleFields.Remove(field);
+            return;
+        }
+        _exampleFields[field] = (key, original);
+        field.Text = T(key);
+    }
+
     private void Example_Click(object sender, RoutedEventArgs e)
     {
         if (_samples.Count > 0 && Ask(T("CalReplaceWithExample"), T("CalExample"), MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
@@ -281,7 +346,9 @@ public partial class CalibrationTaskPage : UserControl
             try
             {
                 SetBoard(board, board.SquareSize, board.SquareSize);
-                CameraName.Text = cal.Conditions.Camera; LensName.Text = cal.Conditions.Lens; CaptureNotes.Text = cal.Conditions.CaptureNotes;
+                ExampleValue(CameraName, "CalLocExampleCamera", cal.Conditions.Camera);
+                ExampleValue(LensName, "CalLocExampleLens", cal.Conditions.Lens);
+                ExampleValue(CaptureNotes, "CalLocExampleConditions", cal.Conditions.CaptureNotes);
                 if (_external)
                 {
                     Direction.SelectedValue = Enum.Parse<RobotMatrixDirection>(data.GetProperty("matrixDirection").GetString()!);
@@ -303,14 +370,15 @@ public partial class CalibrationTaskPage : UserControl
                     _poseReference = CalibrationReference.Read(_posePath);
                     _intrinsicReference = CalibrationReference.Read(intrinsicPath);
                     _poseConventionSource = "bundled_synthetic_fixture";
-                    GeometryNotes.Text = "Synthetic dataset / fixed image geometry / 960×720";
+                    ExampleValue(GeometryNotes, "CalLocExampleGeometry", "Synthetic dataset / fixed image geometry / 960×720");
                     GeometryConfirmed.IsChecked = true;
                     LegacyFeedbackConfirmed.IsChecked = false;
                 }
             }
             finally { _changing = false; }
+            _inputIssues.Clear();
             SetImages(samples.Select(s => Path.Combine(root, s.Name)).ToArray());
-            Status("CalExampleLoaded", tag);
+            Status("CalExampleLoaded", new ReferenceLabel("CalBoard" + board.Kind));
         }
         catch (Exception ex) { Error("CalExampleError", ex); }
     }

@@ -21,5 +21,6 @@ public sealed class ColorPlaneFrame : IDisposable
         _storage = storage.Share(); ColorSpace = colorSpace;
     }
     public BufferLease Lease() => _storage.Lease();
+    public ColorPlaneFrame Share() => new(_storage, ColorSpace);
     public void Dispose() => _storage.Dispose();
 }

@@ -213,17 +213,64 @@ public sealed class Phase3DisplayTests : IDisposable
     }
 
     [Fact]
-    public async Task CropBindingRejectsRotationAndFractionalDimensionsWithoutSilentlyRounding()
+    public async Task CropBindingRejectsRotationAndPreviewsTheEnclosingPixelEdges()
     {
         using var session = new EditorSession(); await session.ImportImageAsync(Path.Combine(_root, "input.png"));
         session.AddNode("CropImage"); var crop = session.SelectedNode!;
         var input = session.Nodes.Single(n => n.TypeId == "ImageInput");
         Assert.True(session.TryConnect(input.Outputs.Single(p => p.Name == "Image"), crop.Inputs.Single(p => p.Name == "Image"), out _));
         session.UpdateRoi(new(10, 10, 10, 8, 15)); Assert.Throws<NotSupportedException>(session.BindRoiToSelectedNode);
-        session.UpdateRoi(new(10, 10, 10.5, 8)); Assert.Throws<ArgumentException>(session.BindRoiToSelectedNode);
+        session.UpdateRoi(new(10, 10, 10.5, 8));
+        Assert.Contains("12 × 8", session.StatusMessage);
+        session.BindRoiToSelectedNode();
+        Assert.Equal(new RotatedRectRoi(10, 10, 12, 8), session.SnapshotProject().ROI[0]);
+        Assert.Equal(4, crop.Parameters.GetProperty("X").GetInt32());
+        Assert.Equal(12, crop.Parameters.GetProperty("Width").GetInt32());
+        Assert.False(session.HasUnboundRegion);
         session.UpdateRoi(new(10, 10, 10, 8)); session.BindRoiToSelectedNode();
         var options = crop.Parameters.Deserialize<CropImageOptions>(JsonDefaults.Options)!;
         Assert.Equal(5, options.X); Assert.Equal(6, options.Y); Assert.Equal(10, options.Width); Assert.Equal(8, options.Height);
+    }
+
+    [Fact]
+    public async Task DrawBeforeAddingCropKeepsTheDraftAndUndoRedoAndSaveKeepItsBounds()
+    {
+        using var session = new EditorSession();
+        await session.ImportImageAsync(Path.Combine(_root, "input.png"));
+        session.UpdateRoi(new(5.2, 6.3, 10.4, 12.6));
+        session.AddNode("CropImage");
+        var input = session.Nodes.Single(n => n.TypeId == "ImageInput");
+        Assert.True(session.TryConnect(input.Outputs.Single(p => p.Name == "Image"),
+            session.SelectedNode!.Inputs.Single(p => p.Name == "Image"), out _));
+        Assert.True(session.HasUnboundRegion);
+        session.BindRoiToSelectedNode();
+        session.Undo();
+        Assert.Equal(10.4, session.SnapshotProject().ROI[0].Width);
+        session.Redo();
+        Assert.Equal(11, session.SnapshotProject().ROI[0].Width);
+        var path = Path.Combine(_root, "snapped.json");
+        await session.SaveAsync(path);
+        await session.OpenAsync(path);
+        await session.RunAsync();
+        var image = Assert.IsAssignableFrom<ImageFrame>(session.CurrentOutputs[session.Nodes.Single(n => n.TypeId == "CropImage").NodeId]["CroppedImage"]);
+        Assert.Equal((11,13), (image.Width, image.Height));
+    }
+
+    [Fact]
+    public async Task ReferenceDoesNotMasqueradeAsTheRecognitionWindow()
+    {
+        using var session = new EditorSession();
+        await session.ImportImageAsync(Path.Combine(_root, "input.png"));
+        session.UpdateRoi(new(6, 5, 8, 6));
+        session.AddNode("QRCodeReader");
+        var reader = session.SelectedNode!;
+        Assert.True(session.IsReferenceOnly);
+        session.BindRoiToSelectedNode();
+        Assert.False(session.IsReferenceOnly);
+        Assert.True(reader.Parameters.GetProperty("UseRoi").GetBoolean());
+        session.UpdateRoi(new(6, 5, 6, 6));
+        Assert.True(session.IsReferenceOnly);
+        Assert.Equal(8, reader.Parameters.GetProperty("RoiWidth").GetDouble());
     }
 
     private static int CountNonzero(ImageFrame image)
