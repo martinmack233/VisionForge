@@ -64,13 +64,15 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     public string CopyName { get => _projectCopyName; set => Set(ref _projectCopyName, value); }
     public string RuntimeStatus => Session.IsBusy ? "正在运行或加载" : "就绪";
     public string LastRunStatus => RunHistory.FirstOrDefault()?.Status ?? "尚未运行";
-    public string CurrentDecision
+    public string CurrentDecision => Session.IsBusy ? "尚无判定输出" : ResultDecision;
+    // RunCompleted is raised with final outputs before the session releases its busy flag.
+    private string ResultDecision
     {
         get
         {
             const string empty = "尚无判定输出";
             var outputs = Session.CurrentOutputs;
-            if (Session.IsBusy || outputs.Count == 0 || Session.Results.Any(row => row.Status is nameof(NodeExecutionStatus.Failed)
+            if (outputs.Count == 0 || Session.Results.Any(row => row.Status is nameof(NodeExecutionStatus.Failed)
                 or nameof(NodeExecutionStatus.Cancelled)))
                 return empty;
             if (Session.InvalidStationSettings || Session.IsPartialRun) return "UNKNOWN";
@@ -282,7 +284,7 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         var item = new WorkspaceRunRecord(run.FinishedAt, run.ProjectName, run.Status.ToString(),
-            run.Elapsed.TotalMilliseconds, run.NodeCount, run.Status == NodeExecutionStatus.Success ? CurrentDecision : "尚无判定输出");
+            run.Elapsed.TotalMilliseconds, run.NodeCount, run.Status == NodeExecutionStatus.Success ? ResultDecision : "尚无判定输出");
         RunHistory.Insert(0, item); while (RunHistory.Count > 50) RunHistory.RemoveAt(RunHistory.Count - 1);
         var errors = Session.Results.Where(r => !string.IsNullOrEmpty(r.Error)).Select(r => r.Name + ": " + r.Error);
         var error = string.Join("; ", errors.DefaultIfEmpty(run.Error ?? ""));

@@ -204,6 +204,7 @@ public sealed class Phase4AWorkspaceTests : IDisposable
         await session.RunAsync();
         Assert.False(session.IsPartialRun);
         Assert.Equal("OK", workspace.CurrentDecision);
+        Assert.Equal("OK", workspace.RunHistory.First().Decision);
     }
 
     [Fact]
