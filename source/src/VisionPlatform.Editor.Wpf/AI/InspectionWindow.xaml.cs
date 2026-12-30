@@ -455,7 +455,8 @@ public partial class InspectionWindow : Window
         {
             "glare" => T("GlareTip"),
             "scratch" => T(Area.IsChecked != true ? "ScratchTip" :
-                replay?.Decision == Verdict.NG ? "ScratchFix" : "ReplayAfterChange"),
+                replay?.Decision != Verdict.NG ? "ReplayAfterChange" :
+                Review.Summary.Images.All(image => Review.Find(image) != null) ? "ScratchBatchDone" : "ScratchFix"),
             _ => ""
         } : f.Note;
         if (p?.Calculated == Verdict.NG && o.Error == ErrorKind.Miss) tip = T("Covered") + " " + tip;

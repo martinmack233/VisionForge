@@ -273,9 +273,9 @@ RunChecks	重新检查	Run checks
 SaveMachineSettingsFinishSetup	保存本机配置 / 完成向导	Save machine settings / finish setup
 ExportRedactedDiagnostics	导出脱敏诊断	Export redacted diagnostics
 CancelChecks	取消检查	Cancel checks
-CloseAndContinueToCore	进入编辑器 / 内置推理	Continue to editor / built-in inference
+CloseAndContinueToCore	进入首页	Go to home
 CheckResults	检查结果	Check results
-SelectRunChecksUnconfiguredOptional	首次使用可直接点击下方「进入编辑器 / 内置推理」。要检查本机组件，请点击「重新检查」。检查不会下载文件、训练模型或连接相机。	To start, select Continue to editor / built-in inference. Run checks to inspect local components without downloads, training, or camera access.
+SelectRunChecksUnconfiguredOptional	第一次使用请点下方「进入首页」。需要排查组件时，再点「重新检查」。检查不会下载文件、训练模型或连接设备。	Select Go to home to get started. Run checks only to inspect components. No downloads, training or hardware connections are required.
 AIInferenceComponent	外部 AI 检测组件（可选）	External AI inference (optional)
 MessageNativeOrt	内置 ONNX CPU	Built-in ONNX CPU
 MessageNativeOrtReady	已加载 CPU 推理引擎，无需 Python。仍需核对模型输入和部署契约。	CPU runtime loaded without Python. Verify the model input and deployment contract separately.
@@ -490,6 +490,7 @@ CameraIntrinsicCalibration	相机内参标定	Camera intrinsic calibration
 OpenAProjectOrExample	打开工程或从示例开始，配置图像与检测流程。	Open a project or example to configure images and an inspection flow.
 InspectionStatus	检测工作状态	Inspection status
 LastAlgorithmTime	最近一次算法耗时	Last algorithm time
+LastRunDecision	最近运行判定	Last run decision
 Decision	检测判定	Decision
 StartAVisionProject	开始一个视觉工程	Start a vision project
 BrowseAlgorithmExamples	浏览常用算法示例	Browse algorithm examples
@@ -1431,7 +1432,7 @@ CalNominalHalfStep	标称横向半步长 s（mm）	Nominal horizontal half-step 
 CalMeasuredHalfStep	实测横向半步长 s（mm）	Measured horizontal half-step s (mm)
 OperatorResults	算子结果	Operator results
 ResultOutputPort	输出端口	Output port
-ReturnFromResults	返回编辑	Back to editing
+ReturnFromResults	编辑此节点	Edit this node
 ResultPreviewNotRun	尚未运行。	No run yet.
 ResultPreviewNotExecuted	本轮未执行此节点。	This node did not execute in the current run.
 ResultPreviewSkipped	本轮跳过此节点。	This node was skipped in the current run.
@@ -1965,3 +1966,14 @@ AiRoiWhole	当前按整图推理。画布虚线仅供参考，启用工程 ROI �
 AiRoiPort	优先使用 ROI 端口。连接值随运行更新。	The connected ROI takes priority and updates at runtime.
 AiRoiParameter	当前按工程 ROI 参数推理。ROI 端口连线优先。	Using project ROI parameters. A connected ROI takes priority.
 AiRoiOutside	ROI 超出输入图像边界。	ROI extends beyond the input image.
+StartBrightPractice	打开亮块练习副本	Open practice copy
+BrightPracticeGuide	第一次使用？打开亮块练习副本，按 F5 查看 3 个目标和 OK。把最小面积从 100 调到 2000，再次运行，观察数量与判定。	Try the practice copy. Press F5 for three objects and OK. Change Minimum area from 100 to 2000 and run again.
+BrightPracticeReady	已打开练习副本。按 F5 查看 3 个目标和 OK，改动最小面积后可再次运行。	Practice copy ready. Press F5 for three objects and OK. Change Minimum area and run again.
+PracticeFolderReadOnly	练习需要可写的工程目录。请在设置中选择示例目录之外的可写文件夹。	Select a writable project folder outside the examples directory in Settings.
+PracticeOpenError	无法打开练习副本。请检查默认工程目录和可用空间。	Could not open the practice copy. Check the project folder and available space.
+FirstRunOfflineTitle	用一张示例图开始	Start with a sample image
+FirstRunOfflineBody	进入首页 → 打开亮块练习副本 → 运行 F5。无需相机、模型或 Python。练习使用独立副本，可放心修改参数。	Go to home, open a practice copy and select Run F5. No camera, model or Python is needed. Changes stay in your own copy.
+FirstRunOptional	已有 ONNX 模型可直接使用内置 CPU 推理。需要标注或训练时，再配置 YOLOStudio 和 Python。随时可以从首页重新打开部署诊断。	Use the built-in CPU backend with a compatible ONNX model. Configure YOLOStudio and Python for annotation or training. You can reopen setup from Home.
+FirstRunNoChecks	尚未运行组件检查，开始练习无需检查。	Checks have not run. You can start the exercise without them.
+DecisionHint	产品判定与节点是否执行成功分开计算。UNKNOWN 表示证据不足，不能按合格处理。	The product decision is separate from execution status. UNKNOWN means there is insufficient evidence to accept a part.
+InspectScratchBatchDone	下限为 70 时已保留这条划伤。请对照上方离线回放统计，查看 P04 A 的反光是否仍被误判。	At 70 this scratch is retained. Check the replay totals above and inspect P04 A for glare.

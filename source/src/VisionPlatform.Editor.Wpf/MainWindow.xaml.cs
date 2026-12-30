@@ -80,6 +80,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeComponent();DataContext=Session;
         WorkspacePages.SetupRequested += (_, _) => ShowSetup();
         WorkspacePages.GuideRequested += Guide_Click;
+        WorkspacePages.PracticeRequested += Practice_Click;
         WorkspacePages.PackagesRequested += (_, _) => ShowProjectPackages();
         WorkspacePages.CalibrationRequested += (_, _) => ShowCalibration();
         InitializeShellCommands();
@@ -265,7 +266,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             await Workspace.RememberProjectAsync(full,Session.ProjectName);Navigate(WorkspacePage.Editor);
         }
         else await Workspace.OpenProjectAsync(path);
+        if (Workspace.CurrentPage != WorkspacePage.Editor) return;
         FitEditorViews();
+        GraphView.FocusAfterMenuEdit();
     }
     private void LanguageChanged(object? sender, PropertyChangedEventArgs e) => RefreshProjectTitle();
     private void SessionPropertyChanged(object? sender,PropertyChangedEventArgs e)

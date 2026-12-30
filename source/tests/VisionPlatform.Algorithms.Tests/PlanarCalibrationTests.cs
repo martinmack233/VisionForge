@@ -13,6 +13,29 @@ namespace VisionPlatform.Algorithms.Tests;
 
 public sealed class PlanarCalibrationTests
 {
+    [Fact]
+    public void TutorialBoardUsesAnIndependentFifthPoint()
+    {
+        // checker-9x6/view-03.png, 14 mm pitch, raw (distorted) image coordinates.
+        var camera = new CameraCalibrationResource(1, CameraCalibrationResource.PinholeModel,
+            960, 720, 1110, 1095, 478, 361, [-.064, .013, .0008, -.0004, 0],
+            new("Synthetic pinhole", "Synthetic lens", "Tutorial"));
+        PlaneCorrespondence[] points =
+        [
+            new("A", new(322.1, 396.2), new(0, 0), CalibrationGroup.Fit),
+            new("B", new(537, 397.5), new(112, 0), CalibrationGroup.Fit),
+            new("C", new(543.9, 548.7), new(112, 70), CalibrationGroup.Fit),
+            new("D", new(331.2, 534.8), new(0, 70), CalibrationGroup.Fit),
+            new("E", new(428, 455.1), new(56, 28), CalibrationGroup.Validation)
+        ];
+        var result = PlanarCalibration.Solve(camera, "SIM_TEST_ONLY", 0, points, 1);
+        Assert.True(result.Passed);
+        Assert.Single(result.Validation.Checks);
+        Assert.InRange(result.Validation.MaxMm, 0, .25);
+        points[4] = new("E", new(428, 455.1), new(56, 42), CalibrationGroup.Validation);
+        Assert.False(PlanarCalibration.Solve(camera, "SIM_TEST_ONLY", 0, points, 1).Passed);
+    }
+
     private static CameraCalibrationResource Camera(double radial = .19, double? angle = null) =>
         new(1, CameraCalibrationResource.PinholeModel, 960, 720, 870, 865, 480, 360,
             [radial, -.075, .004, -.003, .02], new("Synthetic", "Pinhole", "Uncropped capture"))

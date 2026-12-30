@@ -4,6 +4,8 @@ namespace VisionPlatform.Editor.Wpf.Workspace;
 public partial class WorkspacePageHost : UserControl
 {
     public WorkspacePageHost() => InitializeComponent();
+    public event RoutedEventHandler? PracticeRequested;
+    private void Practice_Click(object sender, RoutedEventArgs e) => PracticeRequested?.Invoke(sender, e);
     public event EventHandler? SetupRequested;
     public event RoutedEventHandler? GuideRequested;
     private void Guide_Click(object sender, RoutedEventArgs e) => GuideRequested?.Invoke(this, e);

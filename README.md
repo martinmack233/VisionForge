@@ -2,7 +2,7 @@
 
 **在 Windows 上用拖拽和连线搭建工业视觉检测流程。** 打开一张图，框出检测区域，测量孔距、查找缺陷或读取条码。选中任意一步，就能对照图像和数值检查它做了什么。
 
-[**下载 0.7.8 · Windows x64**](https://github.com/martinmack233/VisionForge/releases/download/v0.7.8/VisionForge-0.7.8-win-x64.zip)　[校验与更新说明](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.8)　[图文入门](docs/quick-start.md)　[开发者接入](docs/integration.md)　[English](#english)
+[**下载 0.7.9 · Windows x64**](https://github.com/martinmack233/VisionForge/releases/download/v0.7.9/VisionForge-0.7.9-win-x64.zip)　[校验与更新说明](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.9)　[图文入门](docs/quick-start.md)　[开发者接入](docs/integration.md)　[English](#english)
 
 ![亮块计数示例。上方是读取、筛选、显示和判定节点，下方叠加三个检测框。](source/docs/images/Portable/portable-example.png)
 
@@ -10,19 +10,21 @@
 
 ## 第一次运行，先数出三个亮块
 
-1. 完整解压下载的 ZIP，双击 `VisionForge.exe`。便携包已带 .NET 运行时。这个练习无需相机、GPU 或 Python。
-2. 打开解压目录中的 `docs\VF-AI\demo\project.json`，按 **F5**。选中「筛选亮块」，查看 `BlobCount` 和目标框。初始数量应为 **3**，判定为 **OK**。
-3. 把「最小面积」从 `100` 改为 `2000`，再按 **F5**。这次只保留 **1** 个目标，判定变为 **NG**。改回 `100` 后再按 F5 即可恢复。想学习裁切、筛选和逐个处理目标，可以打开「方案示例 → 从第 1 课开始」。
+1. 把下载的 ZIP **全部解压**到新目录，双击 `VisionForge.exe`。第一次看到「首次配置与部署诊断」，点下方 **进入首页**。练习无需相机、GPU 或 Python。
+2. 在首页点 **打开亮块练习副本**，再点蓝色 **运行 F5**。左下「算子结果」选「筛选亮块」，右侧「结果」中找「目标数量」`BlobCount`，应为 **3**。底栏「最近运行判定」显示 **OK**。
+3. 切到右侧 **参数**，把「最小面积」从 `100` 改成 `2000`，阈值保持 `180`。再点 **运行 F5**，只剩 **1** 个框，底栏变为 **NG**。改回 `100` 并重跑，恢复 **3 / OK**。
+
+节点行的「成功」只表示算子执行完成。修改后先重跑，再看底栏。按 Ctrl+S 保存练习副本，随时能从首页再开一份。
 
 [单独下载离线练习](source/docs/VF-AI/VisionForge-AI-Starter.zip?raw=true) · [五个入门案例](docs/quick-start.md) · [142 个内置算子的输入与输出](source/docs/VF-AI/NativeOperators.md)
 
 ## 把练习换成自己的图片
 
-| 想做什么 | 在 0.7.8 里怎么做 |
+| 想做什么 | 在 0.7.9 里怎么做 |
 | --- | --- |
-| 从照片开始计数或找圆 | 打开「新手助手」，导入图片。按目标明暗选择计数练习，或沿圆外缘画一个紧贴的正方形。先看阈值建议、搜索环和有效点数，再应用参数。[操作步骤](source/docs/0.7.8-升级与首检.md) |
+| 从照片开始计数或找圆 | 打开「新手助手」，导入图片。按目标明暗选择计数练习，或沿圆外缘画一个紧贴的正方形。先看阈值建议、搜索环和有效点数，再应用参数。[操作步骤](source/docs/0.7.9-升级与首检.md) |
 | 只检测图中的一小块 | 选中图像输入，开启「自动连线」，添加 `CropImage`。画框后选中裁切节点，点击「绑定 ROI 到节点」。按 F5 核对裁出的宽高。[裁切与排错](docs/quick-start.md#roi) |
-| 把相机坐标换成四轴位置 | 固定相机、固定工作平面时，填写实测基座 Z，用独立点验证 XY，再核对示教方向和夹具偏心。[四轴图解](source/docs/四轴平面标定.md) · [相机与手眼标定](source/docs/视觉标定现场操作.md) |
+| 把相机坐标换成四轴位置 | 固定相机、固定工作平面时，按图解先用合成棋盘练习四点拟合和第五点验证，现场重测平面基座 Z 和 XY，再核对示教方向和夹具偏心。[四轴图解](source/docs/四轴平面标定.md) · [相机与手眼标定](source/docs/视觉标定现场操作.md) |
 | 接入 YOLO 检测 | 自备兼容 ONNX 模型，选择内置 CPU 推理。需要标注和训练时再配置 YOLOStudio 与 Python。[YOLO 图文指南](source/docs/YOLO/从零配置YOLO.md) · [复查漏检和误判](source/docs/YOLO/工件复查与流程回放.md) |
 | 交给同事或操作员 | 继续编辑请用工程包，只运行已调好的流程可导出独立程序。[工程换电脑](source/docs/工程换电脑.md) · [独立运行程序](source/docs/独立运行程序.md) |
 
@@ -36,7 +38,7 @@
 - **相机图像已在上位机内存中**可使用 [共享内存传图](source/docs/上位机内存传图.md)，再用 [工位示例](source/samples/StationKit/) 测试换图和返回字段。
 - **添加自定义算法**可以编译 [C# 亮像素统计插件](examples/dotnet-brightness/)，或查看 [AI 辅助编写算子指南](docs/ai-assisted-development.md)。
 
-[0.7.8 发布说明](release-info/v0.7.8/Release-notes.md) · [源码与构建](source/) · [第三方许可](source/third_party/licenses/) · [组件通知](source/licenses/)
+[0.7.9 发布说明](release-info/v0.7.9/Release-notes.md) · [源码与构建](source/) · [第三方许可](source/third_party/licenses/) · [组件通知](source/licenses/)
 
 ## 开发者的话
 
@@ -48,9 +50,9 @@ VisionForge 是我一个人和 Codex 一起写出来的。里面的大部分算�
 
 VisionForge is a visual machine vision workbench for Windows x64. Connect image inputs, detection and measurement nodes, inspect intermediate results, and run your project from the desktop, a script or a host application.
 
-[Download 0.7.8 for Windows x64](https://github.com/martinmack233/VisionForge/releases/download/v0.7.8/VisionForge-0.7.8-win-x64.zip) · [SHA-256 and release notes](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.8) · [Quick start](docs/quick-start.md) · [Build from source](source/README.md)
+[Download 0.7.9 for Windows x64](https://github.com/martinmack233/VisionForge/releases/download/v0.7.9/VisionForge-0.7.9-win-x64.zip) · [SHA-256 and release notes](https://github.com/martinmack233/VisionForge/releases/tag/v0.7.9) · [Quick start](docs/quick-start.md) · [Build from source](source/README.md)
 
-Extract the full archive and launch `VisionForge.exe`. Open `docs\VF-AI\demo\project.json` and press **F5**. The sample finds three bright objects. Increase the minimum area from 100 to 2000 and run it again. Check the count and the decision separately. **F6** runs only part of a workflow. Treat `UNKNOWN` as an unresolved inspection.
+Extract the full archive and launch `VisionForge.exe`. On first launch choose **Go to home → Open practice copy**. Press **F5** or click **Run**. Look for the count under **Results** and the last run decision at the bottom. In **Parameters**, change the minimum area from 100 to 2000, then back to 100. Run after each edit. Expect **3 / OK → 1 / NG → 3 / OK**. Each copy is independent. **F6** only runs part of a workflow. Treat `UNKNOWN` as unresolved.
 
 The portable build includes the .NET runtime and CPU inference for compatible ONNX models. Supply your own model. Training uses a separate YOLOStudio and Python environment. Camera drivers and vendor SDKs are optional. Validate calibration, accuracy and timing on your equipment before deployment.
 

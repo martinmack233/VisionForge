@@ -155,13 +155,13 @@ public partial class MainWindow
     {
         if (Session is EditorSession { ResultPreview: null } editor && e.OriginalSource is DependencyObject source
             && ItemsControl.ContainerFromElement(ResultNodes, source) is ListBoxItem { IsSelected: true, DataContext: EditorNode node })
-            editor.BrowseResult(node);
+            BrowseNodeResult(editor, node);
     }
 
     private void ResultNode_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!_syncingResultPreview && Session is EditorSession editor && ResultNodes.SelectedItem is EditorNode node)
-            editor.BrowseResult(node);
+            BrowseNodeResult(editor, node);
     }
 
     private void ResultPort_Changed(object sender, SelectionChangedEventArgs e)
@@ -171,5 +171,28 @@ public partial class MainWindow
             editor.BrowseResult(node, port);
     }
 
-    private void ReturnFromResults_Click(object sender, RoutedEventArgs e) => (Session as EditorSession)?.ReturnToEditing();
+    private void BrowseNodeResult(EditorSession editor, EditorNode node)
+    {
+        // Browsing must preserve the current edit selection, drafts and viewport.
+        editor.BrowseResult(node);
+        if (InspectorTabs.SelectedIndex == 0) InspectorTabs.SelectedIndex = 1;
+    }
+
+    private void InspectorTabChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.OriginalSource != InspectorTabs || InspectorTabs.SelectedIndex != 0) return;
+        EditPreviewNode();
+    }
+
+    private void EditPreviewNode()
+    {
+        if (Session is EditorSession { ResultPreview: { } preview } editor && editor.Nodes.Contains(preview.Node))
+            editor.SelectedNode = preview.Node;
+    }
+
+    private void ReturnFromResults_Click(object sender, RoutedEventArgs e)
+    {
+        EditPreviewNode();
+        ShowInspector(0);
+    }
 }

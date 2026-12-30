@@ -70,7 +70,7 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         {
             const string empty = "尚无判定输出";
             var outputs = Session.CurrentOutputs;
-            if (outputs.Count == 0 || Session.Results.Any(row => row.Status is nameof(NodeExecutionStatus.Failed)
+            if (Session.IsBusy || outputs.Count == 0 || Session.Results.Any(row => row.Status is nameof(NodeExecutionStatus.Failed)
                 or nameof(NodeExecutionStatus.Cancelled)))
                 return empty;
             if (Session.InvalidStationSettings || Session.IsPartialRun) return "UNKNOWN";

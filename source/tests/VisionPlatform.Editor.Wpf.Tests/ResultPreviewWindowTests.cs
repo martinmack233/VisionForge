@@ -23,6 +23,60 @@ namespace VisionPlatform.Editor.Wpf.Tests;
 public sealed class ResultPreviewWindowTests
 {
     [Fact]
+    public void PracticeCopiesKeepResultsAndEditsOnTheExpectedNode() => RunSta(async () =>
+    {
+        var folder = Directory.CreateTempSubdirectory("visionforge-practice-");
+        using var session = new EditorSession();
+        var window = new MainWindow(session, folder.FullName) { Width = 1280, Height = 800, ShowActivated = false };
+        window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/VisionStudio;component/Themes/LightBlue.xaml") });
+        try
+        {
+            window.Show();
+            await window.WorkspaceReady;
+            var path = window.CreatePracticeCopy(folder.FullName);
+            var other = window.CreatePracticeCopy(folder.FullName);
+            Assert.NotEqual(Path.GetDirectoryName(path), Path.GetDirectoryName(other));
+            await session.OpenAsync(path);
+            window.Navigate(WorkspacePage.Editor);
+            await WaitForUi(window);
+            var tabs = Assert.IsType<TabControl>(window.FindName("InspectorTabs"));
+            var list = Assert.IsType<ListBox>(window.FindName("ResultNodes"));
+            var decision = Assert.IsType<TextBlock>(window.FindName("EditorDecision"));
+            var blob = session.Nodes.Single(n => n.NodeId == "blobs");
+            var input = session.Nodes.Single(n => n.NodeId == "input");
+            session.SelectedNode = input;
+            await session.RunAsync();
+            await WaitForUi(window);
+            Assert.Equal("OK", decision.Text);
+            tabs.SelectedIndex = 0;
+            list.SelectedItem = blob;
+            await WaitForUi(window);
+            Assert.Same(input, session.SelectedNode);
+            Assert.Equal(1, tabs.SelectedIndex);
+            tabs.SelectedIndex = 0;
+            await WaitForUi(window);
+            Assert.Same(blob, session.SelectedNode);
+            Assert.Null(session.ResultPreview);
+            session.CommitParameters(blob, JsonDefaults.Element(new { Threshold = 180, MinArea = 2000, MaxArea = int.MaxValue, DarkForeground = false }));
+            await WaitForUi(window);
+            Assert.NotEqual("OK", decision.Text);
+            await session.RunAsync();
+            await WaitForUi(window);
+            Assert.Equal("NG", decision.Text);
+            await session.RunAsync(EditorRunMode.ToSelected);
+            await WaitForUi(window);
+            Assert.Equal("UNKNOWN", decision.Text);
+            await session.OpenAsync(other);
+            await WaitForUi(window);
+            Assert.DoesNotContain(decision.Text, new[] { "OK", "NG", "UNKNOWN" });
+            await session.RunAsync();
+            await WaitForUi(window);
+            Assert.Equal("OK", decision.Text);
+        }
+        finally { await window.CloseEditorAsync(true); folder.Delete(true); }
+    });
+
+    [Fact]
     public void WindowUsesCurrentNodeResultsInSplitMaximizedAndNarrowViews() => RunSta(async () =>
     {
         var folder = Directory.CreateTempSubdirectory("visionforge-result-preview-");

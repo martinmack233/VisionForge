@@ -152,14 +152,16 @@ if not args.zip_only:
   assert p.returncode==0,f'{example}: {p.stderr}'
  (target/'README.txt').write_text(f'''{name} {version} / Windows x64 / .NET {runtime_version} self-contained
 启动本目录 VisionForge.exe。VisionStudio.exe为兼容启动名，内部DLL与配置目录保持原标识。
-从旧版升级或首次试跑，请阅读 docs/0.7.8-升级与首检.md。
+第一次运行点「进入首页 → 打开亮块练习副本 → 运行 F5」。无需相机、Python 或模型。
+在「筛选亮块」的结果中看目标数量 3，底栏应为 OK。切到参数，最小面积改成 2000，再运行应为 1 和 NG。改回 100 重新运行即可恢复。
+从旧版升级或首次试跑，请阅读 docs/{version}-升级与首检.md。
 先读 docs/使用与接入/00-文档入口与能力边界.md。运行不需要旁边放源码目录。
 核心传统视觉与文件夹虚拟相机不需要Python/GPU/厂商SDK。YOLO节点可使用内置ONNX CPU运行用户导入的兼容检测模型。
 不会自动pip、下载模型、训练、连接硬件或发送生产通信。
 PT/ONNX模型、训练用YOLOStudio/Python环境、博峤SDK/驱动及业务数据库由用户按需准备。
 方案示例的通信需显式本机测试；静态通信包端口为1，默认Modbus示例只读。
 新旧启动名共用原有 %LOCALAPPDATA%\\VisionStudio 设置，不搬移或清空用户数据。
-工作区 → 视觉标定：相机内参或眼在手外标定；设备管理 → 相机 / 机械臂：采图或读取状态。操作与现场复验见 docs/视觉标定现场操作.md。
+首页 → 视觉标定：相机内参或眼在手外标定；设备管理 → 相机 / 机械臂：采图或读取状态。操作与现场复验见 docs/视觉标定现场操作.md。
 组件及许可证见 component-manifest.json 和 licenses。
 0.6.5 图像管理、Excel 与离线中英文 OCR 见 docs/0.6.5-图像管理与中文OCR.md。
 ''',encoding='utf-8')

@@ -100,7 +100,7 @@
         </Border>
       </Grid>
       <GridSplitter x:Name="InspectorSplitter" Grid.Column="1" Width="4" DragCompleted="LayoutSplitter_DragCompleted" HorizontalAlignment="Center" VerticalAlignment="Stretch"/>
-      <TabControl Grid.Column="2" x:Name="InspectorTabs" AutomationProperties.AutomationId="InspectorTabs"><TabItem Header="{loc:Ui InspectorParameters}" ToolTip="{loc:Ui NodeParameters}"><parameters:ParameterPanel x:Name="ParametersView" Foreground="{DynamicResource StudioForeground}" Session="{Binding}"/></TabItem>
+      <TabControl Grid.Column="2" x:Name="InspectorTabs" AutomationProperties.AutomationId="InspectorTabs" SelectionChanged="InspectorTabChanged"><TabItem Header="{loc:Ui InspectorParameters}" ToolTip="{loc:Ui NodeParameters}"><parameters:ParameterPanel x:Name="ParametersView" Foreground="{DynamicResource StudioForeground}" Session="{Binding}"/></TabItem>
         <TabItem Header="{loc:Ui InspectorResults}" ToolTip="{loc:Ui ExecutionResults}"><DockPanel Margin="8"><TextBlock DockPanel.Dock="Top" Text="{loc:Ui SelectANodeToView}" Foreground="{DynamicResource StudioMutedForeground}" TextWrapping="Wrap" Margin="2,2,2,10"/>
           <TextBlock DockPanel.Dock="Top" Text="{loc:UiValue SelectedNode.ErrorMessage, Message=True}" Foreground="{DynamicResource StudioFailure}" TextWrapping="Wrap" MaxHeight="75" ToolTip="{loc:UiValue SelectedNode.ErrorMessage, Message=True}"/>
           <Border DockPanel.Dock="Top" Background="{DynamicResource StudioToolbox}" BorderBrush="{DynamicResource StudioBorder}" BorderThickness="1" Padding="8" Margin="0,0,0,8">
@@ -133,7 +133,15 @@
         <TabItem Header="{loc:Ui InspectorCollections}" ToolTip="{loc:Ui CollectionsIterations}"><collections:CollectionResultsView x:Name="CollectionsView" Session="{Binding}"/></TabItem>
       </TabControl>
     </Grid>
-    <Border Grid.Row="3" Margin="0,4,0,0" Padding="9,2" Background="{DynamicResource StudioPanel}" CornerRadius="3"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{loc:EditorStatus SingleLine=True}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" ToolTip="{loc:EditorStatus}" AutomationProperties.AutomationId="EditorStatus"/><StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="15,0,0,0"><TextBlock Text="{loc:Ui ResultImageCache}" Foreground="{DynamicResource StudioMutedForeground}"/><TextBlock Text="{Binding RetainedResultImageBytes,StringFormat={}{0:N0} B}"/><TextBlock Text="{loc:Ui CoordinatesSourcePixels}" Foreground="{DynamicResource StudioMutedForeground}" Margin="12,0,0,0"/></StackPanel></Grid></Border>
+    <Border Grid.Row="3" Margin="0,4,0,0" Padding="9,2" Background="{DynamicResource StudioPanel}" CornerRadius="3"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{loc:EditorStatus SingleLine=True}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" ToolTip="{loc:EditorStatus}" AutomationProperties.AutomationId="EditorStatus"/><StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="15,0,0,0"><StackPanel Orientation="Horizontal" Margin="0,0,14,0" ToolTip="{loc:Ui DecisionHint}" DataContext="{Binding Workspace,RelativeSource={RelativeSource AncestorType=Window}}">
+        <TextBlock Text="{loc:Ui LastRunDecision}" FontWeight="SemiBold" Margin="0,0,6,0"/>
+        <TextBlock x:Name="EditorDecision" AutomationProperties.AutomationId="EditorDecision" Text="{loc:UiValue CurrentDecision}" FontWeight="Bold">
+          <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+            <Trigger Property="Text" Value="NG"><Setter Property="Foreground" Value="{DynamicResource StudioFailure}"/></Trigger>
+            <Trigger Property="Text" Value="UNKNOWN"><Setter Property="Foreground" Value="{DynamicResource StudioWarning}"/></Trigger>
+          </Style.Triggers></Style></TextBlock.Style>
+        </TextBlock>
+      </StackPanel><TextBlock Text="{loc:Ui ResultImageCache}" Foreground="{DynamicResource StudioMutedForeground}"/><TextBlock Text="{Binding RetainedResultImageBytes,StringFormat={}{0:N0} B}"/><TextBlock Text="{loc:Ui CoordinatesSourcePixels}" Foreground="{DynamicResource StudioMutedForeground}" Margin="12,0,0,0"/></StackPanel></Grid></Border>
   </Grid>
   </Grid>
 </Window>
